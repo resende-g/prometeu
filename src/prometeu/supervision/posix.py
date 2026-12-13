@@ -42,7 +42,7 @@ class PosixSupervisor:
             )
         prefix = pedido.error_prefix
         fds = () if pedido.fd is None else (pedido.fd,)
-        request = {**pedido.body, "fd": pedido.fd}
+        request = pedido.body if pedido.fd is None else {**pedido.body, "fd": pedido.fd}
         encoded = json.dumps(request, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
         if len(encoded) > MAX_IPC_BYTES:
             raise ExtractionError(

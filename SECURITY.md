@@ -98,3 +98,86 @@ não garantem recuperação após término forçado externo/crash do próprio ap
 permite inline para o refresh React/Vite, sem origens remotas. Empacotamento,
 assinatura e revisão de avisos transitivos para distribuição ficam pendentes;
 Cargo.lock está versionado. Linux/Windows não foram validados nesta sessão.
+
+
+## Ingestão (PDF, EPUB, DOCX) e vault
+
+Desde a 0.2.0 o `prometeu ingest` lê PDF, EPUB e DOCX hostis e publica notas Markdown
+num vault local (Obsidian). O núcleo continua sem rede, sem LLM e sem execução de
+conteúdo do documento. Nada disso é sandbox.
+
+### Worker e ambiente
+
+Todo leitor roda em `python -P -m prometeu.worker` (sem o diretório do script nem o
+cwd no `sys.path`), com ambiente limpo: `PYTHONHOME`, `PYTHONSTARTUP`, `PYTHONUSERBASE`,
+`PYTHONINSPECT` e `PYTHONPATH` herdados nunca passam. No Windows, num venv, o launcher
+`python.exe` do venv criaria um processo filho (o que o Job proíbe), então o supervisor
+inicia `sys._base_executable` com um `PYTHONPATH` montado a partir das entradas do venv
+em `sys.path`. **Janela aceita:** o interpretador arranca antes de ser atribuído ao Job
+Object; nesse intervalo ele só executa a biblioteca padrão e o pacote do projeto, e o
+worker só lê o pedido do stdin depois de atribuído ao Job. A resposta do worker é JSON
+com teto de bytes (`WORKER_IPC_LIMIT`); JSON inválido ou fora do esquema é recusado
+(`DOCUMENT_JSON_INVALID`, `DOCUMENT_JSON_LIMIT`), nunca desserializado por pickle.
+
+### Windows: diferenças de supervisão
+
+- **Job Objects.** Memória rígida por processo, tempo de CPU por processo,
+  `KILL_ON_JOB_CLOSE` (supervisor morto fecha o Job e mata o worker) e limite de um
+  processo ativo (o worker não cria filhos). Não há `RLIMIT_*` nem `libproc`.
+- **Classificação de memória e CPU.** O Windows encerra o processo que estoura o limite
+  sem dar chance de resposta. O supervisor classifica a morte sem resposta como
+  `WORKER_MEMORY_LIMIT` ou `WORKER_CPU_LIMIT` por heurística: pico de memória ou CPU
+  de usuário a partir de 90% do limite. Abaixo disso a falha é `WORKER_FAILED`. É uma
+  inferência, não uma observação direta do motivo da morte.
+- **Prazo cooperativo.** Sem `SIGALRM`, o prazo global é conferido entre as etapas. Uma
+  etapa longa só é interrompida se for supervisionada (o worker, com prazo de parede);
+  o `export` do Markdown **não é interrompível** e pode ultrapassar o prazo antes de ser
+  checado. No POSIX o prazo continua por `SIGALRM`.
+- **Publicação sem `dir_fd`.** O Windows não tem `dir_fd`: o diretório de destino é fixado
+  por identidade (volume e índice do arquivo, conferidos antes de cada escrita), e a
+  publicação nova usa `os.link`. Existe uma corrida de substituição do diretório entre a
+  conferência e a operação, declarada e não eliminável sem `dir_fd`.
+  Links simbólicos e junções são recusados na leitura e na escrita.
+
+### ZIP e XML (EPUB e DOCX)
+
+O ZIP é validado pela central directory antes de qualquer leitura: no máximo 2000
+entradas, 200 MiB no total, 50 MiB por entrada e razão de compressão de 100 (com piso de
+4096 bytes); nomes absolutos, com `..`, unidade, nomes reservados do Windows, duplicados
+sob normalização Unicode, criptografados ou links são recusados (`ZIP_LIMIT`). A leitura
+tem teto de bytes reais, não do que o cabeçalho declara. O XML usa `expat`: DOCTYPE,
+entidades e declarações externas são proibidos (`XML_DTD_FORBIDDEN`), com limite de
+profundidade (64) e de elementos (1.000.000) (`XML_LIMIT`); `xml-stylesheet` e `xml-model`
+são recusados. Macros do DOCX nunca são executadas nem copiadas (`DOCX_MACROS_IGNORED`),
+nenhuma URL é acessada, e EPUB com DRM ou layout fixo é recusado.
+
+### Markdown
+
+O texto do documento é dado, nunca sintaxe: caracteres de controle e de formatação são
+removidos ou normalizados, a pontuação com significado em Markdown/Obsidian recebe
+escape (nada vira wikilink, embed, comentário `%%`, tag, âncora `^id`, callout, HTML ou
+autolink), e o frontmatter só carrega texto simples entre aspas. Um valor hostil não
+imita a sentinela da seção do usuário. O validador reparseia a nota e compara o texto
+com o do documento (`MARKDOWN_TEXT_MISMATCH`, `MARKDOWN_ANCHOR_INVALID`) antes da
+publicação. `gerado_sha256` cobre só as chaves geradas e o corpo até a sentinela; as
+chaves do usuário (por exemplo `tags`) e tudo abaixo da sentinela ficam de fora e são
+preservados na republicação.
+
+### Vault
+
+- Nota editada à mão na parte gerada (hash não confere) não é reescrita:
+  `VAULT_NOTE_EDITED`. Falta de sentinela ou frontmatter também bloqueia, pois não haveria
+  como preservar o texto do usuário.
+- Antes de substituir uma parte gerada alterada, a nota antiga é copiada byte a byte para
+  `.prometeu/backup/<nome>.<AAAAMMDDTHHMMSSZ>.md` (aviso `VAULT_BACKUP_SAVED`).
+- A atualização prende o arquivo atual com um hardlink, confere os bytes de base, faz o
+  `os.replace` e confere de novo pelo hardlink. **Janela residual** (documentada em
+  `src/prometeu/vault/publish.py`): um editor que troque o arquivo por `rename`, sem
+  gravar nele, exatamente entre o hardlink e o `replace`; o POSIX não tem
+  compare-and-swap. Para coordenação estrita entre escritores, não ingira num vault
+  aberto em edição concorrente.
+- Códigos novos de entrada e vault: `INPUT_FORMAT_UNKNOWN`, `INPUT_TOO_LARGE`,
+  `VAULT_PATH_OUTSIDE`, `VAULT_NOT_FOUND`, `VAULT_FS_UNSUPPORTED`, `VAULT_PATH_TOO_LONG`,
+  `VAULT_NOTE_EDITED`, `VAULT_ID_COLLISION`, `VAULT_ATTACHMENT_INVALID`,
+  `VAULT_NOTE_LOCKED`. A lista completa e as categorias estão em
+  `docs/guia-de-manutencao.md`.

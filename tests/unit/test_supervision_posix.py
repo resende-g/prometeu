@@ -9,7 +9,7 @@ from prometeu.document.contracts import ConversionLimits, ExtractionError, Worke
 from prometeu.supervision import PosixSupervisor
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="supervisor POSIX")
-SAMPLE = Path("tests/fixtures/sample.pdf")
+SAMPLE = Path(__file__).resolve().parents[1] / "fixtures" / "sample.pdf"
 
 
 @pytest.fixture
@@ -65,3 +65,16 @@ def test_ipc_ceiling_stops_a_flooding_worker():
     with pytest.raises(ExtractionError) as caught:
         PosixSupervisor(extra_pythonpath=(str(root),)).run(request, limits)
     assert caught.value.code == "TEST_IPC_LIMIT"
+
+
+def test_sigxcpu_is_reported_as_the_cpu_limit():
+    root = Path(__file__).resolve().parents[2]
+    limits = ConversionLimits(timeout_seconds=30)
+    request = WorkerRequest(
+        module="tests.support.hostile_worker",
+        body={"mode": "cpu_limit", "limits": asdict(limits)},
+        error_prefix="TEST",
+    )
+    with pytest.raises(ExtractionError) as caught:
+        PosixSupervisor(extra_pythonpath=(str(root),)).run(request, limits)
+    assert caught.value.code == "TEST_CPU_LIMIT"

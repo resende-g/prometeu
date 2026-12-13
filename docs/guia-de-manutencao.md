@@ -17,10 +17,13 @@ Ordem de leitura sugerida (cerca de 1 hora):
 ## 1. O que o Prometeu é
 
 Um conversor **local** de PDF textual para **EPUB 3 reflowable** (o texto se
-reorganiza conforme a tela do leitor). Não há conta, servidor, telemetria nem
-download durante a conversão. Há duas portas de entrada:
+reorganiza conforme a tela do leitor) e, desde a 0.2.0, um **ingestor** de PDF,
+EPUB e DOCX para notas Markdown com proveniência num vault do Obsidian
+(`prometeu ingest`). Não há conta, servidor, telemetria nem download durante a
+conversão. Há duas portas de entrada:
 
-- **CLI** (`prometeu convert entrada.pdf`), em Python puro.
+- **CLI** (`prometeu convert entrada.pdf`, `prometeu ingest --vault pasta entrada`),
+  em Python puro.
 - **Desktop alpha** (`apps/desktop`): interface React dentro de um shell Tauri
   (Rust), que chama o mesmo núcleo Python.
 
@@ -41,7 +44,13 @@ prometeu/
 │   │   ├── metadata.py           título/autor/idioma/identificador finais
 │   │   ├── inspection.py         inspeção rápida (sem extrair o texto todo)
 │   │   ├── desktop_inspect.py    bridge JSON stdin/stdout usado pelo Rust (inspeção)
-│   │   └── desktop_convert.py    bridge JSON stdin/stdout usado pelo Rust (conversão)
+│   │   ├── desktop_convert.py    bridge JSON stdin/stdout usado pelo Rust (conversão)
+│   │   └── ingest.py             IngestPipeline: o roteiro de `prometeu ingest`
+│   ├── supervision/              Supervisor: PosixSupervisor, WindowsSupervisor (Job Object)
+│   ├── conversion/               leitores EPUB e DOCX, ZIP/XML seguros, anexos
+│   ├── markdown/                 exportador, frontmatter e validador das notas
+│   ├── vault/                    layout do vault e publicação atômica com proteção por hash
+│   ├── worker.py                 ponto de entrada genérico do subprocesso (`-m prometeu.worker`)
 │   ├── document/
 │   │   ├── model.py              tipos imutáveis: modelo físico e modelo semântico
 │   │   └── contracts.py          request, limites, resultados, erros, Protocols
@@ -139,11 +148,14 @@ com `success=False` e o código de saída. **Exceções nunca escapam do pipelin
 
 `extraction/pdfplumber_adapter.py` tem duas metades no mesmo arquivo:
 
-- **Supervisor** (`PdfPlumberExtractor`, `_run`, `_supervise`): roda no processo
-  principal. Abre o arquivo, inicia `python -m prometeu.extraction._worker`
-  passando o descritor (`pass_fds`), manda um JSON pelo stdin e lê a resposta pelo
-  stdout. A cada 20 ms confere tempo e memória (RSS via `/proc` no Linux, via
-  `libproc` no macOS). Mata o worker se passar do limite.
+- **Cliente** (`PdfPlumberExtractor`, `_run`): roda no processo principal. Abre o
+  arquivo e monta um `WorkerRequest`; quem inicia o subprocesso é o `Supervisor`
+  escolhido por `supervision.select_supervisor()` (`PosixSupervisor` ou
+  `WindowsSupervisor`, em `supervision/`). Ele roda `python -P -m prometeu.extraction._worker`
+  com ambiente limpo, passa o descritor (`pass_fds`, só POSIX), manda um JSON pelo
+  stdin e lê a resposta pelo stdout, com teto de bytes. No POSIX confere tempo e
+  memória a cada 20 ms (RSS via `/proc` no Linux, via `libproc` no macOS); no
+  Windows o limite é do Job Object. Mata o worker se passar do limite.
 - **Worker** (`_worker_main`, `_worker_inspect`, `_worker_extract`): roda no
   subprocesso. Aplica `RLIMIT_CPU` (e `RLIMIT_AS` no Linux), abre o PDF com
   pdfplumber, agrupa caracteres em linhas (`_physical_lines`) e devolve só
@@ -210,11 +222,14 @@ e o caminho de evolução (`grep -rn "ponytail:" src apps`).
 ## 7. Regras que não se quebram
 
 Estas garantias são o motivo de o código parecer "cuidadoso demais" em alguns
-pontos. Antes de simplificar algo em `safety.py`, no adapter ou nos bridges,
-confira se não está removendo uma delas (detalhes em `SECURITY.md`):
+pontos. Antes de simplificar algo em `safety.py`, em `supervision/`, em
+`conversion/`, em `markdown/`, em `vault/`, no adapter ou nos bridges, confira se
+não está removendo uma delas (detalhes em `SECURITY.md`):
 
-1. O PDF só é lido no worker supervisionado, com limites finitos. Nunca importe
-   `pdfplumber` fora das funções do worker.
+1. Documento hostil (PDF, EPUB, DOCX) só é lido no worker supervisionado
+   (`prometeu.worker`, via `Supervisor`), com limites finitos. Nunca importe
+   `pdfplumber` nem os leitores de `conversion/` no processo principal; ZIP e XML
+   passam sempre por `safe_zip` e `safe_xml`.
 2. A entrada nunca é sobrescrita (nem por hardlink ou symlink). Saída existente
    falha, a não ser com `--force`.
 3. Nada aparece no destino antes de passar no validador interno.
@@ -226,6 +241,12 @@ confira se não está removendo uma delas (detalhes em `SECURITY.md`):
 7. Validação que não rodou é `NOT_RUN`, nunca `PASSED`.
 8. No desktop, o JavaScript nunca informa caminhos nem executáveis. Os caminhos
    vêm de diálogos nativos e ficam guardados no Rust.
+9. O texto do documento nunca vira sintaxe de Markdown/Obsidian: tudo passa por
+   `normalize_text` e `escape_text`, e o validador repete essa normalização.
+10. Proteção por hash: `gerado_sha256` cobre só as chaves geradas e o corpo até a
+    sentinela. O que o usuário escreveu (chaves como `tags` e tudo abaixo da
+    sentinela) é preservado byte a byte; parte gerada editada só é substituída
+    com `force`, e antes disso a nota antiga vai para `.prometeu/backup/`.
 
 ## 8. Desktop
 
@@ -267,6 +288,31 @@ App.tsx ──invoke──▶ main.rs ──spawn python -I -m ...──▶ desk
 | 4 | `ExtractionError` | `TIME_LIMIT`, `PDF_EXTRACTION_TIMEOUT`, `PDF_MALFORMED` |
 | 5 | `ExportError` | `EPUB_OUTPUT_LIMIT`, `XML_CHARACTER` |
 | 6 | `ValidationError` | `EPUB_VALIDATION_FAILED` |
+| 7 | `VaultConflictError` | `VAULT_NOTE_EDITED` |
+| 8 | `GraphIndexError` | `INDEX_CORRUPT` |
+| 9 | (lote parcial) | pasta com ao menos uma falha |
+
+Códigos novos da ingestão (`NEW_ERROR_CODES` e `NEW_WARNING_CODES` em
+`document/codes.py`; um teste confere que todos aparecem aqui):
+
+- Exit 2: `INPUT_FORMAT_UNKNOWN`, `INPUT_TOO_LARGE`, `VAULT_PATH_OUTSIDE`,
+  `VAULT_NOT_FOUND`, `VAULT_FS_UNSUPPORTED`, `VAULT_PATH_TOO_LONG`,
+  `MCP_INGEST_DISABLED`, `MCP_INGEST_NAME_INVALID`.
+- Exit 3: `EPUB_DRM`, `EPUB_FIXED_LAYOUT`, `DOCX_UNSUPPORTED_CONTENT`.
+- Exit 4: `EPUB_MALFORMED`, `DOCX_MALFORMED`, `ZIP_LIMIT`, `XML_DTD_FORBIDDEN`,
+  `XML_MALFORMED`, `XML_LIMIT`, `SUPERVISION_UNAVAILABLE`, `DOCUMENT_JSON_LIMIT`,
+  `DOCUMENT_JSON_INVALID`, `WORKER_TIMEOUT`, `WORKER_MEMORY_LIMIT`,
+  `WORKER_CPU_LIMIT`, `WORKER_IPC_LIMIT`, `WORKER_FAILED`, `WORKER_PROTOCOL`.
+- Exit 5: `MARKDOWN_FRONTMATTER_INVALID`, `EPUB_UNSUPPORTED_BLOCK`,
+  `MARKDOWN_UNSUPPORTED_BLOCK`, `EPUB_UNSUPPORTED_INLINE`.
+- Exit 6: `MARKDOWN_TEXT_MISMATCH`, `MARKDOWN_ANCHOR_INVALID`.
+- Exit 7: `VAULT_NOTE_EDITED`, `VAULT_ID_COLLISION`, `VAULT_ATTACHMENT_INVALID`,
+  `VAULT_NOTE_LOCKED`.
+- Exit 8: `INDEX_FTS5_MISSING`, `INDEX_LOCKED`, `INDEX_CORRUPT`.
+- Avisos (não falham a ingestão): `LINK_TARGET_MISSING`, `TABLE_AS_HTML`,
+  `INDEX_SCHEMA_REBUILT`, `DOCX_MACROS_IGNORED`, `DOCX_TRACKED_CHANGES`,
+  `INPUT_EXTENSION_MISMATCH`, `LINK_DROPPED`, `IMAGE_UNSUPPORTED`,
+  `VAULT_BACKUP_SAVED`.
 
 Códigos de diagnóstico são **estáveis** (testes e a UI dependem deles). Para um
 erro novo: escolha a exceção pela categoria, crie um código em `MAIÚSCULAS`, uma
@@ -400,8 +446,10 @@ Do mais urgente para o mais ambicioso:
 - **Qualidade de conversão**: multicoluna, notas de rodapé, listas, imagens e
   capa. Cada uma começa por estender os contratos em `document/` e só depois a
   reconstrução, o builder e o validador.
-- **Windows**: o prazo usa `SIGALRM` e a supervisão usa APIs POSIX; exige outra
-  estratégia de supervisão, não um "fallback" mais fraco.
+- **Windows**: o gate F cobre o Windows com `WindowsSupervisor` (Job Objects) e
+  prazo cooperativo; as diferenças e os limites estão em `SECURITY.md`. O CLI
+  `convert` e os bridges do desktop ainda recusam ou dependem de POSIX onde
+  indicado lá.
 
 ## 14. Glossário
 

@@ -17,6 +17,12 @@ def main() -> None:
     if mode == "spin":  # laço de CPU
         while True:
             pass
+    if mode == "cpu_limit":  # impõe RLIMIT_CPU a si mesmo e gira: o kernel envia SIGXCPU
+        import resource
+
+        resource.setrlimit(resource.RLIMIT_CPU, (1, 2))
+        while True:
+            pass
     if mode == "sleep":  # prende o worker e informa o pid
         with open(request["pid_file"], "w", encoding="ascii") as stream:
             stream.write(str(os.getpid()))

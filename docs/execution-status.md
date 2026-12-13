@@ -59,3 +59,65 @@ O commit de código verificado foi enviado a `origin/codex/gate-e-mvp`; esta
 consolidação documental registra as evidências obtidas depois dele.
 `docs/handoff-next-slice.md` continua não rastreado e intacto por descrever o
 estado anterior a `2582b4d`.
+
+
+---
+
+# Gate F — ingestão (branch `feat/grafo-mcp`, versão 0.2.0)
+
+Estado: **código e testes locais concluídos; gate NÃO marcado como concluído** porque o
+CI hospedado (ubuntu, macos e windows × 3.11–3.13) ainda não rodou: não houve push, e a
+matriz não é evidência até ter rodado.
+
+## Evidência medida (2026-12-13)
+
+| Verificação | Contagem | Resultado |
+| --- | --- | --- |
+| Windows 11 / Python 3.13.17 (`.venv`) | 1351 passam, 0 falhas, 30 pulados, 1 desmarcado | Passou |
+| Linux (WSL Ubuntu 26.04) / Python 3.14.4 | 1367 passam, 0 falhas, 15 pulados | Passou |
+| ruff 0.16.6 (`check` e `format --check`), Windows e Linux | 106 arquivos, 0 achados | Passou |
+| mypy 2.3.1 `--strict`, Windows e Linux | 46 arquivos, 0 erros | Passou |
+| macOS | não medido (só CI) | Pendente |
+| GitHub Actions (IDs dos jobs) | não executado | Pendente |
+| Smoke test das notas no Obsidian | não executado | Pendente (verificação manual) |
+
+Os pulados do Windows são os testes inerentemente POSIX (lista explícita no
+`tests/conftest.py`) e os que exigem privilégio de symlink; os do Linux são os
+específicos do Windows. O diff dos testes desde `main` só tem arquivos novos, exceto
+`tests/conftest.py`.
+
+## Checklist de aceite
+
+- [x] e2e com arquivos gerados (PDF, EPUB, DOCX) e recusas com código:
+  `tests/integration/test_ingest_e2e.py`.
+- [x] Idempotência por hash, publicação atômica e proteção da edição do usuário
+  (`test_ingest.py`, `test_vault_publish.py`).
+- [x] Supervisão no Windows antes dos leitores (F2/F3 antes de F9).
+- [x] Versão 0.2.0, `prometeu ingest` no README, `SECURITY.md` e guia atualizados.
+- [x] Nenhum documento real no repositório.
+- [ ] `ruff`, `mypy` e `pytest` verdes nos três sistemas **no CI**.
+- [ ] Notas abertas no Obsidian (headings e âncoras), verificação manual.
+
+## Pendências
+
+- **`prometeu ingest --force`.** O plano (F14) decide que a CLI não expõe `--force` (a
+  proteção por hash é a política). O backup em `.prometeu/backup/` e o parâmetro
+  `force` de `vault.publish` existem, mas só a API os usa. Decidir se a CLI deve
+  expô-lo.
+- **Alertas do Dependabot na `main` (6: 2 altos, 4 moderados).** Não foi possível ler os
+  alertas (sem `gh`/rede nesta sessão); nada foi atualizado. Dependências que podem
+  estar envolvidas, com a versão travada hoje:
+  - Python (`requirements*.lock`, `constraints.txt`): `pillow==12.3.0`,
+    `cryptography==50.0.1`, `pdfminer.six==20260107`, `pypdfium2==5.13.0`,
+    `charset-normalizer==3.5.1`, `pdfplumber==0.11.10`, `setuptools==84.1.0` (build).
+  - npm (`apps/desktop/package-lock.json`): `vite 8.3.5`, `vitest 5.0.5`, `postcss 8.5.31`,
+    `nanoid 3.3.20`, `picomatch 4.0.7`, `brace-expansion 5.0.12`, `minimatch 10.2.6`,
+    `flatted 3.4.4`.
+  - Cargo (`apps/desktop/src-tauri/Cargo.lock`): `glib 0.18.5` (série 0.18 do GTK3, em
+    geral a que recebe aviso), `tauri 2.11.5`, `tauri-utils 2.9.3`, `time 0.3.55`,
+    `tokio 1.53.1`, `url 2.5.8`, `idna 1.1.0`, `bytes 1.12.1`.
+
+  Abrir a aba de alertas do repositório para o mapeamento exato; a lista acima é de
+  candidatas, não de alertas confirmados.
+- **Windows:** o prazo é cooperativo e o `export` não é interrompível; a publicação sem
+  `dir_fd` tem corrida de substituição do diretório declarada (ver `SECURITY.md`).

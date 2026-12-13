@@ -13,7 +13,7 @@ from prometeu.extraction import PdfPlumberExtractor
 from prometeu.structure.reconstruct import reconstruct
 from prometeu.supervision import select_supervisor
 
-SAMPLE = Path("tests/fixtures/sample.pdf")
+SAMPLE = Path(__file__).resolve().parents[1] / "fixtures" / "sample.pdf"
 LIMITS = ConversionLimits(timeout_seconds=30)
 
 
