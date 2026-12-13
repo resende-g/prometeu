@@ -237,6 +237,12 @@ class Cell:
             raise ValueError(f"colspan e rowspan devem estar entre 1 e {_MAX_SPAN}.")
 
 
+MAX_TABLE_WIDTH = 1000  # colunas (soma dos colspan da primeira linha)
+MAX_TABLE_CELLS = 100_000
+MAX_TABLE_ROWS = 10_000
+MAX_TABLE_GRID = 1_000_000  # linhas x colunas: limita o trabalho da validação da grade
+
+
 @dataclass(frozen=True, slots=True)
 class Table:
     id: str
@@ -248,7 +254,15 @@ class Table:
             raise ValueError("Linhas de cabeçalho excedem as linhas da tabela.")
         if not self.rows or not self.rows[0]:
             raise ValueError("Tabela exige ao menos uma célula.")
+        if len(self.rows) > MAX_TABLE_ROWS:
+            raise ValueError(f"Tabela excede {MAX_TABLE_ROWS} linhas.")
+        if sum(len(row) for row in self.rows) > MAX_TABLE_CELLS:
+            raise ValueError(f"Tabela excede {MAX_TABLE_CELLS} células.")
         width = sum(cell.colspan for cell in self.rows[0])
+        if width > MAX_TABLE_WIDTH:
+            raise ValueError(f"Tabela excede {MAX_TABLE_WIDTH} colunas.")
+        if width * len(self.rows) > MAX_TABLE_GRID:
+            raise ValueError(f"Grade da tabela excede {MAX_TABLE_GRID} posições.")
         pending = [0] * width  # linhas restantes de rowspan por coluna
         for row in self.rows:
             filled = [count > 0 for count in pending]

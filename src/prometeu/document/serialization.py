@@ -29,7 +29,33 @@ from prometeu.document.model import (
 )
 
 _INVALID = "Documento serializado inválido."
-_ERRORS = (KeyError, TypeError, ValueError, RecursionError, AttributeError, OverflowError)
+_ERRORS = (
+    KeyError,
+    TypeError,
+    ValueError,
+    RecursionError,
+    AttributeError,
+    OverflowError,
+    IndexError,
+    MemoryError,
+)
+
+MAX_LIST_DEPTH = 32  # níveis de listas aninhadas aceitos na leitura (a lista raiz é o nível 1)
+
+_ROOT_KEYS = frozenset({"id", "metadata", "chapters", "footnotes"})
+_META_KEYS = frozenset({"title", "identifier", "language", "author"})
+_CHAPTER_KEYS = frozenset({"id", "heading", "blocks"})
+_FOOTNOTE_KEYS = frozenset({"id", "blocks"})
+_INLINE_KEYS = frozenset({"text", "bold", "italic", "source", "link", "note"})
+_LINK_KEYS = frozenset({"href", "title"})
+_HEADING_KEYS = frozenset({"t", "id", "level", "runs", "source", "confidence", "reasons"})
+_PARAGRAPH_KEYS = frozenset({"t", "id", "runs", "source"})
+_LIST_KEYS = frozenset({"t", "id", "ordered", "start", "items"})
+_ITEM_KEYS = frozenset({"id", "runs", "children"})
+_TABLE_KEYS = frozenset({"t", "id", "header_rows", "rows"})
+_CELL_KEYS = frozenset({"runs", "colspan", "rowspan", "header"})
+_IMAGE_KEYS = frozenset({"t", "id", "attachment", "alt", "media_type", "sha256", "size"})
+_DIAGNOSTIC_KEYS = frozenset({"code", "message", "severity", "source", "count"})
 
 
 # --- para dados ---------------------------------------------------------------------------
@@ -193,20 +219,27 @@ def _list_of(value: Any) -> list[Any]:
     return value
 
 
-def _dict(value: Any) -> dict[str, Any]:
+def _dict(value: Any, keys: frozenset[str] | None = None) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise TypeError("objeto esperado")
+    if keys is not None and value.keys() != keys:
+        raise ValueError("chaves do objeto diferentes do esperado")
     return value
 
 
 def _read_source(value: Any) -> SourceReference:
-    return SourceReference(
-        tuple(LineOrigin(_int(pair[0]), _str(pair[1])) for pair in map(_list_of, _list_of(value)))
-    )
+    pairs = map(_list_of, _list_of(value))
+    return SourceReference(tuple(_read_origin(pair) for pair in pairs))
+
+
+def _read_origin(pair: list[Any]) -> LineOrigin:
+    if len(pair) != 2:
+        raise ValueError("origem exige exatamente [página, id da linha]")
+    return LineOrigin(_int(pair[0]), _str(pair[1]))
 
 
 def _read_inline(value: Any) -> Inline:
-    data = _dict(value)
+    data = _dict(value, _INLINE_KEYS)
     link = data["link"]
     note = data["note"]
     return Inline(
@@ -214,9 +247,14 @@ def _read_inline(value: Any) -> Inline:
         _bool(data["bold"]),
         _bool(data["italic"]),
         _read_source(data["source"]),
-        None if link is None else Link(_str(_dict(link)["href"]), _opt_str(_dict(link)["title"])),
+        None if link is None else _read_link(link),
         None if note is None else FootnoteRef(_str(note)),
     )
+
+
+def _read_link(value: Any) -> Link:
+    data = _dict(value, _LINK_KEYS)
+    return Link(_str(data["href"]), _opt_str(data["title"]))
 
 
 def _read_runs(value: Any) -> tuple[Inline, ...]:
@@ -224,6 +262,7 @@ def _read_runs(value: Any) -> tuple[Inline, ...]:
 
 
 def _read_heading(data: dict[str, Any]) -> Heading:
+    _dict(data, _HEADING_KEYS)
     return Heading(
         _str(data["id"]),
         _int(data["level"]),
@@ -235,22 +274,27 @@ def _read_heading(data: dict[str, Any]) -> Heading:
 
 
 def _read_paragraph(data: dict[str, Any]) -> Paragraph:
+    _dict(data, _PARAGRAPH_KEYS)
     return Paragraph(_str(data["id"]), _read_runs(data["runs"]), _read_source(data["source"]))
 
 
-def _read_list(data: dict[str, Any]) -> ListBlock:
+def _read_list(data: dict[str, Any], depth: int = 1) -> ListBlock:
+    if depth > MAX_LIST_DEPTH:
+        raise ValueError("listas aninhadas além do limite")
+    _dict(data, _LIST_KEYS)
     items = tuple(
         ListItem(
             _str(item["id"]),
             _read_runs(item["runs"]),
-            tuple(_read_list(_dict(child)) for child in _list_of(item["children"])),
+            tuple(_read_list(_dict(child), depth + 1) for child in _list_of(item["children"])),
         )
-        for item in map(_dict, _list_of(data["items"]))
+        for item in (_dict(raw, _ITEM_KEYS) for raw in _list_of(data["items"]))
     )
     return ListBlock(_str(data["id"]), _bool(data["ordered"]), items, _int(data["start"]))
 
 
 def _read_table(data: dict[str, Any]) -> Table:
+    _dict(data, _TABLE_KEYS)
     rows = tuple(
         tuple(
             Cell(
@@ -259,7 +303,7 @@ def _read_table(data: dict[str, Any]) -> Table:
                 _int(c["rowspan"]),
                 _bool(c["header"]),
             )
-            for c in map(_dict, _list_of(row))
+            for c in (_dict(raw, _CELL_KEYS) for raw in _list_of(row))
         )
         for row in _list_of(data["rows"])
     )
@@ -267,6 +311,7 @@ def _read_table(data: dict[str, Any]) -> Table:
 
 
 def _read_image(data: dict[str, Any]) -> Image:
+    _dict(data, _IMAGE_KEYS)
     return Image(
         _str(data["id"]),
         _str(data["attachment"]),
@@ -295,22 +340,22 @@ def _read_block(value: Any) -> Block:
 
 def from_data(data: Any) -> SemanticDocument:
     try:
-        root = _dict(data)
-        meta = _dict(root["metadata"])
+        root = _dict(data, _ROOT_KEYS)
+        meta = _dict(root["metadata"], _META_KEYS)
         chapters = tuple(
             Chapter(
                 _str(chapter["id"]),
                 None if chapter["heading"] is None else _read_heading(_dict(chapter["heading"])),
                 tuple(_read_block(b) for b in _list_of(chapter["blocks"])),
             )
-            for chapter in map(_dict, _list_of(root["chapters"]))
+            for chapter in (_dict(raw, _CHAPTER_KEYS) for raw in _list_of(root["chapters"]))
         )
         footnotes = tuple(
             Footnote(
                 _str(note["id"]),
                 tuple(_read_paragraph(_dict(p)) for p in _list_of(note["blocks"])),
             )
-            for note in map(_dict, _list_of(root["footnotes"]))
+            for note in (_dict(raw, _FOOTNOTE_KEYS) for raw in _list_of(root["footnotes"]))
         )
         return SemanticDocument(
             _str(root["id"]),
@@ -382,7 +427,7 @@ def diagnostics_from_data(data: Any) -> tuple[Diagnostic, ...]:
                 _read_source(item["source"]),
                 _int(item["count"]),
             )
-            for item in map(_dict, _list_of(data))
+            for item in (_dict(raw, _DIAGNOSTIC_KEYS) for raw in _list_of(data))
         )
     except _ERRORS:
         raise ExtractionError("DOCUMENT_JSON_INVALID", _INVALID) from None

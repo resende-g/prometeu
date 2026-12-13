@@ -64,6 +64,10 @@ class FileOutcome:
     def __post_init__(self) -> None:
         if self.note is not None and (self.note.anchor or self.note.is_absolute()):
             raise ValueError("A nota deve ser informada relativa ao vault.")
+        if self.note is not None and ".." in self.note.parts:
+            raise ValueError("A nota não pode conter '..'.")
+        if (self.status is IngestStatus.FAILED) != (self.exit_code != 0):
+            raise ValueError("exit_code deve ser diferente de zero se e somente se FAILED.")
 
 
 @dataclass(frozen=True, slots=True)

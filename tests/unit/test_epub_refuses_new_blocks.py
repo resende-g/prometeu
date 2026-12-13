@@ -57,3 +57,19 @@ def test_inline_link_is_refused(tmp_path):
     with pytest.raises(ExportError) as caught:
         _export(tmp_path, document)
     assert caught.value.code == "EPUB_UNSUPPORTED_INLINE"
+
+
+def test_inline_footnote_reference_is_refused(tmp_path):
+    # O modelo exige a nota para a referência existir, e `document.footnotes` é recusado antes
+    # da checagem de inline: o ramo EPUB_UNSUPPORTED_INLINE para `note` é inalcançável.
+    from prometeu.document.model import FootnoteRef
+
+    paragraph = Paragraph("p", (Inline("", note=FootnoteRef("n")),))
+    note = Footnote("n", (Paragraph("np", (Inline("Nota."),)),))
+    document = SemanticDocument(
+        "d", Metadata("T", "urn:x"), (Chapter("c", None, (paragraph,)),), (note,)
+    )
+    with pytest.raises(ExportError) as caught:
+        _export(tmp_path, document)
+    assert caught.value.code == "EPUB_UNSUPPORTED_BLOCK"
+    assert not (tmp_path / "o.epub").exists()

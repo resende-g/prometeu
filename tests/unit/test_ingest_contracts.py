@@ -111,3 +111,22 @@ def test_ingest_result_exit_code_follows_the_batch_rules():
     assert IngestResult((bad,), single_file=True).exit_code == 3
     with pytest.raises(ValueError):
         IngestResult(())
+
+
+@pytest.mark.parametrize("note", ["../fora.md", "a/../../x"])
+def test_outcome_refuses_parent_segments_in_the_note(note):
+    with pytest.raises(ValueError):
+        FileOutcome("a.pdf", IngestStatus.INGESTED, Path(note))
+
+
+@pytest.mark.parametrize(
+    ("status", "exit_code"),
+    [
+        (IngestStatus.FAILED, 0),
+        (IngestStatus.INGESTED, 3),
+        (IngestStatus.UNCHANGED, 1),
+    ],
+)
+def test_outcome_status_and_exit_code_must_agree(status, exit_code):
+    with pytest.raises(ValueError):
+        FileOutcome("a.pdf", status, None, exit_code=exit_code)
