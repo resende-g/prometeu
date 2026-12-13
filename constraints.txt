@@ -4,6 +4,7 @@ ast-serialize==0.10.0
 build==1.6.0
 cffi==2.1.1
 charset-normalizer==3.5.1
+colorama==0.4.6
 cryptography==50.0.1
 iniconfig==2.3.0
 librt==0.15.0
