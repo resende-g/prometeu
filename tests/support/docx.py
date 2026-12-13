@@ -86,6 +86,30 @@ def hyperlink(text: str, rid: str) -> str:
     return f"<w:hyperlink r:id={quoteattr(rid)}>{run(text)}</w:hyperlink>"
 
 
+def field(instruction: str, cached: str) -> str:
+    """Campo complexo (``fldChar``/``instrText``) com o resultado em cache ``cached``."""
+    return (
+        '<w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+        f'<w:r><w:instrText xml:space="preserve"> {escape(instruction)} </w:instrText></w:r>'
+        '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+        f"{run(cached)}"
+        '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
+    )
+
+
+def alt_chunk(rid: str = "rIdAlt") -> str:
+    """Elemento ``w:altChunk`` (importa outro conteúdo para o corpo)."""
+    return f"<w:altChunk r:id={quoteattr(rid)}/>"
+
+
+def nested_tables(depth: int) -> str:
+    """Tabelas aninhadas ``depth`` vezes (a mais interna tem uma célula com texto)."""
+    inner = paragraph("fundo")
+    for _ in range(depth):
+        inner = f"<w:tbl><w:tr><w:tc>{inner}</w:tc></w:tr></w:tbl><w:p/>"
+    return inner
+
+
 def footnote_ref(note_id: int) -> str:
     return (
         '<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr>'
@@ -147,7 +171,7 @@ def _styles(extra: str = "") -> str:
     return f'{_XML_DECL}<w:styles xmlns:w="{W_NS}">{"".join(styles)}{extra}</w:styles>'
 
 
-def _numbering() -> str:
+def _numbering(extra: str = "") -> str:
     def level(fmt: str, text: str) -> str:
         return (
             f'<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="{fmt}"/>'
@@ -159,7 +183,8 @@ def _numbering() -> str:
         f'<w:abstractNum w:abstractNumId="0">{level("bullet", "•")}</w:abstractNum>'
         f'<w:abstractNum w:abstractNumId="1">{level("decimal", "%1.")}</w:abstractNum>'
         '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
-        '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>'
+        '<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'
+        f"{extra}</w:numbering>"
     )
 
 
@@ -171,10 +196,13 @@ def _footnotes(notes: Mapping[int, str]) -> str:
         "<w:continuationSeparator/></w:r></w:p></w:footnote>",
     ]
     items += [
-        f'<w:footnote w:id="{note_id}">{paragraph(text)}</w:footnote>'
+        f'<w:footnote w:id="{note_id}">'
+        f"{text if text.startswith('<w:p') else paragraph(text)}</w:footnote>"
         for note_id, text in notes.items()
     ]
-    return f'{_XML_DECL}<w:footnotes xmlns:w="{W_NS}">{"".join(items)}</w:footnotes>'
+    return (
+        f'{_XML_DECL}<w:footnotes xmlns:w="{W_NS}" xmlns:r="{R_NS}">{"".join(items)}</w:footnotes>'
+    )
 
 
 def _document(body: str) -> str:
@@ -205,6 +233,10 @@ def _document_entries(
     macros: bool,
     ole: bool,
     extra_styles: str = "",
+    extra_numbering: str = "",
+    note_links: Mapping[str, str] | None = None,
+    extra_relations: Sequence[tuple[str, str, str, bool]] = (),
+    alt_chunk_part: bool = False,
 ) -> list[tuple[str, bytes]]:
     main_type = (
         "application/vnd.ms-word.document.macroEnabled.main+xml"
@@ -223,7 +255,7 @@ def _document_entries(
         overrides["/word/styles.xml"] = f"{_CT}.styles+xml"
         relations.append(("rIdStyles", f"{_REL}/styles", "styles.xml", False))
     if numbering:
-        parts.append(("word/numbering.xml", _numbering().encode()))
+        parts.append(("word/numbering.xml", _numbering(extra_numbering).encode()))
         overrides["/word/numbering.xml"] = f"{_CT}.numbering+xml"
         relations.append(("rIdNumbering", f"{_REL}/numbering", "numbering.xml", False))
     if footnotes:
@@ -232,6 +264,15 @@ def _document_entries(
         relations.append(("rIdFootnotes", f"{_REL}/footnotes", "footnotes.xml", False))
     for rid, url in (links or {}).items():
         relations.append((rid, f"{_REL}/hyperlink", url, True))
+    for rid, kind, target, external in extra_relations:
+        relations.append((rid, f"{_REL}/{kind}", target, external))
+    note_relations = [
+        (rid, f"{_REL}/hyperlink", url, True) for rid, url in (note_links or {}).items()
+    ]
+    if alt_chunk_part:
+        parts.append(("word/afchunk.mht", b"MIME-Version: 1.0\r\n\r\nconteudo importado"))
+        defaults["mht"] = "message/rfc822"
+        relations.append(("rIdAlt", f"{_REL}/aFChunk", "afchunk.mht", False))
     for index, (name, data) in enumerate((media or {}).items(), start=1):
         parts.append((f"word/media/{name}", data))
         defaults.setdefault(
@@ -261,10 +302,16 @@ def _document_entries(
         + "</Types>"
     )
     root_rels = _rels([("rId1", f"{_REL}/officeDocument", "word/document.xml", False)], _PKG_REL)
+    note_rels_part = (
+        [("word/_rels/footnotes.xml.rels", _rels(note_relations, _PKG_REL).encode())]
+        if note_relations
+        else []
+    )
     return [
         ("[Content_Types].xml", content_types.encode()),
         ("_rels/.rels", root_rels.encode()),
         ("word/_rels/document.xml.rels", _rels(relations, _PKG_REL).encode()),
+        *note_rels_part,
         *parts,
     ]
 
@@ -281,10 +328,18 @@ def write_docx(
     macros: bool = False,
     ole: bool = False,
     extra_styles: str = "",
+    extra_numbering: str = "",
+    note_links: Mapping[str, str] | None = None,
+    extra_relations: Sequence[tuple[str, str, str, bool]] = (),
+    alt_chunk_part: bool = False,
 ) -> Path:
     """DOCX válido. ``links`` mapeia rId -> URL externa; ``media`` grava ``word/media/<nome>``
     com relação ``rIdMedia<N>`` (N pela ordem do mapa, a partir de 1). Numeração: ``numId``
-    1 = marcadores, 2 = decimal. ``extra_styles``: ``w:style`` extras (estilos localizados).
+    1 = marcadores, 2 = decimal. ``extra_styles``: ``w:style`` extras (estilos localizados);
+    ``extra_numbering``: ``abstractNum``/``num`` extras. ``note_links``: rId -> URL externa em
+    ``footnotes.xml.rels``. ``extra_relations``: ``(rId, tipo, destino, externo)`` em
+    ``document.xml.rels`` (``tipo`` é o sufixo, ex.: ``image``). ``alt_chunk_part``: parte
+    ``aFChunk`` no pacote.
     Mesmos argumentos, mesmos bytes."""
     entries = _document_entries(
         body,
@@ -296,6 +351,10 @@ def write_docx(
         macros=macros,
         ole=ole,
         extra_styles=extra_styles,
+        extra_numbering=extra_numbering,
+        note_links=note_links,
+        extra_relations=extra_relations,
+        alt_chunk_part=alt_chunk_part,
     )
     return write_zip(path, entries)
 

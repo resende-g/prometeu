@@ -1,5 +1,7 @@
 import hashlib
 import os
+import subprocess
+import sys
 
 import pytest
 
@@ -127,3 +129,38 @@ def test_error_code_is_the_one_given_by_the_caller(tmp_path):
     with pytest.raises(ExtractionError) as caught:
         store_attachment(tmp_path / "anexos", PNG, ".png", error_code="DOCX_MALFORMED")
     assert caught.value.code == "DOCX_MALFORMED"
+
+
+def test_preexisting_hardlink_with_other_content_is_a_conflict(tmp_path):
+    directory = tmp_path / "anexos"
+    directory.mkdir()
+    outside = tmp_path / "fora.bin"
+    outside.write_bytes(b"1" * len(PNG))  # mesmo tamanho, outro conteúdo
+    target = directory / f"{hashlib.sha256(PNG).hexdigest()}.png"
+    try:
+        os.link(outside, target)
+    except (OSError, NotImplementedError):
+        pytest.skip("hardlink indisponível neste sistema")
+    with pytest.raises(ExtractionError) as caught:
+        _store(directory)
+    assert caught.value.code == "EPUB_MALFORMED"
+    assert outside.read_bytes() == b"1" * len(PNG)
+    assert sorted(p.name for p in directory.iterdir()) == [target.name]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="junction só existe no Windows")
+def test_attachments_dir_that_is_a_junction_is_refused(tmp_path):
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "anexos"
+    done = subprocess.run(
+        ["cmd", "/c", "mklink", "/J", str(link), str(real)], capture_output=True, check=False
+    )
+    if done.returncode != 0 or not link.exists():
+        pytest.skip("junction indisponível (sem privilégio)")
+    if not hasattr(os.path, "isjunction"):
+        pytest.skip("os.path.isjunction exige Python 3.12+")
+    with pytest.raises(ExtractionError) as caught:
+        _store(link)
+    assert caught.value.code == "EPUB_MALFORMED"
+    assert list(real.iterdir()) == []

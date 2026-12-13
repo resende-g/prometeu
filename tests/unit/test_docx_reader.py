@@ -277,7 +277,7 @@ def test_unsafe_links_are_dropped_with_a_warning_keeping_the_text(tmp_path):
     assert [r.link is not None for r in runs] == [True, False]
     assert runs[0].link.href == "mailto:a@exemplo.org"
     assert "".join(r.text for r in runs) == "bommaurel"
-    assert _codes(result)["LINK_DROPPED"] == 1
+    assert _codes(result)["LINK_DROPPED"] == 2  # o esquema proibido e o destino relativo
 
 
 def test_unsupported_or_mismatched_images_keep_the_alt_text_with_a_warning(tmp_path):

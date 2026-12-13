@@ -118,7 +118,7 @@ _TRACKED_WARNING = (
 _IMAGE_WARNING = ("IMAGE_UNSUPPORTED", "Imagem não suportada; o texto alternativo foi mantido.")
 _LINK_WARNING = (
     "LINK_DROPPED",
-    "Link com esquema não permitido foi removido; o texto foi mantido.",
+    "Link com destino não permitido foi removido; o texto foi mantido.",
 )
 
 
@@ -305,6 +305,8 @@ class _Run:
         self._zip: SafeZip
         self._names: frozenset[str] = frozenset()
         self._rels: dict[str, _Rel] = {}
+        self._note_rels: dict[str, _Rel] = {}
+        self._styles_root: Element | None = None
         self._styles: dict[str, _Style] = {}
         self._style_cache: dict[str | None, _Resolved] = {}
         self._numbering: dict[str, dict[int, tuple[bool, int]]] = {}
@@ -337,7 +339,8 @@ class _Run:
             self._zip = archive
             self._names = frozenset(archive.names())
             self._check_package()
-            self._load_relationships()
+            self._rels = self._load_relationships("word/_rels/document.xml.rels")
+            self._note_rels = self._load_relationships("word/_rels/footnotes.xml.rels")
             self._load_styles()
             self._load_numbering()
             self._load_notes()
@@ -401,7 +404,12 @@ class _Run:
             raise
         if first:
             self._counted.add(name)
-            self._spend(sum(1 for _ in root.iter()))
+            total = 0
+            for element in root.iter():
+                total += 1
+                if _local(element.tag) == "altChunk":
+                    raise _unsupported_object()
+            self._spend(total)
         return root
 
     def _spend(self, amount: int) -> None:
@@ -434,23 +442,34 @@ class _Run:
         lowered = [name.lower() for name in self._names]
         if any(name.startswith(_EMBEDDED_PREFIXES) for name in lowered):
             raise _unsupported_object()
+        if any(name.rsplit("/", 1)[-1].startswith("afchunk") for name in lowered):
+            raise _unsupported_object()
         if macros or any(name.endswith("vbaproject.bin") for name in lowered):
             self._warn(_MACRO_WARNING)  # a parte nunca é aberta
 
-    def _load_relationships(self) -> None:
-        root = self._optional("word/_rels/document.xml.rels")
+    def _load_relationships(self, name: str) -> dict[str, _Rel]:
+        """Relações de uma parte (``document.xml.rels`` ou ``footnotes.xml.rels``)."""
+        rels: dict[str, _Rel] = {}
+        root = self._optional(name)
         if root is None:
-            return
+            return rels
         for element in root:
             identifier, target = element.get("Id"), element.get("Target")
             if _local(element.tag) != "Relationship" or not identifier or target is None:
                 continue
             kind = (element.get("Type") or "").rsplit("/", 1)[-1]
+            if kind.lower() == "afchunk":
+                raise _unsupported_object()
             external = (element.get("TargetMode") or "").lower() == "external"
-            self._rels.setdefault(identifier, _Rel(kind, target, external))
+            rels.setdefault(identifier, _Rel(kind, target, external))
+        return rels
+
+    def _active_rels(self) -> dict[str, _Rel]:
+        """Nas notas só valem as relações de ``footnotes.xml.rels``; no corpo, as do documento."""
+        return self._note_rels if self._note_mode else self._rels
 
     def _load_styles(self) -> None:
-        root = self._optional("word/styles.xml")
+        root = self._styles_root = self._optional("word/styles.xml")
         if root is None:
             return
         for element in root.iter(_w("style")):
@@ -704,13 +723,14 @@ class _Run:
 
     # ---------- links ----------
     def _link(self, rid: str | None) -> Link | None:
-        rel = self._rels.get(rid or "")
+        rel = self._active_rels().get(rid or "")
         if rel is None or not rel.external:
             return None
         href = rel.target.strip()
         scheme = _SCHEME.match(href)
         if scheme is None:
-            return None  # destino relativo: só o texto
+            self._warn(_LINK_WARNING)  # destino relativo ou UNC: só o texto
+            return None
         try:
             if scheme.group(0)[:-1].lower() not in _SAFE_SCHEMES:
                 raise ValueError
@@ -778,7 +798,7 @@ class _Run:
             pieces.append(_Piece(f" {alt} ", fmt))
 
     def _image(self, rid: str | None, alt: str) -> Image | None:
-        rel = self._rels.get(rid or "")
+        rel = self._active_rels().get(rid or "")
         path = None
         if rel is not None and rel.kind == "image" and not rel.external:
             path = _resolve("word", rel.target)
@@ -1006,7 +1026,7 @@ class _Run:
         return Metadata(chosen, f"urn:prometeu:sha256:{digest}", language or "und", author)
 
     def _default_language(self) -> str | None:
-        root = self._optional("word/styles.xml")
+        root = self._styles_root
         if root is None:
             return None
         defaults = root.find(_w("docDefaults"))

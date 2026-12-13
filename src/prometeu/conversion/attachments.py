@@ -9,6 +9,8 @@ seguinte, porque cada execução usa outro nome.
 Quem chama é dono do diretório: ele deve ser privado (criado para esta conversão) e,
 se a conversão falhar, quem chama o descarta junto com os anexos órfãos. As mensagens
 de erro são fixas: nunca citam caminho nem conteúdo.
+
+Contrato: quem chama garante que nenhum diretório acima de ``attachments_dir`` é link.
 """
 
 from __future__ import annotations
