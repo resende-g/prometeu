@@ -1,3 +1,4 @@
+import hashlib
 import random
 from dataclasses import replace
 
@@ -23,7 +24,8 @@ from prometeu.document.model import (
     SemanticDocument,
     Table,
 )
-from prometeu.markdown.exporter import MarkdownNoteExporter
+from prometeu.markdown import frontmatter
+from prometeu.markdown.exporter import SENTINEL, MarkdownNoteExporter
 from prometeu.markdown.validator import SubsetMarkdownValidator
 
 OPTIONS = MarkdownOptions(FIXED, "0.2.0")
@@ -257,3 +259,137 @@ def test_validator_is_a_markdown_validator_returning_the_markdown_name():
 
 def test_note_text_type_is_untouched():
     assert isinstance(_note(rich_document()), NotaMarkdown)
+
+
+# --- F13b: sintaxe viva em tabela HTML, âncoras longas, `*`, `[^N]:` e links ---------------
+
+
+def _rehash(text):
+    """Recalcula o ``gerado_sha256``: isola o erro do leitor do erro do hash."""
+    meta, body = frontmatter.parse(text)
+    marker = "\n" + SENTINEL + "\n"
+    covered = {k: v for k, v in meta.items() if k not in ("gerado_sha256", "tags")}
+    generated = body[: body.index(marker) + len(marker)]
+    digest = hashlib.sha256((frontmatter.render(covered) + generated).encode("utf-8")).hexdigest()
+    return frontmatter.render({**meta, "gerado_sha256": digest}) + body
+
+
+def _tamper(note, old, new):
+    assert old in note.text
+    return replace(note, text=_rehash(note.text.replace(old, new, 1)))
+
+
+def _merged_table(text):
+    cells = (
+        (Cell((Inline("A"),), colspan=2, header=True),),
+        (Cell((Inline(text),)), Cell((Inline("b"),))),
+    )
+    return _doc(Table("t", 1, cells))
+
+
+@pytest.mark.parametrize(
+    "text, entity, raw",
+    [
+        ("[[x]]", "&#91;&#91;x&#93;&#93;", "[[x]]"),
+        ("%% oculto %%", "&#37;&#37; oculto &#37;&#37;", "%% oculto %%"),
+        ("#tag", "&#35;tag", "#tag"),
+        ("a^b", "a&#94;b", "a^b"),
+        ("a@b.org", "a&#64;b.org", "a@b.org"),
+        ("http://x.org", "http&#58;//x.org", "http://x.org"),
+        ("www.x.org", "www&#46;x.org", "www.x.org"),
+        ("a & b", "a &#38; b", "a & b"),
+    ],
+)
+def test_raw_live_syntax_in_an_html_table_cell_is_refused(text, entity, raw):
+    document = _merged_table(text)
+    note = _note(document)
+    assert _validate(note, document).status is ValidationStatus.PASSED
+    result = _validate(_tamper(note, entity, raw), document)
+    assert result.status is ValidationStatus.FAILED
+    assert not any("oculto" in d.message or "x.org" in d.message for d in result.diagnostics)
+
+
+def test_named_entities_in_an_html_table_are_refused():
+    document = _merged_table("a&b")
+    note = _note(document)
+    assert _validate(_tamper(note, "a&#38;b", "a&amp;b"), document).status is (
+        ValidationStatus.FAILED
+    )
+
+
+def test_ten_thousand_paragraphs_keep_their_anchors_in_sequence():
+    document = _doc(*(_para(f"p{n}", pid=f"p{n}") for n in range(10_001)))
+    note = _note(document)
+    assert "^p-10001" in note.text
+    assert _validate(note, document).status is ValidationStatus.PASSED
+    tampered = replace(note, text=_rehash(note.text.replace("^p-10001", "^p-10000", 1)))
+    assert "MARKDOWN_ANCHOR_INVALID" in _codes(_validate(tampered, document))
+
+
+def test_a_raw_star_bullet_at_the_start_of_a_paragraph_is_refused():
+    document = _doc(_para("texto"))
+    note = _note(document)
+    result = _validate(_tamper(note, "texto ^p-0001", "* texto ^p-0001"), document)
+    assert result.status is ValidationStatus.FAILED
+
+
+def test_footnote_definition_syntax_at_the_start_of_a_paragraph_is_escaped_and_refused():
+    runs = (Inline("", note=FootnoteRef("n")), Inline(": texto"))
+    note_fn = Footnote("n", (_para("nota", pid="n-1"),))
+    document = _doc(Paragraph("p", runs), footnotes=(note_fn,))
+    note = _note(document)
+    assert "[^1]\\: texto ^p-0001" in note.text
+    assert _validate(note, document).status is ValidationStatus.PASSED
+    result = _validate(_tamper(note, "[^1]\\: texto", "[^1]: texto"), document)
+    assert result.status is ValidationStatus.FAILED
+
+
+@pytest.mark.parametrize(
+    "make, old, new",
+    [
+        (lambda: Link("https://a.org/x"), "(https://a.org/x)", "(https://b.org/x)"),
+        (lambda: Link("https://a.org", "Título"), '"Título"', '"Outro"'),
+    ],
+)
+def test_a_changed_markdown_link_target_or_title_is_refused(make, old, new):
+    document = _doc(Paragraph("p", (Inline("lugar", link=make()),)))
+    note = _note(document)
+    assert _validate(note, document).status is ValidationStatus.PASSED
+    assert _validate(_tamper(note, old, new), document).status is ValidationStatus.FAILED
+
+
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ('href="https://a.org/x"', 'href="https://b.org/x"'),
+        ('title="Título"', 'title="Outro"'),
+    ],
+)
+def test_a_changed_html_link_target_or_title_is_refused(old, new):
+    link = Link("https://a.org/x", "Título")
+    cells = (
+        (Cell((Inline("A"),), colspan=2, header=True),),
+        (Cell((Inline("lugar", link=link),)), Cell((Inline("b"),))),
+    )
+    document = _doc(Table("t", 1, cells))
+    note = _note(document)
+    assert _validate(note, document).status is ValidationStatus.PASSED
+    assert _validate(_tamper(note, old, new), document).status is ValidationStatus.FAILED
+
+
+def test_links_with_whitespace_runs_and_neighbours_still_round_trip():
+    link = Link("https://a.org")
+    runs = (
+        Inline("a", link=link),
+        Inline(" ", link=link),
+        Inline("b", link=link, bold=True),
+        Inline(" ", link=Link("https://c.org")),
+        Inline("fim"),
+    )
+    cells = (
+        (Cell((Inline("A"),), colspan=2, header=True),),
+        (Cell(runs), Cell((Inline("b"),))),
+    )
+    for document in (_doc(Paragraph("p", runs)), _doc(Table("t", 1, cells))):
+        result = _validate(_note(document), document)
+        assert result.status is ValidationStatus.PASSED, result.diagnostics

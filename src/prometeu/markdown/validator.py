@@ -40,6 +40,7 @@ from prometeu.markdown.exporter import (
     ESCAPABLE,
     SENTINEL,
     USER_HEADING,
+    expected_links,
     normalize_text,
     verify_generated_hash,
 )
@@ -54,13 +55,17 @@ _MARKS = re.compile(r"</?(?:strong|em)>")
 _FOOTNOTE_REF = re.compile(r"\[\^([0-9]{1,9})\]")
 _HREF = re.compile(r"(?:%[0-9A-Fa-f]{2}|[^%\s<>\\|\[\]()\"`])*")
 _HEADING = re.compile(r"(#{1,6}) (.+)")
-_ANCHOR_LINE = re.compile(r"\^([a-z])-([0-9]{4})")
-_PARAGRAPH = re.compile(r"(.*) \^p-([0-9]{4})")
+_ANCHOR_LINE = re.compile(r"\^([a-z])-([0-9]{4,9})")
+_PARAGRAPH = re.compile(r"(.*) \^p-([0-9]{4,9})")
 _ITEM = re.compile(r"( *)(?:([-*])|[0-9]{1,9}[.)]) (.*)")
-_ITEM_REST = re.compile(r"(?:(.*) )?\^i-([0-9]{4})")
+_ITEM_REST = re.compile(r"(?:(.*) )?\^i-([0-9]{4,9})")
 _DEFINITION = re.compile(r"\[\^([0-9]{1,9})\]: (.*)")
 _EMBED = re.compile(r"!\[\[prometeu/anexos/([^/|\[\]\\]+)/([^/|\[\]\\]+?)(?:\|([^\[\]|\\]*))?\]\]")
-_LINE_START_LIST = re.compile(r"(?:[-+]|[0-9]{1,9}[.)](?= |$))")
+_LINE_START_LIST = re.compile(r"(?:[-+]|\* |[0-9]{1,9}[.)](?= |$))")
+_DEFINITION_START = re.compile(r"\[\^[0-9]+\]:")
+# Tudo que o exportador converte em entidade numérica no HTML de tabela: cru, é sintaxe viva.
+_HTML_RAW_FORBIDDEN = frozenset("&<>\"'[]|\\`*_~^%=$#!(){}@")
+_HTML_RAW_AUTOLINK = re.compile(r":(?=//)|www\.", re.IGNORECASE)
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _STEM = re.compile(r"[a-z0-9-]+-[0-9a-f]{8}")
 _SPACES = re.compile(r" +")
@@ -68,8 +73,10 @@ _HTML_TAGS = frozenset(
     {"table", "thead", "tbody", "tr", "th", "td", "a", "br", "strong", "em", "sup"}
 )
 
-# Elemento lido ou esperado: ("h", nível, texto), ("p", texto), ("i", profundidade, ordenada,
-# texto), ("t", linhas de cabeçalho, linhas), ("img", nome).
+# Texto com os links: (texto, ((href, título), ...)). O ``href`` é o da nota (já codificado).
+Rich = tuple[str, tuple[tuple[str, str], ...]]
+# Elemento lido ou esperado: ("h", nível, rich), ("p", rich), ("i", profundidade, ordenada,
+# rich), ("t", linhas de cabeçalho, linhas), ("img", nome).
 Element = tuple[Any, ...]
 
 
@@ -87,6 +94,11 @@ def _runs_text(runs: Iterable[Inline]) -> str:
     return _squash("".join(normalize_text(run.text) for run in runs if run.note is None))
 
 
+def _rich(runs: Iterable[Inline], *, html: bool = False) -> Rich:
+    items = tuple(runs)
+    return _runs_text(items), expected_links(items, html=html)
+
+
 def _has_note(runs: Iterable[Inline]) -> bool:
     return any(run.note is not None for run in runs)
 
@@ -97,10 +109,15 @@ def _has_note(runs: Iterable[Inline]) -> bool:
 def _check_line_start(text: str) -> None:
     if _LINE_START_LIST.match(text):
         raise _Bad(_TEXT, "Marcador de lista sem escape no início do texto.")
+    if _DEFINITION_START.match(text):
+        raise _Bad(_TEXT, "Definição de nota de rodapé sem escape no início do texto.")
 
 
-def _read_inline(source: str, *, in_link: bool = False) -> tuple[str, list[int]]:
-    """Texto do documento (sem marcas) e rótulos de nota de rodapé de uma linha de inline."""
+def _read_inline(
+    source: str, links: list[tuple[str, str]], *, in_link: bool = False
+) -> tuple[str, list[int]]:
+    """Texto do documento (sem marcas) e rótulos de nota de rodapé de uma linha de inline;
+    os links lidos são acrescentados a ``links`` como ``(href, título)``."""
     out: list[str] = []
     refs: list[int] = []
     tail = ""  # últimos caracteres literais colados (para ``www.``)
@@ -135,7 +152,7 @@ def _read_inline(source: str, *, in_link: bool = False) -> tuple[str, list[int]]
                 tail = ""
                 i = reference.end()
                 continue
-            text, i = _read_link(source, i)
+            text, i = _read_link(source, i, links)
             out.append(text)
             tail = ""
             continue
@@ -151,20 +168,21 @@ def _read_inline(source: str, *, in_link: bool = False) -> tuple[str, list[int]]
     return "".join(out), refs
 
 
-def _read_link(source: str, start: int) -> tuple[str, int]:
+def _read_link(source: str, start: int, links: list[tuple[str, str]]) -> tuple[str, int]:
     """``[texto](href "título")``; devolve o texto e a posição seguinte."""
     j = start + 1
     while j < len(source) and source[j] != "]":
         j += 2 if source[j] == "\\" else 1
     if j >= len(source) or not source.startswith("(", j + 1):
         raise _Bad(_TEXT, "Link fora do subconjunto emitido.")
-    text, refs = _read_inline(source[start + 1 : j], in_link=True)
+    text, refs = _read_inline(source[start + 1 : j], [], in_link=True)
     if refs:
         raise _Bad(_TEXT, "Link fora do subconjunto emitido.")
     href = _HREF.match(source, j + 2)
     assert href is not None  # o padrão aceita vazio
     k = href.end()
     if source.startswith(")", k):
+        links.append((href.group(), ""))
         return text, k + 1
     if not source.startswith(' "', k):
         raise _Bad(_TEXT, "Link fora do subconjunto emitido.")
@@ -173,7 +191,8 @@ def _read_link(source: str, start: int) -> tuple[str, int]:
         p += 2 if source[p] == "\\" else 1
     if p >= len(source) or not source.startswith(")", p + 1):
         raise _Bad(_TEXT, "Título de link fora do subconjunto emitido.")
-    _read_inline(source[k + 2 : p], in_link=True)
+    title, _ = _read_inline(source[k + 2 : p], [], in_link=True)
+    links.append((href.group(), title))
     return text, p + 2
 
 
@@ -213,12 +232,15 @@ class _HtmlTable(HTMLParser):
     """Lê só o HTML de tabela que o exportador emite; qualquer outra coisa é recusada."""
 
     def __init__(self) -> None:
-        super().__init__(convert_charrefs=True)
+        # Sem converter entidades: o texto cru e o decodificado têm regras diferentes.
+        super().__init__(convert_charrefs=False)
         self.stack: list[str] = []
-        self.rows: list[tuple[tuple[str, int, int], ...]] = []
+        self.rows: list[tuple[tuple[Rich, int, int], ...]] = []
         self.header_rows = 0
         self.refs: list[int] = []
-        self._cells: list[tuple[str, int, int]] = []
+        self._cells: list[tuple[Rich, int, int]] = []
+        self._links: list[tuple[str, str]] = []
+        self._raw: list[str] = []  # texto cru do trecho, com \x00 no lugar de cada entidade
         self._text: list[str] = []
         self._sup: list[str] = []
         self._span = (1, 1)
@@ -235,7 +257,15 @@ class _HtmlTable(HTMLParser):
             raise self._bad()
         return int(value)
 
+    def _flush_raw(self) -> None:
+        """Sintaxe viva crua (o exportador a escreve sempre como entidade numérica)."""
+        raw = "".join(self._raw)
+        self._raw = []
+        if _HTML_RAW_FORBIDDEN.intersection(raw) or _HTML_RAW_AUTOLINK.search(raw):
+            raise _Bad(_TEXT, "Sintaxe sem escape no texto de célula da tabela HTML.")
+
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        self._flush_raw()
         names = {name for name, _ in attrs}
         allowed = {"th": {"colspan", "rowspan"}, "td": {"colspan", "rowspan"}}.get(
             tag, {"href", "title"} if tag == "a" else set()
@@ -266,12 +296,16 @@ class _HtmlTable(HTMLParser):
                 self._span_value(values.get("rowspan")),
             )
             self._text = []
+            self._links = []
+        elif tag == "a":
+            self._links.append((values.get("href") or "", values.get("title") or ""))
         elif tag == "sup":
             self._sup = []
         if tag != "br":
             self.stack.append(tag)
 
     def handle_endtag(self, tag: str) -> None:
+        self._flush_raw()
         if tag == "br":
             return
         if not self.stack or self.stack.pop() != tag:
@@ -279,20 +313,36 @@ class _HtmlTable(HTMLParser):
         if tag == "tr":
             self.rows.append(tuple(self._cells))
         elif tag in ("th", "td"):
-            self._cells.append((_squash("".join(self._text)), *self._span))
+            self._cells.append(((_squash("".join(self._text)), tuple(self._links)), *self._span))
         elif tag == "sup":
             label = "".join(self._sup)
             if not re.fullmatch(r"[0-9]{1,9}", label):
                 raise self._bad()
             self.refs.append(int(label))
 
-    def handle_data(self, data: str) -> None:
+    def _accept(self, text: str, raw: str) -> None:
         if self.stack and self.stack[-1] == "sup":
-            self._sup.append(data)
+            self._sup.append(text)
         elif "td" in self.stack or "th" in self.stack:
-            self._text.append(data)
-        elif data.strip():
+            self._text.append(text)
+            self._raw.append(raw)
+        elif text.strip():
             raise self._bad()
+
+    def handle_data(self, data: str) -> None:
+        self._accept(data, data)
+
+    def handle_charref(self, name: str) -> None:
+        try:
+            code = int(name[1:], 16) if name[:1] in ("x", "X") else int(name)
+        except ValueError:
+            raise self._bad() from None
+        if not 0 < code <= 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+            raise self._bad()
+        self._accept(chr(code), "\x00")
+
+    def handle_entityref(self, name: str) -> None:
+        raise self._bad()  # o exportador só emite entidades numéricas
 
     def handle_comment(self, data: str) -> None:
         raise self._bad()
@@ -313,7 +363,7 @@ class _HtmlTable(HTMLParser):
 @dataclass
 class _Read:
     elements: list[Element] = field(default_factory=list)
-    footnotes: list[tuple[str, ...]] = field(default_factory=list)
+    footnotes: list[tuple[Rich, ...]] = field(default_factory=list)
     body_refs: list[int] = field(default_factory=list)
     definition_labels: list[int] = field(default_factory=list)
     embeds: list[str] = field(default_factory=list)
@@ -337,11 +387,12 @@ class _BodyReader:
         if int(number) != self._counts[kind]:
             raise _Bad(_ANCHOR, "Âncora repetida ou fora de sequência.")
 
-    def _inline(self, text: str, *, body: bool = True) -> str:
-        value, refs = _read_inline(text)
+    def _inline(self, text: str, *, body: bool = True) -> Rich:
+        links: list[tuple[str, str]] = []
+        value, refs = _read_inline(text, links)
         if body:
             self.read.body_refs.extend(refs)
-        return _squash(value)
+        return _squash(value), tuple(links)
 
     def read_blocks(self, blocks: list[str]) -> _Read:
         for index, block in enumerate(blocks, 1):
@@ -403,7 +454,7 @@ class _BodyReader:
         assert match is not None
         label = int(match.group(1))
         text = match.group(2)
-        paragraphs: list[str] = []
+        paragraphs: list[Rich] = []
         if text:
             _check_line_start(text)
             paragraphs.append(self._inline(text, body=False))
@@ -432,7 +483,9 @@ class _BodyReader:
             self._indents.append(indent)
             if len(self._indents) == 1 and indent != 0:
                 raise _Bad(_TEXT, "Recuo de lista fora do subconjunto emitido.")
-            text = self._inline(rest.group(1)) if rest.group(1) else ""
+            if rest.group(1):
+                _check_line_start(rest.group(1))
+            text = self._inline(rest.group(1)) if rest.group(1) else ("", ())
             ordered = match.group(2) is None
             self.read.elements.append(("i", len(self._indents) - 1, ordered, text))
             self._anchor("i", rest.group(2))
@@ -441,7 +494,7 @@ class _BodyReader:
         lines = block.split("\n")
         if len(lines) < 2:
             raise _Bad(_TEXT, "Tabela fora do subconjunto emitido.")
-        rows: list[tuple[tuple[str, int, int], ...]] = []
+        rows: list[tuple[tuple[Rich, int, int], ...]] = []
         width = len(_split_row(lines[0]))
         if [c for c in _split_row(lines[1])] != [" --- "] * width:
             raise _Bad(_TEXT, "Tabela sem linha separadora do subconjunto emitido.")
@@ -487,15 +540,15 @@ def _expected(document: SemanticDocument, note: NotaMarkdown) -> tuple[list[Elem
 
     def heading(item: Heading) -> None:
         nonlocal refs
-        text = _runs_text(item.runs)
-        if text or _has_note(item.runs):
+        text = _rich(item.runs)
+        if text[0] or _has_note(item.runs):
             out.append(("h", item.level, text))
             refs += sum(run.note is not None for run in item.runs)
 
     def items(block: ListBlock, depth: int) -> None:
         nonlocal refs
         for item in block.items:
-            out.append(("i", depth, block.ordered, _runs_text(item.runs)))
+            out.append(("i", depth, block.ordered, _rich(item.runs)))
             refs += sum(run.note is not None for run in item.runs)
             for child in item.children:
                 items(child, depth + 1)
@@ -505,15 +558,19 @@ def _expected(document: SemanticDocument, note: NotaMarkdown) -> tuple[list[Elem
         if isinstance(block, Heading):
             heading(block)
         elif isinstance(block, Paragraph):
-            text = _runs_text(block.runs)
-            if text or _has_note(block.runs):
+            text = _rich(block.runs)
+            if text[0] or _has_note(block.runs):
                 out.append(("p", text))
                 refs += sum(run.note is not None for run in block.runs)
         elif isinstance(block, ListBlock):
             items(block, 0)
         elif isinstance(block, Table):
+            plain = block.header_rows == 1 and all(
+                c.colspan == 1 and c.rowspan == 1 for row in block.rows for c in row
+            )
             rows = tuple(
-                tuple((_runs_text(c.runs), c.colspan, c.rowspan) for c in row) for row in block.rows
+                tuple((_rich(c.runs, html=not plain), c.colspan, c.rowspan) for c in row)
+                for row in block.rows
             )
             out.append(("t", block.header_rows, rows))
             refs += sum(run.note is not None for run in block_runs(block))
@@ -525,12 +582,12 @@ def _expected(document: SemanticDocument, note: NotaMarkdown) -> tuple[list[Elem
                 dropped += 1
                 alt = _squash(normalize_text(block.alt))
                 if alt:
-                    out.append(("p", alt))
+                    out.append(("p", (alt, ())))
 
     title = normalize_text(document.metadata.title).strip(" ")
     first = document.chapters[0].heading if document.chapters else None
     if title and not (first is not None and normalize_text(first.text).strip(" ") == title):
-        out.append(("h", 1, _squash(title)))
+        out.append(("h", 1, (_squash(title), ())))
     for chapter in document.chapters:
         if chapter.heading is not None:
             heading(chapter.heading)
@@ -646,14 +703,10 @@ class SubsetMarkdownValidator:
             error(_TEXT, "Imagens embutidas divergem da lista de anexos da nota.")
 
 
-def _footnote_texts(document: SemanticDocument) -> list[tuple[str, ...]]:
-    result: list[tuple[str, ...]] = []
+def _footnote_texts(document: SemanticDocument) -> list[tuple[Rich, ...]]:
+    result: list[tuple[Rich, ...]] = []
     for footnote in document.footnotes:
         result.append(
-            tuple(
-                _runs_text(p.runs)
-                for p in footnote.blocks
-                if _runs_text(p.runs) or _has_note(p.runs)
-            )
+            tuple(_rich(p.runs) for p in footnote.blocks if _runs_text(p.runs) or _has_note(p.runs))
         )
     return result

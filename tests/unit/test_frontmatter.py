@@ -129,3 +129,33 @@ def test_tags_accept_obsidian_block_lists_and_unicode_tokens(block):
         "tags:\n  - a/b\n  - c_d-e": ["a/b", "c_d-e"],
         "tags: [a, jurídico]": ["a", "jurídico"],
     }.get(block, [])
+
+
+def test_tolerant_parse_keeps_user_keys_raw_and_reads_generated_ones_strictly():
+    from prometeu.markdown.frontmatter import GENERATED_KEYS, parse_tolerant
+
+    text = (
+        "---\nprometeu: 1\naliases: [a, 'b c']\n# nota\ntitulo: \"T\"\n"
+        "cssclasses:\n  - wide\nnested:\n  deep:\n    - {a: 1}\ntags:\n- x\n- y\n---\ncorpo\n"
+    )
+    header = parse_tolerant(text)
+    assert header.data == {"prometeu": 1, "titulo": "T"} and header.body == "corpo\n"
+    assert [key for key, _ in header.user] == ["aliases", "cssclasses", "nested", "tags"]
+    assert header.user[0][1] == ("aliases: [a, 'b c']", "# nota")
+    assert header.user[1][1] == ("cssclasses:", "  - wide")
+    assert header.user[3][1] == ("tags:", "- x", "- y")
+    assert {"prometeu", "tipo", "gerado_sha256"} <= GENERATED_KEYS and "tags" not in GENERATED_KEYS
+
+
+def test_tolerant_parse_still_refuses_a_malformed_generated_key_and_a_broken_header():
+    from prometeu.markdown.frontmatter import parse_tolerant
+
+    for bad in (
+        "---\ntitulo: 'aspas simples'\n---\n",  # chave gerada: rigor total
+        "---\n  recuo: 1\n---\n",
+        "---\n=!?\n---\n",
+        "sem cerca\n",
+        "---\nprometeu: 1\n",
+    ):
+        with pytest.raises(ExportError):
+            parse_tolerant(bad)

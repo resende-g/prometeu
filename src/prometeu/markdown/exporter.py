@@ -79,10 +79,11 @@ _HREF_ENCODED = {
     "(": "%28", ")": "%29", '"': "%22", "`": "%60", " ": "%20",
 }  # fmt: skip
 _BARE_PERCENT = re.compile(r"%(?![0-9A-Fa-f]{2})")
+_DEFINITION_START = re.compile(r"^(\[\^[0-9]+\]):")
 _HTML_ENTITY = frozenset("&<>\"'[]|\\`*_~^%=$#!(){}@")
 _MAX_ORDINAL = 999_999_999
 _EDGE = " \u00a0"
-_UNHASHED = frozenset({"gerado_sha256", "tags"})  # `tags` é do usuário: fora do hash
+_UNHASHED = frozenset({"gerado_sha256", "tags"})  # `tags` é gerada vazia, mas é do usuário
 _ALT_PREFIX = "imagem "
 
 
@@ -144,6 +145,30 @@ def _href(href: str) -> str:
     não nasce nem por ``%<``, que antes virava ``%%3C``."""
     safe = _BARE_PERCENT.sub("%25", href)
     return "".join(_href_char(char) for char in safe)
+
+
+class _AnyLabel(dict[str, int]):
+    def __missing__(self, key: str) -> int:
+        return 0
+
+
+def link_title_text(link: Link) -> str:
+    """Título do link como o leitor o recupera (``""`` se não há)."""
+    return normalize_text(link.title).strip(" ") if link.title else ""
+
+
+def expected_links(runs: Iterable[Inline], *, html: bool = False) -> tuple[tuple[str, str], ...]:
+    """``(href, título)`` de cada link que o exportador emite para ``runs``, na ordem, com o
+    ``href`` já codificado. Em Markdown, peça só de espaços não vira link; em HTML vira.
+    É a mesma fusão de peças do exportador: o validador compara com o que lê da nota."""
+    found: list[tuple[str, str]] = []
+    for piece in _pieces(runs, _AnyLabel()):
+        if piece.label is not None or piece.link is None:
+            continue
+        if not html and not _split_edges(piece.text)[1]:
+            continue
+        found.append((_href(piece.link.href), link_title_text(piece.link)))
+    return tuple(found)
 
 
 def _html_text(text: str) -> str:
@@ -258,7 +283,8 @@ def _markdown_inline(
             text = _emphasize(text, piece, html=html)
         starred = marked and not html and not trail
         out.append(f"{lead}{text}{trail}")
-    return "".join(out)
+    # ``[^N]:`` no início da linha seria uma definição de nota de rodapé viva.
+    return _DEFINITION_START.sub(lambda m: m.group(1) + "\\:", "".join(out), count=1)
 
 
 def _link_title(link: Link) -> str:
@@ -451,13 +477,15 @@ def _digest(meta: Mapping[str, Any], generated: str) -> str:
 def verify_generated_hash(text: str) -> bool:
     """``True`` se a parte gerada da nota não mudou desde a exportação.
 
-    A parte gerada é o frontmatter (sem ``gerado_sha256`` e sem ``tags``, que o usuário
-    edita, em linha ou em bloco) e o corpo até a linha-sentinela, inclusive. Mexer em
-    ``## Notas`` ou nas tags devolve ``True``. Falta de hash ou de sentinela devolve
-    ``False``. CRLF, BOM ou frontmatter fora do subconjunto levantam ``ExportError``
-    (``MARKDOWN_FRONTMATTER_INVALID``).
+    A parte gerada é o frontmatter das chaves que o exportador gera (``frontmatter.
+    GENERATED_KEYS``, sem ``gerado_sha256``) e o corpo até a linha-sentinela, inclusive.
+    Qualquer outra chave (``tags``, ``aliases``, ``cssclasses``...) é do usuário, em qualquer
+    forma YAML, e não conta. Mexer em ``## Notas`` ou nelas devolve ``True``. Falta de hash
+    ou de sentinela devolve ``False``. CRLF, BOM ou frontmatter fora do subconjunto levantam
+    ``ExportError`` (``MARKDOWN_FRONTMATTER_INVALID``).
     """
-    data, body = frontmatter.parse(text)
+    header = frontmatter.parse_tolerant(text)
+    data, body = header.data, header.body
     stored = data.get("gerado_sha256")
     marker = "\n" + SENTINEL + "\n"
     end = body.find(marker)

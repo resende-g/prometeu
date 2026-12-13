@@ -20,11 +20,17 @@ modo que um valor hostil não fecha o frontmatter nem imita a sentinela da seç�
 usuário.
 
 As mensagens de erro são fixas: nunca citam o conteúdo da entrada.
+
+``parse_tolerant`` serve à republicação: lê com o rigor de ``parse`` só as chaves que o
+exportador gera (``GENERATED_KEYS``) e guarda as **linhas brutas** de qualquer outra chave
+(``aliases``, ``cssclasses``, ``tags`` etc.), que são do usuário, para recolocá-las
+byte a byte.
 """
 
 import re
 import unicodedata
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from prometeu.document.contracts import ExportError
@@ -51,6 +57,25 @@ FORMAT_CHARS = (
 _FORMAT = re.compile(f"[{FORMAT_CHARS}]")
 
 Scalar = str | int | bool
+
+# As chaves que o exportador gera (e só elas) fazem parte da parte gerada da nota; ``tags`` e
+# qualquer outra chave são do usuário.
+GENERATED_KEYS = frozenset(
+    {
+        "prometeu",
+        "tipo",
+        "id",
+        "titulo",
+        "autores",
+        "idioma",
+        "origem",
+        "conversor",
+        "ingerido_em",
+        "gerado_sha256",
+    }
+)
+_USER_KEY = re.compile(r"""("[^"\n]*"|'[^'\n]*'|[^\s#\-\[\]{}&*!|>'"%@`:][^:\n]*?)[ ]*:(?:[ ]|$)""")
+_NEUTRAL = re.compile(r"\s*(?:#.*)?")
 
 
 def _invalid(message: str = "Frontmatter fora do subconjunto aceito.") -> ExportError:
@@ -309,3 +334,66 @@ def parse(text: str) -> tuple[dict[str, Any], str]:
             raise _invalid()
         data[key] = mapping
     return data, body
+
+
+@dataclass(frozen=True, slots=True)
+class Header:
+    """Frontmatter lido com tolerância: ``data`` só tem chaves geradas; ``user`` guarda, na
+    ordem do arquivo, ``(chave, linhas brutas)`` de tudo o mais, linha da chave incluída."""
+
+    data: dict[str, Any]
+    body: str
+    user: tuple[tuple[str, tuple[str, ...]], ...]
+
+
+def parse_tolerant(text: str) -> Header:
+    """Como ``parse``, mas só as chaves de ``GENERATED_KEYS`` são lidas com rigor.
+
+    Chave de outro nome, com qualquer valor YAML, é do usuário: as linhas dela (a da chave e
+    as de continuação, recuadas, de bloco ``-``, em branco ou comentário) vão para
+    ``user``. Falha (``ExportError``) se o cabeçalho não puder ser dividido em chaves.
+    """
+    if not text.startswith(_FENCE + "\n"):
+        raise _invalid()
+    lines = text.split("\n")
+    try:
+        close = lines.index(_FENCE, 1)
+    except ValueError:
+        raise _invalid() from None
+    body = "\n".join(lines[close + 1 :])
+    if body.split("\n", 1)[0] == _FENCE:
+        raise _invalid("Mais de um documento YAML.")
+    entries: list[tuple[str, list[str]]] = []
+    for line in lines[1:close]:
+        continuation = (
+            line[:1] in (" ", "\t")
+            or line == "-"
+            or line.startswith("- ")
+            or _NEUTRAL.fullmatch(line) is not None
+        )
+        if continuation:
+            if not entries:
+                raise _invalid()
+            entries[-1][1].append(line)
+            continue
+        match = _USER_KEY.match(line)
+        if match is None:
+            raise _invalid()
+        entries.append((match.group(1), [line]))
+    generated: list[str] = []
+    user: list[tuple[str, tuple[str, ...]]] = []
+    for key, entry in entries:
+        if key in GENERATED_KEYS:
+            generated.extend(entry)
+        else:
+            user.append((key, tuple(entry)))
+    data, _ = parse(_FENCE + "\n" + "\n".join([*generated, _FENCE]) + "\n")
+    return Header(data, body, tuple(user))
+
+
+def parse_value(lines: tuple[str, ...], key: str) -> Any:
+    """Valor de uma entrada de usuário pelo leitor estrito; ``ExportError`` se não couber."""
+    data, _ = parse(_FENCE + "\n" + "\n".join([*lines, _FENCE]) + "\n")
+    if set(data) != {key}:
+        raise _invalid()
+    return data[key]
