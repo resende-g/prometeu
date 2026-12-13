@@ -174,6 +174,8 @@ def normalize(document: SemanticDocument, physical: PhysicalDocument) -> Normali
     dehyphenations = 0
 
     def keep(block: Block) -> bool:
+        if not isinstance(block, (Heading, Paragraph)):
+            return True  # o caminho PDF só produz esses dois; os demais passam intactos
         origins = {(origin.page, origin.line_id) for origin in block.source.lines}
         if isinstance(block, Paragraph) and origins and origins <= removable:
             removed.update(origins)
@@ -182,6 +184,8 @@ def normalize(document: SemanticDocument, physical: PhysicalDocument) -> Normali
 
     def normalized(block: Block) -> Block:
         nonlocal dehyphenations
+        if not isinstance(block, (Heading, Paragraph)):
+            return block
         runs, count = _normalize_runs(block.runs, confirmed_breaks)
         dehyphenations += count
         return replace(block, runs=runs)

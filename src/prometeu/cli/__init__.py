@@ -4,8 +4,40 @@ import argparse
 import unicodedata
 from pathlib import Path
 
+from prometeu.application.ingest import IngestPipeline
 from prometeu.application.pipeline import ConversionPipeline
 from prometeu.document.contracts import ConversionRequest
+from prometeu.document.ingest import IngestRequest, IngestResult, IngestStatus
+
+
+def _escape(message: str) -> str:
+    """Troca caracteres de controle e de formatação por `\\uXXXX` antes de imprimir."""
+    return "".join(
+        f"\\u{ord(char):04x}" if unicodedata.category(char) in {"Cc", "Cf"} else char
+        for char in message
+    )
+
+
+def _print_ingest(result: IngestResult) -> None:
+    labels = {
+        IngestStatus.INGESTED: "OK",
+        IngestStatus.UNCHANGED: "SEM MUDANÇA",
+        IngestStatus.FAILED: "FALHA",
+    }
+    for outcome in result.files:
+        line = f"{labels[outcome.status]} {outcome.name}"
+        if outcome.status is IngestStatus.FAILED:
+            line += f": {outcome.code}"
+        elif outcome.note is not None:
+            line += f" -> {outcome.note.as_posix()}"
+        print(_escape(line))
+        for diagnostic in outcome.diagnostics:
+            print(_escape(f"  {diagnostic.severity}: {diagnostic.code}: {diagnostic.message}"))
+    failed = sum(f.status is IngestStatus.FAILED for f in result.files)
+    total = len(result.files)
+    print(f"{total} arquivo(s): {total - failed} sem falha, {failed} com falha.")
+    if result.mechanisms:
+        print(_escape("Supervisão: " + ", ".join(result.mechanisms)))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,7 +51,16 @@ def main(argv: list[str] | None = None) -> int:
     convert.add_argument("--language", help="Idioma BCP 47; desconhecido: und")
     convert.add_argument("--identifier", help="Identificador da publicação")
     convert.add_argument("--force", action="store_true", help="Substituir saída; nunca a entrada")
+    ingest = subcommands.add_parser(
+        "ingest", help="Ingerir PDF, EPUB ou DOCX como notas Markdown num vault, sem rede."
+    )
+    ingest.add_argument("input", type=Path, nargs="+", help="Arquivo(s) ou pasta (não recursiva)")
+    ingest.add_argument("--vault", type=Path, required=True, help="Pasta do vault (já existente)")
     args = parser.parse_args(argv)
+    if args.command == "ingest":
+        outcome = IngestPipeline().run(IngestRequest(tuple(args.input), args.vault))
+        _print_ingest(outcome)
+        return outcome.exit_code
     result = ConversionPipeline().run(
         ConversionRequest(
             input_path=args.input,
@@ -33,12 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     for diagnostic in result.diagnostics:
         message = f"{diagnostic.severity}: {diagnostic.code}: {diagnostic.message}"
-        print(
-            "".join(
-                f"\\u{ord(char):04x}" if unicodedata.category(char) in {"Cc", "Cf"} else char
-                for char in message
-            )
-        )
+        print(_escape(message))
     for validation in result.validations:
         print(f"Validação {validation.name}: {validation.status.value}")
     if result.success:

@@ -5,7 +5,7 @@ from datetime import datetime
 from enum import StrEnum
 from math import isfinite
 from pathlib import Path
-from typing import Protocol
+from typing import Any, Protocol
 
 from prometeu.document.model import PDFMetadata, PhysicalDocument, SemanticDocument, SourceReference
 
@@ -142,6 +142,24 @@ class NormalizationResult:
     dehyphenations: int = 0
 
 
+MAX_IPC_BYTES = 64 * 1024 * 1024
+
+
+@dataclass(frozen=True, slots=True)
+class WorkerRequest:
+    module: str  # "prometeu.extraction._worker", "prometeu.worker"
+    body: dict[str, Any]  # JSON sem "fd"/"path": o supervisor os acrescenta
+    error_prefix: str  # "PDF_INSPECTION" -> PDF_INSPECTION_TIMEOUT
+    fd: int | None = None  # POSIX: entregue por pass_fds
+    path: Path | None = None  # Windows: snapshot privado
+
+
+@dataclass(frozen=True, slots=True)
+class WorkerResponse:
+    body: dict[str, Any]  # resposta JSON crua do worker ({"ok": ..., ...})
+    mechanisms: tuple[str, ...]
+
+
 class PrometeuError(Exception):
     exit_code = 1
 
@@ -170,6 +188,17 @@ class ValidationError(PrometeuError):
     exit_code = 6
 
 
+class VaultConflictError(PrometeuError):
+    exit_code = 7
+
+
+class GraphIndexError(PrometeuError):
+    exit_code = 8
+
+
+EXIT_PARTIAL_BATCH = 9  # ingestão de pasta com ao menos uma falha; não é uma exceção
+
+
 class PDFExtractor(Protocol):
     def inspect(self, path: Path, limits: ConversionLimits) -> InspectionResult: ...
 
@@ -184,3 +213,9 @@ class EPUBExporter(Protocol):
 
 class EPUBValidator(Protocol):
     def validate(self, path: Path, limits: ConversionLimits) -> ValidationResult: ...
+
+
+class Supervisor(Protocol):
+    def run(self, pedido: WorkerRequest, limits: ConversionLimits) -> WorkerResponse: ...
+
+    def mecanismos(self) -> tuple[str, ...]: ...

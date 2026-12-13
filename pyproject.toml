@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prometeu"
-version = "0.1.0"
-description = "Conversão local e conservadora de PDF textual para EPUB 3"
+version = "0.2.0"
+description = "Ingestão local e conservadora de PDF, EPUB e DOCX como Markdown, e conversão de PDF textual para EPUB 3"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -29,6 +29,8 @@ addopts = "-ra"
 target-version = "py311"
 line-length = 100
 src = ["src"]
+# Blocos de código em docs/ são esboços ilustrativos, não código a formatar.
+extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

@@ -10,7 +10,14 @@ from xml.etree import ElementTree as ET
 
 from prometeu.cleaning.normalize import xml_text_valid
 from prometeu.document.contracts import ExportError, ExportOptions
-from prometeu.document.model import Chapter, Heading, Inline, Paragraph, SemanticDocument
+from prometeu.document.model import (
+    Chapter,
+    Heading,
+    Inline,
+    Paragraph,
+    SemanticDocument,
+    block_runs,
+)
 
 _CONTAINER = "META-INF/container.xml"
 _OPF = "EPUB/package.opf"
@@ -70,7 +77,30 @@ class EPUBBuilder:
             raise ExportError("EPUB_EXPORT_FAILED", "Falha ao gerar o arquivo EPUB.") from None
 
 
+def _refuse_unsupported(document: SemanticDocument) -> None:
+    """O EPUB só escreve H1–H3 e parágrafos de texto simples; o resto é recusado."""
+    unsupported = ExportError(
+        "EPUB_UNSUPPORTED_BLOCK", "Bloco sem suporte no EPUB; nada foi perdido em silêncio."
+    )
+    if document.footnotes:
+        raise unsupported
+    for chapter in document.chapters:
+        for block in chapter.blocks:
+            if isinstance(block, Heading):
+                if block.level > 3:
+                    raise unsupported
+            elif not isinstance(block, Paragraph):
+                raise unsupported
+        for run in _runs(chapter):
+            if run.link is not None or run.note is not None:
+                raise ExportError(
+                    "EPUB_UNSUPPORTED_INLINE",
+                    "Link ou nota inline sem suporte no EPUB; nada foi perdido em silêncio.",
+                )
+
+
 def _validate_document(document: SemanticDocument) -> None:
+    _refuse_unsupported(document)
     required = {
         "título": document.metadata.title,
         "identificador": document.metadata.identifier,
@@ -99,7 +129,7 @@ def _runs(chapter: Chapter) -> Iterable[Inline]:
     if chapter.heading:
         yield from chapter.heading.runs
     for block in chapter.blocks:
-        yield from block.runs
+        yield from block_runs(block)
 
 
 def _zip_info(name: str, compression: int = zipfile.ZIP_DEFLATED) -> zipfile.ZipInfo:
@@ -208,8 +238,10 @@ def _chapter(document: SemanticDocument, chapter: Chapter, index: int) -> tuple[
     for block in chapter.blocks:
         if isinstance(block, Heading):
             _heading(body, block)
-        else:
+        elif isinstance(block, Paragraph):
             _paragraph(body, block)
+        else:  # _validate_document já recusou os demais blocos
+            raise AssertionError("bloco sem suporte chegou ao EPUBBuilder")
     return _content_path(index), root
 
 

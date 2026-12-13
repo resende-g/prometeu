@@ -24,6 +24,26 @@ validação; entrada, seus hardlinks e destinos symlink são rejeitados. Em dire
 com escritores concorrentes, prefira saída distinta: `--force` não oferece
 comparação e troca atômica contra mudanças após a última verificação.
 
+## Ingestão para o vault (0.2.0)
+
+`prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num
+vault do Obsidian já existente, com frontmatter de proveniência (hash, formato,
+origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado,
+sem rede.
+
+```sh
+prometeu ingest livro.epub relatorio.docx artigo.pdf --vault ~/brain
+prometeu ingest pasta_com_documentos --vault ~/brain
+```
+
+Reingerir o mesmo arquivo não muda nada. Nota cuja parte gerada foi editada à mão
+não é sobrescrita (`VAULT_NOTE_EDITED`); o texto abaixo da linha-sentinela e as chaves
+do frontmatter que você acrescentou são preservados. PDF digitalizado, EPUB com DRM e
+DOCX corrompido são recusados com código de erro.
+
+No Windows, a supervisão usa Job Objects e o prazo é cooperativo entre etapas, com
+diferenças documentadas em [SECURITY.md](SECURITY.md).
+
 ## Experimental
 
 MVP verificado com dados sintéticos em macOS e Linux, Python 3.11–3.13, EPUBCheck
@@ -58,6 +78,7 @@ python -m pytest
 python -m build
 prometeu --help
 prometeu convert --help
+prometeu ingest --help
 ```
 
 Consulte [contratos](docs/architecture.md), [dependências](docs/dependencies.md),
