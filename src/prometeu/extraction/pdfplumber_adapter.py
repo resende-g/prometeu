@@ -41,7 +41,7 @@ from prometeu.document.model import (
     PhysicalSpan,
     TextStyle,
 )
-from prometeu.supervision import PosixSupervisor
+from prometeu.supervision import select_supervisor
 
 _MAX_IPC_BYTES = MAX_IPC_BYTES
 _PAGE_GROUPS = ("text_pages", "visual_only_pages", "blank_pages")
@@ -104,7 +104,10 @@ def _run(
     try:
         fd = os.open(
             path,
-            os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0),
+            os.O_RDONLY
+            | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+            | getattr(os, "O_BINARY", 0),
         )
     except (FileNotFoundError, NotADirectoryError):
         raise InputError("INPUT_NOT_FOUND", "Arquivo de entrada não encontrado.") from None
@@ -123,7 +126,11 @@ def _run(
             body["inspection"] = inspection
         prefix = "PDF_INSPECTION" if operation == "inspect" else "PDF_EXTRACTION"
         request = WorkerRequest(
-            module="prometeu.extraction._worker", body=body, error_prefix=prefix, fd=fd
+            module="prometeu.extraction._worker",
+            body=body,
+            error_prefix=prefix,
+            fd=fd,
+            path=path,
         )
         chosen = supervisor if supervisor is not None else _default_supervisor()
         response = chosen.run(request, limits).body
@@ -139,7 +146,7 @@ def _run(
 
 @cache
 def _default_supervisor() -> Supervisor:
-    return PosixSupervisor()
+    return select_supervisor()
 
 
 def _limits_diagnostic() -> Diagnostic:
@@ -155,6 +162,12 @@ def _limits_diagnostic() -> Diagnostic:
             "RSS por libproc, amostrada a cada 20 ms; RLIMIT_AS não é usado no macOS."
         )
         code = "PDF_LIMITS_MACOS"
+    elif sys.platform == "win32":
+        message = (
+            "Limites aplicados: tempo de parede supervisionado; CPU e memória por limites "
+            "do Job Object; criação de processos filhos bloqueada."
+        )
+        code = "PDF_LIMITS_WINDOWS"
     else:
         message = "Limite aplicado: tempo de parede supervisionado; CPU e memória indisponíveis."
         code = "PDF_LIMITS_PARTIAL"
@@ -246,9 +259,9 @@ def _worker_main() -> None:
         _apply_resource_limits(limits)
         operation = request["operation"]
         if operation == "inspect":
-            result = _worker_inspect(int(request["fd"]), limits)
+            result = _worker_inspect(_input_fd(request), limits)
         elif operation == "extract":
-            result = _worker_extract(int(request["fd"]), request["inspection"], limits)
+            result = _worker_extract(_input_fd(request), request["inspection"], limits)
         else:
             raise ValueError
         _send({"ok": True, "result": result})
@@ -268,7 +281,30 @@ def _error_reply(category: str, code: str, message: str) -> dict[str, Any]:
     return {"ok": False, "error": {"category": category, "code": code, "message": message}}
 
 
+def _input_fd(request: dict[str, Any]) -> int:
+    """Descritor do arquivo de entrada: herdado (POSIX) ou aberto pelo snapshot (Windows)."""
+    if request.get("fd") is not None:
+        return int(request["fd"])
+    path, expected = request.get("path"), request.get("sha256")
+    if not isinstance(path, str) or not isinstance(expected, str):
+        _fail("input", "INPUT_UNREADABLE", "Arquivo de entrada não informado ao worker.")
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    except OSError:
+        _fail("input", "INPUT_UNREADABLE", "Arquivo de entrada não pôde ser aberto.")
+    digest = hashlib.sha256()
+    while chunk := os.read(fd, 1024 * 1024):
+        digest.update(chunk)
+    if digest.hexdigest() != expected:
+        os.close(fd)
+        _fail("input", "INPUT_CHANGED", "Arquivo de entrada mudou durante o processamento.")
+    os.lseek(fd, 0, os.SEEK_SET)
+    return fd
+
+
 def _apply_resource_limits(limits: dict[str, Any]) -> None:
+    if sys.platform == "win32":
+        return  # o Job Object impõe CPU e memória
     import resource
 
     cpu = max(1, math.ceil(float(limits["cpu_seconds"])))

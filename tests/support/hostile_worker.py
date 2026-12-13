@@ -1,0 +1,36 @@
+"""Worker hostil para testar supervisores. Executado com `python -m`."""
+
+import json
+import os
+import subprocess
+import sys
+import time
+
+
+def main() -> None:
+    request = json.loads(sys.stdin.buffer.read())
+    mode = request["mode"]
+    if mode == "alloc":  # estoura memória (blocos pequenos: o pico chega perto do limite)
+        blocks = []
+        while True:
+            blocks.append(bytearray(4 * 1024 * 1024))
+    if mode == "spin":  # laço de CPU
+        while True:
+            pass
+    if mode == "sleep":  # prende o worker e informa o pid
+        with open(request["pid_file"], "w", encoding="ascii") as stream:
+            stream.write(str(os.getpid()))
+        time.sleep(120)
+    if mode == "spawn":  # tenta criar filho
+        try:
+            subprocess.run([sys.executable, "-c", "pass"], check=True)
+            spawned = True
+        except (OSError, subprocess.SubprocessError):
+            spawned = False
+        sys.stdout.write(json.dumps({"ok": True, "result": {"spawned": spawned}}))
+        return
+    sys.stdout.write(json.dumps({"ok": True, "result": {"mode": mode}}))
+
+
+if __name__ == "__main__":
+    main()
