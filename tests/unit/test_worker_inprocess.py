@@ -8,6 +8,13 @@ from prometeu.document.contracts import ExportError, InputError, UnsupportedDocu
 from prometeu.document.ingest import ReadResult
 
 
+@pytest.fixture(autouse=True)
+def _no_process_limits(monkeypatch):
+    """Sem isto o worker aplicaria RLIMIT_CPU/AS ao próprio pytest, sem volta (o limite
+    rígido não sobe) e o processo morreria ao passar de poucos segundos de CPU."""
+    monkeypatch.setattr(worker, "apply_resource_limits", lambda limits: None)
+
+
 def _body(**overrides):
     request = {"format": "pdf", "limits": {"cpu_seconds": 5, "memory_bytes": 1 << 30}}
     return json.dumps({**request, **overrides}).encode()

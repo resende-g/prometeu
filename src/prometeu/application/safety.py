@@ -78,7 +78,14 @@ def deadline(seconds: float) -> Iterator[None]:
 
 
 @contextmanager
-def open_input(path: Path, limits: ConversionLimits) -> Iterator[int]:
+def open_regular(
+    path: Path, limits: ConversionLimits, *, too_large_code: str = "INPUT_SIZE"
+) -> Iterator[int]:
+    """Abre arquivo regular (sem seguir FIFO/dispositivo) dentro do limite de tamanho.
+
+    Não confere o formato: quem chama decide. Vazio é sempre ``INPUT_SIZE``; acima do
+    limite usa ``too_large_code``.
+    """
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
     except OSError as error:
@@ -88,13 +95,20 @@ def open_input(path: Path, limits: ConversionLimits) -> Iterator[int]:
         if not stat.S_ISREG(info.st_mode):
             raise InputError("INPUT_NOT_FILE", "A entrada deve ser um arquivo regular.")
         if not 0 < info.st_size <= limits.max_input_bytes:
-            raise InputError("INPUT_SIZE", "Entrada vazia ou acima do limite de tamanho.")
+            code = "INPUT_SIZE" if info.st_size <= 0 else too_large_code
+            raise InputError(code, "Entrada vazia ou acima do limite de tamanho.")
+        yield fd
+    finally:
+        os.close(fd)
+
+
+@contextmanager
+def open_input(path: Path, limits: ConversionLimits) -> Iterator[int]:
+    with open_regular(path, limits) as fd:
         if os.read(fd, 5) != b"%PDF-":
             raise InputError("INPUT_NOT_PDF", "Conteúdo da entrada não reconhecido como PDF.")
         os.lseek(fd, 0, os.SEEK_SET)
         yield fd
-    finally:
-        os.close(fd)
 
 
 def snapshot(fd: int, destination: Path, limits: ConversionLimits) -> str:
