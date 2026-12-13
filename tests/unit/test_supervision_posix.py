@@ -52,3 +52,16 @@ def test_memory_limit_uses_the_prefix_from_the_request(sample_fd):
 def test_mechanisms_name_the_controls_actually_applied():
     mechanisms = PosixSupervisor().mecanismos()
     assert "tempo_de_parede" in mechanisms and "rlimit_cpu" in mechanisms
+
+
+def test_ipc_ceiling_stops_a_flooding_worker():
+    root = Path(__file__).resolve().parents[2]
+    limits = ConversionLimits(timeout_seconds=30)
+    request = WorkerRequest(
+        module="tests.support.hostile_worker",
+        body={"mode": "flood", "limits": asdict(limits)},
+        error_prefix="TEST",
+    )
+    with pytest.raises(ExtractionError) as caught:
+        PosixSupervisor(extra_pythonpath=(str(root),)).run(request, limits)
+    assert caught.value.code == "TEST_IPC_LIMIT"

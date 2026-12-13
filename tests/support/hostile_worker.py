@@ -21,6 +21,12 @@ def main() -> None:
         with open(request["pid_file"], "w", encoding="ascii") as stream:
             stream.write(str(os.getpid()))
         time.sleep(120)
+    if mode == "flood":  # resposta além do teto de IPC
+        chunk = b"x" * (1024 * 1024)
+        for _ in range(200):
+            sys.stdout.buffer.write(chunk)
+            sys.stdout.buffer.flush()
+        return
     if mode == "spawn":  # tenta criar filho
         try:
             subprocess.run([sys.executable, "-c", "pass"], check=True)

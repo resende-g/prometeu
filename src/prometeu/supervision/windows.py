@@ -12,11 +12,15 @@ from __future__ import annotations
 import ctypes
 import hashlib
 import json
+import math
 import os
+import stat
 import subprocess
 import sys
 import threading
 import time
+from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 from prometeu.document.contracts import (
@@ -27,6 +31,7 @@ from prometeu.document.contracts import (
     WorkerRequest,
     WorkerResponse,
 )
+from prometeu.supervision._environment import worker_environment
 
 LIMIT_PROCESS_TIME = 0x2
 LIMIT_ACTIVE_PROCESS = 0x8
@@ -148,7 +153,9 @@ class _Job:
             | LIMIT_KILL_ON_JOB_CLOSE
             | LIMIT_ACTIVE_PROCESS
         )
-        basic.PerProcessUserTimeLimit = int(limits.cpu_seconds) * _CPU_TICKS_PER_SECOND
+        basic.PerProcessUserTimeLimit = (
+            max(1, math.ceil(limits.cpu_seconds)) * _CPU_TICKS_PER_SECOND
+        )
         basic.ActiveProcessLimit = 1
         info.ProcessMemoryLimit = int(limits.memory_bytes)
         if not api.set_information(
@@ -201,51 +208,94 @@ class _Job:
             self._api.close(handle)
 
 
-def worker_launch() -> tuple[str, dict[str, str] | None]:
-    """Executável e ambiente do worker.
+def _allowed_entries() -> list[str]:
+    """Entradas de ``sys.path`` que o worker pode receber em ``PYTHONPATH``.
 
-    O ``python.exe`` de um venv do Windows é um launcher que cria o interpretador real
-    como processo filho, o que violaria ``ACTIVE_PROCESS_LIMIT = 1``. Num venv, inicia-se o
-    interpretador base direto, com o ``sys.path`` do venv em ``PYTHONPATH``.
+    Só o venv (``site-packages``) e a raiz do pacote instalado (``src`` num editable).
+    O cwd, o diretório do script do pai e qualquer outro diretório ficam de fora: um
+    módulo plantado ali sombrearia a biblioteca padrão no arranque do worker.
     """
-    base = getattr(sys, "_base_executable", sys.executable)
-    if sys.prefix == sys.base_prefix or os.path.normcase(base) == os.path.normcase(sys.executable):
-        return sys.executable, None
-    base_prefix = os.path.normcase(os.path.abspath(sys.base_prefix))
+    prefix = os.path.normcase(os.path.abspath(sys.prefix))
+    here = os.path.dirname(os.path.abspath(__file__))  # .../src/prometeu/supervision
+    package_root = os.path.normcase(os.path.dirname(os.path.dirname(here)))
     entries: list[str] = []
     for entry in sys.path:
         if not entry:
             continue
         absolute = os.path.abspath(entry)
-        if os.path.normcase(absolute).startswith(base_prefix) or absolute in entries:
-            continue
-        entries.append(absolute)
-    environment = dict(os.environ)
-    if environment.get("PYTHONPATH"):
-        entries.append(environment["PYTHONPATH"])
-    environment["PYTHONPATH"] = os.pathsep.join(entries)
-    return base, environment
+        folded = os.path.normcase(absolute)
+        inside_venv = folded == prefix or folded.startswith(prefix + os.sep)
+        if (inside_venv or folded == package_root) and absolute not in entries:
+            entries.append(absolute)
+    return entries
 
 
-def _sha256(path: Any) -> str:
+def worker_launch(extra_pythonpath: Sequence[str] = ()) -> tuple[str, dict[str, str]]:
+    """Executável e ambiente do worker.
+
+    O ``python.exe`` de um venv do Windows é um launcher que cria o interpretador real
+    como processo filho, o que violaria ``ACTIVE_PROCESS_LIMIT = 1``. Num venv, inicia-se o
+    interpretador base direto, com as entradas do venv em ``PYTHONPATH``. O ``PYTHONPATH``
+    do pai nunca é herdado; ``extra_pythonpath`` existe para os testes.
+    """
+    base = getattr(sys, "_base_executable", sys.executable)
+    if sys.prefix == sys.base_prefix or os.path.normcase(base) == os.path.normcase(sys.executable):
+        return sys.executable, worker_environment(extra_pythonpath)
+    return base, worker_environment([*_allowed_entries(), *extra_pythonpath])
+
+
+def _hash_input(pedido: WorkerRequest, max_bytes: int) -> tuple[str, str]:
+    """Caminho absoluto resolvido e SHA-256 do arquivo, lendo no máximo ``max_bytes``.
+
+    Com ``pedido.fd`` já validado, o hash é calculado sobre ele (posição restaurada);
+    sem descritor, abre-se o caminho com ``fstat`` + ``S_ISREG``.
+    """
+    assert pedido.path is not None
+    resolved = str(Path(pedido.path).resolve())
+    if pedido.fd is not None:
+        position = os.lseek(pedido.fd, 0, os.SEEK_CUR)
+        try:
+            os.lseek(pedido.fd, 0, os.SEEK_SET)
+            return resolved, _bounded_digest(pedido.fd, max_bytes)
+        finally:
+            os.lseek(pedido.fd, position, os.SEEK_SET)
+    fd = os.open(resolved, os.O_RDONLY | getattr(os, "O_BINARY", 0))
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise InputError("INPUT_NOT_FILE", "Entrada deve ser um arquivo regular.")
+        if info.st_size > max_bytes:
+            raise InputError("INPUT_TOO_LARGE", "Arquivo excede o limite de bytes de entrada.")
+        return resolved, _bounded_digest(fd, max_bytes)
+    finally:
+        os.close(fd)
+
+
+def _bounded_digest(fd: int, max_bytes: int) -> str:
     digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        while chunk := stream.read(1024 * 1024):
-            digest.update(chunk)
-    return digest.hexdigest()
+    total = 0
+    while True:
+        chunk = os.read(fd, min(1024 * 1024, max_bytes + 1 - total))
+        if not chunk:
+            return digest.hexdigest()
+        total += len(chunk)
+        if total > max_bytes:
+            raise InputError("INPUT_TOO_LARGE", "Arquivo excede o limite de bytes de entrada.")
+        digest.update(chunk)
 
 
 class WindowsSupervisor:
-    def __init__(self) -> None:
+    def __init__(self, extra_pythonpath: Sequence[str] = ()) -> None:
         self._api = _Api()
+        # Explícito e vazio em produção: o worker nunca herda PYTHONPATH nem o cwd.
+        self._extra_pythonpath = tuple(extra_pythonpath)
 
     def run(self, pedido: WorkerRequest, limits: ConversionLimits) -> WorkerResponse:
         prefix = pedido.error_prefix
         request = dict(pedido.body)
         if pedido.path is not None:
             try:
-                request["path"] = str(pedido.path)
-                request["sha256"] = _sha256(pedido.path)
+                request["path"], request["sha256"] = _hash_input(pedido, limits.max_input_bytes)
             except OSError:
                 raise InputError(
                     "INPUT_UNREADABLE", "Arquivo de entrada não pôde ser aberto."
@@ -268,17 +318,18 @@ class WindowsSupervisor:
         threads: list[threading.Thread] = []
         stop_reason: str | None = None
         try:
-            executable, environment = worker_launch()
+            executable, environment = worker_launch(self._extra_pythonpath)
             try:
                 process = subprocess.Popen(
-                    [executable, "-m", pedido.module],
+                    [executable, "-P", "-m", pedido.module],
                     stdin=subprocess.PIPE,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,
                     env=environment,
                     creationflags=_CREATE_NO_WINDOW,
                 )
-                # Preso no Job antes de qualquer byte do pedido.
+                # O interpretador já arrancou, mas nenhum dado do arquivo foi lido nem
+                # enviado: o pedido só segue depois do assign ao Job.
                 job.assign(process.pid)
             except OSError:
                 raise ExtractionError("SUPERVISION_UNAVAILABLE", _UNAVAILABLE) from None
@@ -310,7 +361,11 @@ class WindowsSupervisor:
         finally:
             if process is not None and process.poll() is None:
                 job.terminate()
-                process.wait()
+                process.kill()  # cobre o worker que não chegou a entrar no Job
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
             for thread in threads:
                 thread.join(timeout=5)
             job.close()  # KILL_ON_JOB_CLOSE

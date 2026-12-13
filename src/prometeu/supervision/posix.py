@@ -14,6 +14,7 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Sequence
 from functools import cache
 from typing import Any
 
@@ -24,11 +25,16 @@ from prometeu.document.contracts import (
     WorkerRequest,
     WorkerResponse,
 )
+from prometeu.supervision._environment import worker_environment
 
 _POLL_SECONDS = 0.02
 
 
 class PosixSupervisor:
+    def __init__(self, extra_pythonpath: Sequence[str] = ()) -> None:
+        # Explícito e vazio em produção: o worker nunca herda PYTHONPATH nem o cwd.
+        self._extra_pythonpath = tuple(extra_pythonpath)
+
     def run(self, pedido: WorkerRequest, limits: ConversionLimits) -> WorkerResponse:
         if sys.platform == "win32":  # pragma: no cover - select_supervisor usa o WindowsSupervisor
             raise ExtractionError(
@@ -45,7 +51,8 @@ class PosixSupervisor:
 
         deadline = time.monotonic() + limits.timeout_seconds
         process = subprocess.Popen(
-            [sys.executable, "-m", pedido.module],
+            [sys.executable, "-P", "-m", pedido.module],
+            env=worker_environment(self._extra_pythonpath),
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
