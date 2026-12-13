@@ -14,9 +14,11 @@ from typing import Any
 
 from prometeu.application.metadata import resolve_metadata
 from prometeu.cleaning.normalize import normalize
+from prometeu.conversion.epub_reader import EpubReader
 from prometeu.document import serialization
 from prometeu.document.contracts import (
     MAX_IPC_BYTES,
+    ConversionLimits,
     ConversionRequest,
     Diagnostic,
     DocumentKind,
@@ -86,8 +88,17 @@ def _read_pdf(fd: int, request: dict[str, Any]) -> ReadResult:
     return ReadResult(normalization.document, tuple(diagnostics))
 
 
-# F9 e F10 registram "epub" e "docx" aqui.
-READERS: dict[str, Reader] = {"pdf": _read_pdf}
+def _read_epub(fd: int, request: dict[str, Any]) -> ReadResult:
+    """Lê o EPUB do descritor herdado; ``attachments_dir`` é o diretório privado de anexos."""
+    limits = ConversionLimits(**request["limits"])
+    attachments = request.get("attachments_dir")
+    reader = EpubReader(Path(attachments) if isinstance(attachments, str) else None)
+    with os.fdopen(os.dup(fd), "rb") as stream:
+        return reader.read(stream, limits)
+
+
+# F10 registra "docx" aqui.
+READERS: dict[str, Reader] = {"pdf": _read_pdf, "epub": _read_epub}
 
 _CATEGORIES: tuple[tuple[type[PrometeuError], str], ...] = (
     (InputError, "input"),

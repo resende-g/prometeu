@@ -30,6 +30,16 @@ def _forbidden(
     return ExtractionError("XML_DTD_FORBIDDEN", message)
 
 
+class UndefinedEntityError(ExtractionError):
+    """Referência a entidade não declarada: mesmo código do DTD, mas distinguível.
+
+    Os leitores a reclassificam como documento malformado (``&nbsp;`` num XHTML).
+    """
+
+    def __init__(self) -> None:
+        super().__init__("XML_DTD_FORBIDDEN", "XML com entidade não declarada.")
+
+
 def _limit(message: str) -> ExtractionError:
     return ExtractionError("XML_LIMIT", message)
 
@@ -115,7 +125,7 @@ class _Builder:
                 break
             end += 1
         if _UNDEFINED_REFERENCE.search(data, start, end):
-            raise _forbidden()
+            raise UndefinedEntityError()
 
     # --- recusas ---
     def doctype(self, _name: str, _system: str | None, _public: str | None, internal: int) -> None:
@@ -136,7 +146,7 @@ class _Builder:
     def default(self, data: str) -> None:
         # entidade não declarada (DTD externo ignorado) chega aqui como "&nome;"
         if data.startswith("&") and data.endswith(";"):
-            raise _forbidden()
+            raise UndefinedEntityError()
 
 
 def parse_xml(

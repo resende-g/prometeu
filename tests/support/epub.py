@@ -5,6 +5,8 @@ Também produz variantes hostis para os testes de segurança. Nenhum documento r
 
 from __future__ import annotations
 
+import stat
+import warnings
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -24,6 +26,11 @@ HostileKind = Literal[
     "encryption",
     "fixed_layout",
     "oversized_entry",
+    "encrypted_entry",
+    "symlink",
+    "duplicate_name",
+    "stylesheet_pi",
+    "deep_xml",
 ]
 
 _XHTML_NS = "http://www.w3.org/1999/xhtml"
@@ -223,19 +230,58 @@ def _defaults(**overrides: object) -> dict[str, object]:
     return options
 
 
+def _replace_chapter(
+    entries: Sequence[tuple[str, bytes]], prefix: bytes | None, *, depth: int = 0
+) -> list[tuple[str, bytes]]:
+    """Reescreve ``EPUB/c1.xhtml``: instrução antes da raiz, ou ``depth`` divs aninhados."""
+    result: list[tuple[str, bytes]] = []
+    for name, data in entries:
+        if name == "EPUB/c1.xhtml":
+            if prefix is not None:
+                _, body = data.split(b"\n", 1)
+                data = data.split(b"\n", 1)[0] + b"\n" + prefix + body
+            else:
+                data = data.replace(b"<p>", b"<div>" * depth + b"<p>", 1)
+                data = data.replace(b"</p>", b"</p>" + b"</div>" * depth, 1)
+        result.append((name, data))
+    return result
+
+
 def _write_with_extra(
     path: Path,
     entries: Sequence[tuple[str, bytes]],
     *,
     zero_entry: tuple[str, int] | None = None,
+    flag_bits: int = 0,
+    symlink: tuple[str, bytes] | None = None,
 ) -> Path:
-    with zipfile.ZipFile(path, "w") as archive:
+    with warnings.catch_warnings(), zipfile.ZipFile(path, "w") as archive:
+        warnings.simplefilter("ignore", UserWarning)  # nome duplicado é de propósito
         for name, data in entries:
             kind = zipfile.ZIP_STORED if name == "mimetype" else zipfile.ZIP_DEFLATED
             archive.writestr(zip_info(name, kind), data)
+        if symlink is not None:
+            link = zip_info(symlink[0])
+            link.external_attr = (stat.S_IFLNK | 0o777) << 16
+            archive.writestr(link, symlink[1])
         if zero_entry is not None:
             add_zero_entry(archive, *zero_entry)
+    if flag_bits:
+        _set_flag_bits(path, b"EPUB/c1.xhtml", flag_bits)
     return path
+
+
+def _set_flag_bits(path: Path, name: bytes, bits: int) -> None:
+    """Liga ``bits`` nos cabeçalhos local e central da entrada (o ``zipfile`` os zera)."""
+    raw = bytearray(path.read_bytes())
+    for signature, name_offset, flags_offset in ((b"PK\x03\x04", 30, 6), (b"PK\x01\x02", 46, 8)):
+        at = raw.rfind(signature + b"")
+        while at != -1:
+            if bytes(raw[at + name_offset : at + name_offset + len(name)]) == name:
+                raw[at + flags_offset] |= bits
+                break
+            at = raw.rfind(signature, 0, at)
+    path.write_bytes(raw)
 
 
 def write_hostile_epub(path: Path, kind: HostileKind) -> Path:
@@ -275,6 +321,16 @@ def write_hostile_epub(path: Path, kind: HostileKind) -> Path:
             for name, data in _entries((chapter,), **_defaults())
         ]
         return _write_with_extra(path, entries)
+    if kind == "encrypted_entry":
+        return _write_with_extra(path, valid, flag_bits=0x1)
+    if kind == "symlink":
+        return _write_with_extra(path, valid, symlink=("EPUB/atalho", b"/etc/passwd"))
+    if kind == "duplicate_name":
+        return _write_with_extra(path, [*valid, ("EPUB/c1.xhtml", b"<html/>")])
+    if kind == "stylesheet_pi":
+        return _write_with_extra(path, _replace_chapter(valid, b"<?xml-stylesheet href='x'?>"))
+    if kind == "deep_xml":
+        return _write_with_extra(path, _replace_chapter(valid, None, depth=200))
     if kind == "no_container":
         return _write_with_extra(path, _entries(_BASE, **_defaults(container=None)))
     if kind == "encryption":

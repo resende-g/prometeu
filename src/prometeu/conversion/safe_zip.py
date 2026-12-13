@@ -99,9 +99,11 @@ def _dedup_key(name: str) -> str:
 
 
 class SafeZip:
-    def __init__(self, path: str | Path, limits: ZipLimits) -> None:
-        self._path = Path(path)
+    def __init__(self, source: str | Path | IO[bytes], limits: ZipLimits) -> None:
+        """``source``: caminho ou arquivo binário já aberto e posicionável (o chamador o fecha)."""
+        self._source = Path(source) if isinstance(source, (str, Path)) else source
         self._limits = limits
+        self._owns_handle = isinstance(self._source, Path)
         self._handle: IO[bytes] | None = None
         self._archive: zipfile.ZipFile | None = None
         self._infos: dict[str, zipfile.ZipInfo] = {}
@@ -129,7 +131,8 @@ class SafeZip:
             self._archive.close()
             self._archive = None
         if self._handle is not None:
-            self._handle.close()
+            if self._owns_handle:
+                self._handle.close()
             self._handle = None
 
     def names(self) -> tuple[str, ...]:
@@ -137,7 +140,8 @@ class SafeZip:
 
     def _open(self) -> None:
         try:
-            self._handle = self._path.open("rb")
+            source = self._source
+            self._handle = source.open("rb") if isinstance(source, Path) else source
             self._archive = zipfile.ZipFile(self._handle)
             self._validate(self._handle, self._archive)
         except ExtractionError:
