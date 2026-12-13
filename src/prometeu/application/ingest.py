@@ -391,6 +391,8 @@ class IngestPipeline:
                     # O prazo encerra aqui: depois só resta a publicação atômica.
                 state.ensure_vault()
                 outcome = publish_document(state.layout, note, attachments)
+        if outcome.backups:
+            diagnostics.append(Diagnostic("VAULT_BACKUP_SAVED", outcome.message))
         status = (
             IngestStatus.UNCHANGED
             if outcome.status is PublishStatus.UNCHANGED

@@ -1,8 +1,12 @@
+import errno
 import hashlib
 import os
+import re
+import stat
 import sys
 import threading
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from tests.support.semantic import rich_document
@@ -279,14 +283,14 @@ def test_replace_blocked_by_another_program_becomes_a_clean_conflict(layout, mon
     publish_document(layout, _note(version="0.2.0"), None)
     before = _path(layout).read_bytes()
 
-    def denied(src, dst):
+    def denied(src, dst, **kwargs):
         raise PermissionError("em uso")
 
     monkeypatch.setattr(os, "replace", denied)
     monkeypatch.setattr(publish_module.time, "sleep", lambda _: None)
     with pytest.raises(VaultConflictError) as caught:
         publish_document(layout, _note(version="0.3.0"), None)
-    assert caught.value.code == "VAULT_NOTE_EDITED"
+    assert caught.value.code == "VAULT_NOTE_LOCKED"
     assert _path(layout).read_bytes() == before and not _leftovers(layout)
 
 
@@ -421,3 +425,368 @@ def test_note_name_with_traversal_is_refused_before_any_write(layout):
         publish_document(layout, note, None)
     assert caught.value.code == "VAULT_PATH_OUTSIDE"
     assert list(_folder(layout).iterdir()) == []
+
+
+# --- F13b: frontmatter do usuário, backup, janela de corrida e erros tipados -------------------
+
+
+def _set_header(path, old, new):
+    text = path.read_text("utf-8")
+    assert old in text
+    path.write_bytes(text.replace(old, new, 1).encode("utf-8"))
+
+
+def _header_lines(path):
+    return path.read_text("utf-8").split("\n---\n", 1)[0]
+
+
+def _backups(layout):
+    folder = layout.root / ".prometeu" / "backup"
+    return sorted(folder.iterdir()) if folder.is_dir() else []
+
+
+def _index_leftovers(layout):
+    return [p.name for p in (layout.root / ".prometeu").iterdir() if p.name.endswith(".tmp")]
+
+
+@pytest.mark.parametrize(
+    "written, expected",
+    [
+        ("tags: foo", ["foo"]),
+        ('tags: "a b"', ["a b"]),
+        ("tags: a b", ["a b"]),
+        ("tags: 2026", 2026),
+        ("tags: true", True),
+        ("tags: [lgpd, direito]", ["lgpd", "direito"]),
+        ("tags:\n  - lgpd\n  - direito", ["lgpd", "direito"]),
+    ],
+)
+def test_scalar_tags_are_never_lost(layout, written, expected):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    _set_header(path, "tags: []", written)
+    assert verify_generated_hash(path.read_text("utf-8"))
+    publish_document(layout, _note(version="0.3.0"), None)
+    result = path.read_text("utf-8")
+    meta, _ = frontmatter.parse(result)
+    assert meta["tags"] == expected and meta["conversor"]["versao"] == "0.3.0"
+    assert verify_generated_hash(result)
+
+
+def test_tags_that_the_reader_cannot_parse_are_kept_line_for_line(layout):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    odd = "tags:\n  # meus rótulos\n  - {a: 1}\n  - 'b'"
+    _set_header(path, "tags: []", odd)
+    publish_document(layout, _note(version="0.3.0"), None)
+    assert odd in path.read_text("utf-8") and verify_generated_hash(path.read_text("utf-8"))
+
+
+USER_KEYS = (
+    "aliases: [x, 'y z']\n"
+    'cssclasses:\n  - wide\n  - "a b"\n'
+    "# comentário meu\n"
+    "custom: 'entre aspas simples' # e comentário\n"
+    "nested:\n  deep:\n    - 1\n    - {a: b}\n"
+    "descricao: |\n  linha 1\n\n  linha 2\n"
+    '"chave com espaço": 3'
+)
+
+
+def _add_user_keys(path):
+    _set_header(path, "\n---\n", "\n" + USER_KEYS + "\n---\n")
+
+
+@pytest.mark.parametrize("force", [False, True])
+def test_user_frontmatter_keys_survive_republishing_byte_for_byte(layout, force):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    _add_user_keys(path)
+    assert verify_generated_hash(path.read_text("utf-8"))  # chave do usuário não é edição
+    if force:
+        _set_header(path, "Texto", "Texto EDITADO")
+    publish_document(layout, _note(version="0.3.0"), None, force=force)
+    result = path.read_text("utf-8")
+    assert USER_KEYS in result and "0.3.0" in result and "EDITADO" not in result
+    assert verify_generated_hash(result)
+    assert "tags: []" in result  # a gerada continua no lugar de sempre
+
+
+def test_user_keys_alone_are_not_an_edit_and_the_same_version_stays_unchanged(layout):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    _add_user_keys(path)
+    before = path.read_bytes()
+    outcome = publish_document(layout, _note(version="0.2.0"), None)
+    assert outcome.status is PublishStatus.UNCHANGED and path.read_bytes() == before
+
+
+def test_editing_a_generated_key_counts_as_an_edit(layout):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    _add_user_keys(path)
+    _set_header(path, "tipo: documento", "tipo: norma")
+    with pytest.raises(VaultConflictError) as caught:
+        publish_document(layout, _note(version="0.3.0"), None)
+    assert caught.value.code == "VAULT_NOTE_EDITED"
+    outcome = publish_document(layout, _note(version="0.3.0"), None, force=True)
+    assert outcome.status is PublishStatus.UPDATED and USER_KEYS in path.read_text("utf-8")
+
+
+def test_force_keeps_a_byte_exact_backup_of_the_old_note(layout):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    text = path.read_text("utf-8").replace("Texto", "Texto EDITADO", 1) + "\nminha anotação\n"
+    path.write_bytes(text.encode("utf-8"))
+    outcome = publish_document(layout, _note(version="0.2.0"), None, force=True)
+    (saved,) = _backups(layout)
+    assert saved.read_bytes() == text.encode("utf-8")
+    stem = _note().filename.removesuffix(".md")
+    assert re.fullmatch(re.escape(stem) + r"\.[0-9]{8}T[0-9]{6}Z\.md", saved.name)
+    assert outcome.backup == Path(".prometeu") / "backup" / saved.name
+    assert "backup" in outcome.message and not _index_leftovers(layout)
+
+
+def test_a_false_sentinel_cannot_make_force_lose_text(layout):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    text = path.read_text("utf-8")
+    cut = text.index("%% prometeu:usuario %%")
+    # o usuário apagou a sentinela real e escreveu outra, num bloco de código, bem abaixo
+    forged = (
+        text[:cut] + "anotação importante A\n\n```\n%% prometeu:usuario %%\n```\n\nanotação B\n"
+    ).replace("Texto", "Texto EDITADO", 1)
+    path.write_bytes(forged.encode("utf-8"))
+    publish_document(layout, _note(version="0.3.0"), None, force=True)
+    (saved,) = _backups(layout)
+    recovered = saved.read_text("utf-8")
+    assert (
+        recovered == forged and "anotação importante A" in recovered and "anotação B" in recovered
+    )
+
+
+def test_no_backup_when_the_generated_part_is_intact_or_not_forced(layout):
+    publish_document(layout, _note(version="0.2.0"), None)
+    publish_document(layout, _note(version="0.3.0"), None, force=True)  # íntegra: sem backup
+    assert _backups(layout) == []
+
+
+def test_backups_never_overwrite_each_other(layout, monkeypatch):
+    monkeypatch.setattr(publish_module, "_utcnow", lambda: T0)
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    texts = []
+    for round_ in range(3):
+        text = path.read_text("utf-8").replace("Texto", f"Texto E{round_}", 1)
+        path.write_bytes(text.encode("utf-8"))
+        texts.append(text.encode("utf-8"))
+        publish_document(layout, _note(version="0.2.0"), None, force=True)
+    saved = _backups(layout)
+    assert len(saved) == 3 and sorted(p.read_bytes() for p in saved) == sorted(texts)
+    assert len({p.name for p in saved}) == 3 and not _index_leftovers(layout)
+
+
+def test_user_text_written_in_place_during_the_replace_is_merged_back(layout, monkeypatch):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    _append(path, "\nanotação antiga\n")
+    real_replace = os.replace
+    state = {"done": False}
+
+    def typing_at_the_worst_moment(src, dst, **kwargs):
+        if not state["done"]:
+            state["done"] = True
+            _append(path, "anotação no pior momento\n")  # no mesmo arquivo, em curso
+        return real_replace(src, dst, **kwargs)
+
+    monkeypatch.setattr(os, "replace", typing_at_the_worst_moment)
+    outcome = publish_document(layout, _note(version="0.3.0"), None)
+    text = path.read_text("utf-8")
+    assert outcome.status is PublishStatus.UPDATED
+    assert "anotação antiga" in text and "anotação no pior momento" in text and "0.3.0" in text
+    assert verify_generated_hash(text) and not _leftovers(layout) and not _index_leftovers(layout)
+    assert [p.read_bytes() for p in _backups(layout)] and outcome.backups  # nunca se perde
+
+
+def test_an_unmergeable_race_keeps_the_text_in_a_backup_and_reports_a_conflict(layout, monkeypatch):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    real_replace = os.replace
+    state = {"done": False}
+
+    def edits_the_generated_part(src, dst, **kwargs):
+        if not state["done"]:
+            state["done"] = True
+            _append(path, "texto do usuário perdido?\n")
+            _set_header(path, "tipo: documento", "tipo: norma")
+        return real_replace(src, dst, **kwargs)
+
+    monkeypatch.setattr(os, "replace", edits_the_generated_part)
+    with pytest.raises(VaultConflictError) as caught:
+        publish_document(layout, _note(version="0.3.0"), None)
+    assert caught.value.code == "VAULT_NOTE_EDITED" and "backup" in str(caught.value)
+    (saved,) = _backups(layout)
+    assert "texto do usuário perdido?" in saved.read_text("utf-8") and not _index_leftovers(layout)
+
+
+def test_a_read_only_or_locked_note_gets_its_own_code_and_message(layout, monkeypatch):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    calls = {"n": 0, "slept": 0.0}
+
+    def denied(src, dst, **kwargs):
+        calls["n"] += 1
+        raise PermissionError("em uso")
+
+    monkeypatch.setattr(os, "replace", denied)
+    monkeypatch.setattr(
+        publish_module.time, "sleep", lambda s: calls.__setitem__("slept", calls["slept"] + s)
+    )
+    with pytest.raises(VaultConflictError) as caught:
+        publish_document(layout, _note(version="0.3.0"), None)
+    assert caught.value.code == "VAULT_NOTE_LOCKED" and caught.value.exit_code == 7
+    assert "outro programa" in str(caught.value)
+    assert calls["n"] == 8 and 1.5 <= calls["slept"] <= 2.5  # recuo exponencial, ~2 s
+    os.chmod(path, stat.S_IREAD)
+    try:
+        calls["n"] = 0
+        with pytest.raises(VaultConflictError) as read_only:
+            publish_document(layout, _note(version="0.3.0"), None)
+        assert read_only.value.code == "VAULT_NOTE_LOCKED"
+        assert "outro programa" not in str(read_only.value) and "somente leitura" in str(
+            read_only.value
+        )
+        assert calls["n"] <= 1  # sem esperar à toa (no Windows nem tenta)
+    finally:
+        os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
+    assert not _leftovers(layout) and not _index_leftovers(layout)
+
+
+def test_an_unlink_failure_never_masks_the_real_error(layout, monkeypatch):
+    def broken(fd):
+        raise OSError("disco cheio")
+
+    def stuck(*args, **kwargs):
+        raise PermissionError("antivírus segurando o temporário")
+
+    monkeypatch.setattr(os, "fsync", broken)
+    monkeypatch.setattr(os, "unlink", stuck)
+    with pytest.raises(OSError, match="disco cheio"):
+        publish_document(layout, _note(), None)
+
+
+def test_a_folder_in_place_of_the_note_is_a_typed_refusal(layout):
+    _path(layout).mkdir()
+    with pytest.raises(InputError) as caught:
+        publish_document(layout, _note(), None)
+    assert caught.value.code == "VAULT_PATH_OUTSIDE"
+
+
+def _too_long(winerror):
+    error = OSError(errno.ENOENT, "caminho")
+    error.winerror = winerror
+    return error
+
+
+@pytest.mark.parametrize(
+    "error", [_too_long(206), _too_long(3), OSError(errno.ENAMETOOLONG, "longo")]
+)
+def test_a_too_long_path_is_a_typed_refusal(layout, monkeypatch, error):
+    def refuse(src, dst, **kwargs):
+        raise error
+
+    monkeypatch.setattr(os, "link", refuse)
+    with pytest.raises(InputError) as caught:
+        publish_document(layout, _note(), None)
+    assert caught.value.code == "VAULT_PATH_TOO_LONG" and caught.value.exit_code == 2
+    assert not _leftovers(layout)
+
+
+def test_long_paths_are_refused_up_front_on_windows_without_long_path_support(monkeypatch):
+    long_path = Path("C:/") / ("a" * 100) / ("b" * 100) / ("c" * 70) / "nota.md"
+    assert len(str(long_path)) > 259
+    monkeypatch.setattr(publish_module, "_long_paths_enabled", lambda: False)
+    with pytest.raises(InputError) as caught:
+        publish_module._ensure_fits([long_path], windows=True)
+    assert caught.value.code == "VAULT_PATH_TOO_LONG"
+    publish_module._ensure_fits([long_path], windows=False)  # POSIX: sem limite de 259
+    monkeypatch.setattr(publish_module, "_long_paths_enabled", lambda: True)
+    publish_module._ensure_fits([long_path], windows=True)
+    publish_module._ensure_fits([Path("C:/curto/nota.md")], windows=True)
+
+
+def test_a_filesystem_without_hardlinks_is_its_own_input_error(layout, tmp_path, monkeypatch):
+    def unsupported(src, dst, **kwargs):
+        raise OSError(errno.EPERM, "sem hardlink")
+
+    monkeypatch.setattr(os, "link", unsupported)
+    with pytest.raises(InputError) as caught:
+        publish_document(layout, _note(), None)
+    assert caught.value.code == "VAULT_FS_UNSUPPORTED" and caught.value.exit_code == 2
+    note = _note(document=_document_with_image(), sha="b" * 64)
+    with pytest.raises(InputError) as with_attachment:
+        publish_document(layout, note, _staged(tmp_path))
+    assert with_attachment.value.code == "VAULT_FS_UNSUPPORTED"
+
+
+def test_an_oversized_existing_note_is_refused_without_being_read(layout, monkeypatch):
+    publish_document(layout, _note(version="0.2.0"), None)
+    before = _path(layout).read_bytes()
+    monkeypatch.setattr(publish_module, "MAX_NOTE_BYTES", 100)
+    with pytest.raises(InputError) as caught:
+        publish_document(layout, _note(version="0.3.0"), None)
+    assert caught.value.code == "INPUT_TOO_LARGE" and _path(layout).read_bytes() == before
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="modo POSIX")
+def test_the_new_note_inherits_the_mode_of_the_old_one(layout):
+    publish_document(layout, _note(version="0.2.0"), None)
+    path = _path(layout)
+    os.chmod(path, 0o640)
+    publish_document(layout, _note(version="0.3.0"), None)
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+
+
+def test_staged_attachment_problems_have_their_own_code(layout, tmp_path, monkeypatch):
+    note = _note(document=_document_with_image())
+    (tmp_path / "a").mkdir()
+    (tmp_path / "b").mkdir()
+    cases = {
+        "ausente": tmp_path / "vazio",
+        "sha": _staged(tmp_path / "a", data=PNG + b"x"),
+    }
+    for staging in cases.values():
+        with pytest.raises(VaultConflictError) as caught:
+            publish_document(layout, note, staging)
+        assert caught.value.code == "VAULT_ATTACHMENT_INVALID" and caught.value.exit_code == 7
+    monkeypatch.setattr(publish_module, "MAX_ATTACHMENT_BYTES", 5)
+    with pytest.raises(VaultConflictError) as too_big:
+        publish_document(layout, note, _staged(tmp_path / "b"))
+    assert too_big.value.code == "VAULT_ATTACHMENT_INVALID"
+    assert list(_folder(layout).iterdir()) == []
+
+
+def test_a_note_that_fails_to_publish_leaves_no_orphan_attachments(layout, tmp_path, monkeypatch):
+    note = _note(document=_document_with_image())
+    monkeypatch.setattr(os, "link", _real_link_with_winner(os.link))
+    with pytest.raises(VaultConflictError):
+        publish_document(layout, note, _staged(tmp_path))
+    assert not (layout.root / "prometeu" / "anexos" / note.filename.removesuffix(".md")).exists()
+
+
+def test_attachments_come_after_the_note_and_an_unchanged_note_restores_missing_ones(
+    layout, tmp_path
+):
+    note = _note(document=_document_with_image())
+    staging = _staged(tmp_path)
+    publish_document(layout, note, staging)
+    target = (
+        layout.root / "prometeu" / "anexos" / note.filename.removesuffix(".md") / "figura-1.png"
+    )
+    target.unlink()
+    outcome = publish_document(layout, _note(document=_document_with_image()), staging)
+    assert outcome.status is PublishStatus.UNCHANGED and target.read_bytes() == PNG
+    target.write_bytes(b"outra imagem")  # colisão continua sendo colisão
+    with pytest.raises(VaultConflictError) as caught:
+        publish_document(layout, _note(document=_document_with_image()), staging)
+    assert caught.value.code == "VAULT_ID_COLLISION" and target.read_bytes() == b"outra imagem"

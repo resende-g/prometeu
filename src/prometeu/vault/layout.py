@@ -9,6 +9,8 @@ nomes simples (sem separador, ``..``, unidade, NUL, nome reservado do Windows).
 import os
 import re
 import stat
+import time
+from contextlib import suppress
 from pathlib import Path
 
 from prometeu.document.contracts import InputError
@@ -30,10 +32,13 @@ MAX_NAME_LENGTH = 200
 _OUTSIDE = "VAULT_PATH_OUTSIDE"
 _FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f/\\:*?\"<>|]")
 _RESERVED = frozenset(
-    {"CON", "PRN", "AUX", "NUL"}
-    | {f"COM{n}" for n in range(1, 10)}
-    | {f"LPT{n}" for n in range(1, 10)}
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CLOCK$"}
+    | {f"COM{n}" for n in (*range(1, 10), "¹", "²", "³")}
+    | {f"LPT{n}" for n in (*range(1, 10), "¹", "²", "³")}
 )
+# Temporário que o publicador deixa se o processo morre: ``.<nome>.<12 hex>.tmp``.
+_ORPHAN = re.compile(r"\..+\.[0-9a-f]{12}\.tmp")
+ORPHAN_AGE_SECONDS = 3600
 
 
 def _outside(message: str = "Caminho fora do vault ou não permitido.") -> InputError:
@@ -50,7 +55,7 @@ def check_name(name: str, suffix: str | None = None) -> None:
         or _FORBIDDEN_CHARS.search(name)
         or name != name.strip()
         or name.endswith(".")
-        or name.split(".", 1)[0].upper() in _RESERVED
+        or name.split(".", 1)[0].rstrip(" ").upper() in _RESERVED
         or (suffix is not None and not name.endswith(suffix))
         or (suffix is not None and name == suffix)
     ):
@@ -74,6 +79,30 @@ class VaultLayout:
             (INDEX_FOLDER,),
         ):
             self.directory(*parts, create=True)
+        self._sweep_orphans()
+
+    def _sweep_orphans(self) -> None:
+        """Remove temporários órfãos do publicador com mais de 1 h; o resto nunca é tocado."""
+        base = self.root / ROOT_FOLDER
+        folders = [self.root / INDEX_FOLDER, self.root / INDEX_FOLDER / "backup"]
+        folders += [base / folder for folder in FOLDERS]
+        with suppress(OSError):
+            folders += [
+                Path(entry.path)
+                for entry in os.scandir(base / "anexos")
+                if entry.is_dir(follow_symlinks=False)
+            ]
+        limit = time.time() - ORPHAN_AGE_SECONDS
+        for folder in folders:
+            with suppress(OSError), os.scandir(folder) as entries:
+                for entry in entries:
+                    with suppress(OSError):
+                        if (
+                            _ORPHAN.fullmatch(entry.name)
+                            and entry.is_file(follow_symlinks=False)
+                            and entry.stat(follow_symlinks=False).st_mtime < limit
+                        ):
+                            os.unlink(entry.path)
 
     def directory(self, *parts: str, create: bool = False) -> Path:
         """Diretório ``root/<parts>``, conferido componente a componente.
@@ -119,6 +148,8 @@ class VaultLayout:
             return path
         if is_link(info):
             raise _outside()
+        if stat.S_ISDIR(info.st_mode):
+            raise _outside("Já existe uma pasta com o nome da nota.")
         return path
 
     def note_path(self, folder: str, name: str) -> Path:

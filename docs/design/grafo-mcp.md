@@ -500,19 +500,20 @@ Mensagens em português. Os códigos de saída 1–6 existem hoje; 7–9 são no
 
 | Exit | Categoria | Códigos novos |
 | --- | --- | --- |
-| 2 | `InputError` | `INPUT_FORMAT_UNKNOWN`, `INPUT_TOO_LARGE`, `VAULT_PATH_OUTSIDE`, `VAULT_NOT_FOUND`, `MCP_INGEST_DISABLED`, `MCP_INGEST_NAME_INVALID` |
+| 2 | `InputError` | `INPUT_FORMAT_UNKNOWN`, `INPUT_TOO_LARGE`, `VAULT_PATH_OUTSIDE`, `VAULT_NOT_FOUND`, `VAULT_FS_UNSUPPORTED` (sistema de arquivos sem hardlink), `VAULT_PATH_TOO_LONG` (caminho longo no Windows), `MCP_INGEST_DISABLED`, `MCP_INGEST_NAME_INVALID` |
 | 3 | `UnsupportedDocumentError` | `EPUB_DRM`, `EPUB_FIXED_LAYOUT`, `DOCX_UNSUPPORTED_CONTENT` |
 | 4 | `ExtractionError` | `EPUB_MALFORMED`, `DOCX_MALFORMED`, `ZIP_LIMIT`, `XML_DTD_FORBIDDEN`, `XML_MALFORMED`, `XML_LIMIT`, `SUPERVISION_UNAVAILABLE`, `DOCUMENT_JSON_LIMIT`, `DOCUMENT_JSON_INVALID`, `WORKER_TIMEOUT`, `WORKER_MEMORY_LIMIT`, `WORKER_CPU_LIMIT`, `WORKER_IPC_LIMIT`, `WORKER_FAILED`, `WORKER_PROTOCOL` |
 | 5 | `ExportError` | `MARKDOWN_FRONTMATTER_INVALID`, `EPUB_UNSUPPORTED_BLOCK`, `EPUB_UNSUPPORTED_INLINE`, `MARKDOWN_UNSUPPORTED_BLOCK` (bloco desconhecido ou lista com mais de 32 níveis no exportador Markdown) |
 | 6 | `ValidationError` | `MARKDOWN_TEXT_MISMATCH`, `MARKDOWN_ANCHOR_INVALID` |
-| 7 | `VaultConflictError` (nova) | `VAULT_NOTE_EDITED`, `VAULT_ID_COLLISION` |
+| 7 | `VaultConflictError` (nova) | `VAULT_NOTE_EDITED`, `VAULT_ID_COLLISION`, `VAULT_ATTACHMENT_INVALID` (anexo em preparo ausente, com SHA diferente ou grande demais), `VAULT_NOTE_LOCKED` (nota bloqueada por outro programa ou somente leitura) |
 | 8 | `GraphIndexError` (nova) | `INDEX_FTS5_MISSING`, `INDEX_LOCKED`, `INDEX_CORRUPT` |
 | 9 | Lote parcial | `ingest` de pasta com falhas; relatório por arquivo |
 
 **Avisos** (não falham): `LINK_TARGET_MISSING`, `TABLE_AS_HTML`,
 `INDEX_SCHEMA_REBUILT`, `DOCX_MACROS_IGNORED` (macros nunca são executadas nem
 copiadas), `DOCX_TRACKED_CHANGES`, `INPUT_EXTENSION_MISMATCH`, `LINK_DROPPED`,
-`IMAGE_UNSUPPORTED` (imagem fora dos tipos aceitos: o `alt` é preservado).
+`IMAGE_UNSUPPORTED` (imagem fora dos tipos aceitos: o `alt` é preservado),
+`VAULT_BACKUP_SAVED` (cópia da nota anterior gravada em `.prometeu/backup/`).
 
 O registro código → categoria fica em `src/prometeu/document/codes.py`
 (`NEW_ERROR_CODES`, `NEW_WARNING_CODES`). Os prefixos `WORKER_*` são os do

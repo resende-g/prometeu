@@ -38,6 +38,8 @@ def test_new_error_categories_have_the_designed_exit_codes():
         ("INPUT_TOO_LARGE", InputError),
         ("VAULT_PATH_OUTSIDE", InputError),
         ("VAULT_NOT_FOUND", InputError),
+        ("VAULT_FS_UNSUPPORTED", InputError),
+        ("VAULT_PATH_TOO_LONG", InputError),
         ("MCP_INGEST_DISABLED", InputError),
         ("MCP_INGEST_NAME_INVALID", InputError),
         ("EPUB_DRM", UnsupportedDocumentError),
@@ -66,6 +68,8 @@ def test_new_error_categories_have_the_designed_exit_codes():
         ("MARKDOWN_ANCHOR_INVALID", ValidationError),
         ("VAULT_NOTE_EDITED", VaultConflictError),
         ("VAULT_ID_COLLISION", VaultConflictError),
+        ("VAULT_ATTACHMENT_INVALID", VaultConflictError),
+        ("VAULT_NOTE_LOCKED", VaultConflictError),
         ("INDEX_FTS5_MISSING", GraphIndexError),
         ("INDEX_LOCKED", GraphIndexError),
         ("INDEX_CORRUPT", GraphIndexError),
@@ -76,9 +80,14 @@ def test_registry_maps_each_designed_code_to_its_category(code, category):
 
 
 def test_registry_has_no_extra_codes_and_warnings_are_separate():
-    assert len(NEW_ERROR_CODES) == 35
+    assert len(NEW_ERROR_CODES) == 39
     assert not set(NEW_ERROR_CODES) & NEW_WARNING_CODES
-    assert {"DOCX_MACROS_IGNORED", "IMAGE_UNSUPPORTED", "LINK_DROPPED"} <= NEW_WARNING_CODES
+    assert {
+        "DOCX_MACROS_IGNORED",
+        "IMAGE_UNSUPPORTED",
+        "LINK_DROPPED",
+        "VAULT_BACKUP_SAVED",
+    } <= NEW_WARNING_CODES
 
 
 def test_source_file_keeps_only_a_bare_name_and_a_valid_hash():

@@ -1,5 +1,7 @@
+import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -143,3 +145,64 @@ def test_junction_inside_the_vault_is_refused(tmp_path):
     assert caught.value.code == "VAULT_PATH_OUTSIDE"
     with pytest.raises(InputError):
         layout.ensure()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "COM¹.md",
+        "com².md",
+        "LPT³.md",
+        "CONOUT$.md",
+        "conin$.md",
+        "CLOCK$.md",
+        "CON .md",
+        "nul.x.md",
+    ],
+)
+def test_more_windows_reserved_names_are_refused(tmp_path, name):
+    layout = VaultLayout(tmp_path)
+    layout.ensure()
+    with pytest.raises(InputError) as caught:
+        layout.note_path("documentos", name)
+    assert caught.value.code == "VAULT_PATH_OUTSIDE"
+
+
+def test_a_folder_in_place_of_the_note_is_refused(tmp_path):
+    layout = VaultLayout(tmp_path)
+    layout.ensure()
+    (tmp_path / "prometeu" / "documentos" / "nota.md").mkdir()
+    with pytest.raises(InputError) as caught:
+        layout.note_path("documentos", "nota.md")
+    assert caught.value.code == "VAULT_PATH_OUTSIDE"
+
+
+def _orphan(folder, name, age_seconds):
+    path = folder / name
+    path.write_bytes(b"x")
+    stamp = time.time() - age_seconds
+    os.utime(path, (stamp, stamp))
+    return path
+
+
+def test_ensure_sweeps_old_orphan_temporaries_and_nothing_else(tmp_path):
+    layout = VaultLayout(tmp_path)
+    layout.ensure()
+    documents = tmp_path / "prometeu" / "documentos"
+    attachments = tmp_path / "prometeu" / "anexos" / "nota-12345678"
+    attachments.mkdir()
+    index = tmp_path / ".prometeu"
+    old = [
+        _orphan(documents, ".nota.md.0123456789ab.tmp", 7200),
+        _orphan(attachments, ".figura.png.0123456789ab.tmp", 7200),
+        _orphan(index, ".nota.md.fedcba987654.tmp", 7200),
+    ]
+    keep = [
+        _orphan(documents, ".nota.md.0123456789ab.tmp".replace("nota", "nova"), 60),  # recente
+        _orphan(documents, ".meu-rascunho.tmp", 7200),  # não é do Prometeu
+        _orphan(documents, "nota.tmp", 7200),
+        _orphan(documents, "nota.md", 7200),
+    ]
+    layout.ensure()
+    assert not any(path.exists() for path in old)
+    assert all(path.exists() for path in keep)

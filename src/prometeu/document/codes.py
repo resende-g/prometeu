@@ -19,6 +19,8 @@ NEW_ERROR_CODES: Mapping[str, type[PrometeuError]] = {
     "INPUT_TOO_LARGE": InputError,
     "VAULT_PATH_OUTSIDE": InputError,
     "VAULT_NOT_FOUND": InputError,
+    "VAULT_FS_UNSUPPORTED": InputError,
+    "VAULT_PATH_TOO_LONG": InputError,
     "MCP_INGEST_DISABLED": InputError,
     "MCP_INGEST_NAME_INVALID": InputError,
     # exit 3
@@ -52,6 +54,8 @@ NEW_ERROR_CODES: Mapping[str, type[PrometeuError]] = {
     # exit 7
     "VAULT_NOTE_EDITED": VaultConflictError,
     "VAULT_ID_COLLISION": VaultConflictError,
+    "VAULT_ATTACHMENT_INVALID": VaultConflictError,
+    "VAULT_NOTE_LOCKED": VaultConflictError,
     # exit 8
     "INDEX_FTS5_MISSING": GraphIndexError,
     "INDEX_LOCKED": GraphIndexError,
@@ -69,5 +73,6 @@ NEW_WARNING_CODES: frozenset[str] = frozenset(
         "INPUT_EXTENSION_MISMATCH",
         "LINK_DROPPED",
         "IMAGE_UNSUPPORTED",
+        "VAULT_BACKUP_SAVED",
     }
 )
