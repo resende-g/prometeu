@@ -16,9 +16,11 @@ from types import FrameType
 from prometeu.document.contracts import ConversionLimits, ExtractionError, InputError
 
 # Windows: `output_directory` entrega um descritor sentinela negativo e único; este mapa
-# lembra o diretório dele para quem não passar `directory=` explicitamente.
-_sentinels = itertools.count(1)
-_windows_directories: dict[int, Path] = {}
+# lembra o diretório dele (e sua identidade no momento da fixação) para quem não passar
+# `directory=` explicitamente. O sentinela começa longe de -1 e nunca chega a funções
+# POSIX (os.close, dir_fd...), só serve de chave aqui.
+_sentinels = itertools.count(-1_000_000, -1)
+_windows_directories: dict[int, tuple[Path, os.stat_result]] = {}
 
 
 @contextmanager
@@ -32,8 +34,8 @@ def output_directory(path: Path, input_path: Path) -> Iterator[tuple[Path, int]]
             # Windows não abre diretório como descritor: -1 é sentinela, o caminho vale.
             if not target.parent.is_dir():
                 raise NotADirectoryError(target.parent)
-            fd = -next(_sentinels)
-            _windows_directories[fd] = target.parent
+            fd = next(_sentinels)
+            _windows_directories[fd] = (target.parent, os.stat(target.parent))
         else:
             fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
     except OSError as error:
@@ -116,10 +118,29 @@ def snapshot(fd: int, destination: Path, limits: ConversionLimits) -> str:
     return digest.hexdigest()
 
 
-def directory_unchanged(path: Path, fd: int) -> bool:
-    """Confirma que `path` ainda é o diretório fixado por `fd` (só POSIX; no Windows, True)."""
-    if sys.platform == "win32":
+def _same_directory(current: os.stat_result, pinned: os.stat_result) -> bool:
+    if (current.st_dev, current.st_ino) != (pinned.st_dev, pinned.st_ino):
+        return False
+    if current.st_ino:
         return True
+    # Sem índice de arquivo (st_ino == 0): o tempo de criação distingue o diretório
+    # recriado com o mesmo nome. Limitação: não é identidade forte como (dev, ino).
+    return current.st_ctime_ns == pinned.st_ctime_ns
+
+
+def directory_unchanged(path: Path, fd: int) -> bool:
+    """Confirma que `path` ainda é o diretório fixado por `fd`.
+
+    Windows: compara com a identidade guardada em `output_directory` (sem handle aberto).
+    """
+    if sys.platform == "win32":
+        pinned_entry = _windows_directories.get(fd)
+        if pinned_entry is None:
+            return False
+        try:
+            return _same_directory(os.stat(path), pinned_entry[1])
+        except OSError:
+            return False
     current = path.stat()
     pinned = os.fstat(fd)
     return (current.st_dev, current.st_ino) == (pinned.st_dev, pinned.st_ino)
@@ -135,10 +156,12 @@ def _same_file(existing: os.stat_result, original: os.stat_result) -> bool:
 
 
 def _require_directory(directory: Path | None, directory_fd: int) -> Path:
-    resolved = directory if directory is not None else _windows_directories.get(directory_fd)
-    if resolved is None:
+    if directory is not None:
+        return directory
+    pinned = _windows_directories.get(directory_fd)
+    if pinned is None:
         raise ValueError("directory é obrigatório no Windows")
-    return resolved
+    return pinned[0]
 
 
 def check_destination(

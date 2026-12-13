@@ -129,8 +129,10 @@ class ConversionPipeline:
                             )
                             diagnostics.extend(metadata_diagnostics)
                             reconstruction = reconstruct(physical, metadata)
+                            remaining(started, request.limits)
                             diagnostics.extend(reconstruction.diagnostics)
                             normalization = normalize(reconstruction.document, physical)
+                            remaining(started, request.limits)
                             semantic = normalization.document
                             diagnostics.extend(normalization.diagnostics)
                             statistics = replace(
@@ -149,6 +151,8 @@ class ConversionPipeline:
                                 removed_lines=normalization.removed_lines,
                                 dehyphenations=normalization.dehyphenations,
                             )
+                            # No Windows o export não é interrompível: o prazo só é
+                            # verificado ao terminar (a checagem logo abaixo).
                             self.exporter.export(
                                 semantic,
                                 temporary,
@@ -184,6 +188,8 @@ class ConversionPipeline:
                                     "OUTPUT_DIRECTORY_CHANGED",
                                     "Diretório de saída alterado; publicação cancelada.",
                                 )
+                            # Última checagem do prazo: depois dela só resta a publicação.
+                            remaining(started, request.limits)
                             statistics = replace(statistics, output_bytes=output_bytes)
                         # O prazo encerra antes da publicação atômica.
                         publish(
