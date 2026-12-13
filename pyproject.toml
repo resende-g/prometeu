@@ -29,6 +29,8 @@ addopts = "-ra"
 target-version = "py311"
 line-length = 100
 src = ["src"]
+# Blocos de código em docs/ são esboços ilustrativos, não código a formatar.
+extend-exclude = ["docs"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
