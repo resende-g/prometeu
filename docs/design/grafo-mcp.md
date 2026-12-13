@@ -103,7 +103,7 @@ Pacotes (dependências apontam para `document`, como hoje):
 | Pacote | Papel |
 | --- | --- |
 | `document/` | Modelo ampliado e Protocols |
-| `application/supervision/` | Supervisor POSIX (extraído do adapter) e Windows (ctypes) |
+| `supervision/` | Supervisor POSIX (extraído do adapter) e Windows (ctypes) |
 | `conversion/` | Leitores de EPUB e DOCX; o PDF reaproveita `extraction/`, `structure/`, `cleaning/` |
 | `markdown/` | Exportador, validador e subconjunto de YAML do frontmatter |
 | `vault/` | Layout de pastas, publicação, proteção por hash |
@@ -355,7 +355,7 @@ trava (`INDEX_LOCKED`). MCP e app web abrem o banco em somente leitura.
 
 No POSIX nada muda: `SIGALRM`, `RLIMIT_CPU`/`RLIMIT_AS`, RSS por `/proc` ou
 `libproc`, grupo de processos, `pass_fds`. A extração do supervisor para
-`application/supervision/` é a **primeira mudança** e não altera comportamento.
+`supervision/` é a **primeira mudança** e não altera comportamento.
 
 Todo parsing hostil (PDF, ZIP e XML de EPUB/DOCX) vai para um worker genérico,
 `prometeu.worker`, que devolve o `SemanticDocument` em JSON com tamanho máximo.
