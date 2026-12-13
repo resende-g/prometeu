@@ -54,6 +54,12 @@ def test_plain_strings_stay_unquoted_and_others_are_quoted():
         "---\na:   1\n---\n", "---\na: 007\n---\n", "---\na: \"\\ud800\"\n---\n",
         "---\na: \"x\" y\n---\n", "---\na:\n  - b\n---\n", "---\na: [x\n---\n",
         "---\na: [\"x\"]]\n---\n", "---\n a: 1\n---\n", "---\na: yes\n---\n",
+        "---\na: ação\n---\n", "---\na: [ação]\n---\n", "---\ntags:\n   - a\n---\n",
+        "---\ntags:\n  - 123\n---\n", "---\ntags:\n  - yes\n---\n",
+        "---\ntags:\n  - a\nb: 1\n  - c\n---\n",
+        "---\ntags:\n  -a\n---\n", "---\ntags:\n  - [a]\n---\n",
+        "---\ntags:\n  - a: b\n---\n",
+        "---\nb:\n  - a\n---\n", "---\ntags:\n  - a\n  - a\ntags: []\n---\n",
     ],
 )  # fmt: skip
 def test_anything_outside_the_subset_is_refused(text):
@@ -81,3 +87,45 @@ def test_error_messages_never_quote_the_input():
         with pytest.raises(ExportError) as caught:
             parse(text)
         assert secret not in str(caught.value)
+
+
+def test_non_ascii_scalars_are_always_quoted_for_determinism_across_python_versions():
+    text = render({"a": "ação", "b": "São Paulo", "c": "x٣", "d": "ok", "e": "dois três"})
+    assert 'a: "ação"\n' in text and 'b: "São Paulo"\n' in text and 'c: "x٣"\n' in text
+    assert "d: ok\n" in text and 'e: "dois três"\n' in text
+    assert parse(text)[0]["b"] == "São Paulo"
+
+
+def test_only_a_fixed_set_of_code_points_is_escaped_inside_quotes():
+    # Cf, Co e não-caracteres saem como \u; o resto fica cru, igual em toda versão do Unicode.
+    text = render({"a": "\u00ad\u200b\ufeff\U000e0041\ue000\ufdd0\U0001ffff"})
+    assert text.count("\\u") + text.count("\\U") == 7
+    assert parse(text)[0]["a"] == "\u00ad\u200b\ufeff\U000e0041\ue000\ufdd0\U0001ffff"
+    assert render({"a": "\u0378 \u2003 é"}).count("\\") == 0  # não atribuído e Zs ficam crus
+
+
+def test_values_that_start_with_a_digit_are_quoted():
+    text = render(
+        {"ingerido_em": "2026-12-13T14:02:11Z", "sha": "9b1d" + "0" * 4, "id": "doc-9b1d"}
+    )
+    assert 'ingerido_em: "2026-12-13T14:02:11Z"\n' in text and 'sha: "9b1d0000"\n' in text
+    assert "id: doc-9b1d\n" in text
+
+
+@pytest.mark.parametrize(
+    "block",
+    [
+        "tags:\n  - a\n  - b", "tags:\n  - \"a b\"\n  - jurídico", "tags:\n  - a/b\n  - c_d-e",
+        "tags: [a, jurídico]", "tags: []", "tags:",
+    ],
+)  # fmt: skip
+def test_tags_accept_obsidian_block_lists_and_unicode_tokens(block):
+    data, body = parse(f"---\nx: 1\n{block}\ny: 2\n---\nfim\n")
+    assert list(data) == ["x", "tags", "y"] and body == "fim\n"
+    assert all(isinstance(tag, str) for tag in data["tags"])
+    assert data["tags"] == {
+        "tags:\n  - a\n  - b": ["a", "b"],
+        'tags:\n  - "a b"\n  - jurídico': ["a b", "jurídico"],
+        "tags:\n  - a/b\n  - c_d-e": ["a/b", "c_d-e"],
+        "tags: [a, jurídico]": ["a", "jurídico"],
+    }.get(block, [])

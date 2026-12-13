@@ -16,10 +16,31 @@ from prometeu.document.contracts import (
 from prometeu.document.model import SemanticDocument
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
+_ATTACHMENT = re.compile(
+    r"[A-Za-z0-9][A-Za-z0-9._-]{0,200}\.(?:png|jpe?g|gif|webp)", re.IGNORECASE | re.ASCII
+)
+_WINDOWS_RESERVED = frozenset(
+    {"CON", "PRN", "AUX", "NUL"}
+    | {f"COM{n}" for n in range(1, 10)}
+    | {f"LPT{n}" for n in range(1, 10)}
+)
 
 
 def _bare_name(name: str) -> bool:
     return bool(name) and name not in (".", "..") and not any(c in name for c in "/\\\x00")
+
+
+def is_safe_attachment_name(name: str) -> bool:
+    """Nome simples ``[A-Za-z0-9._-]`` de imagem (``.png .jpg .jpeg .gif .webp``).
+
+    Recusa ``..``, nomes reservados do Windows (``CON``, ``NUL``, ``COM1``... com ou sem
+    extensão) e, pela extensão obrigatória, nomes terminados em ``.`` ou espaço.
+    """
+    return (
+        _ATTACHMENT.fullmatch(name) is not None
+        and ".." not in name
+        and name.split(".", 1)[0].upper() not in _WINDOWS_RESERVED
+    )
 
 
 class DocumentFormat(StrEnum):
@@ -119,8 +140,8 @@ class AttachmentRef:
     sha256: str
 
     def __post_init__(self) -> None:
-        if not _bare_name(self.name) or not _SHA256.fullmatch(self.sha256):
-            raise ValueError("Anexo exige nome simples e SHA-256 hexadecimal minúsculo.")
+        if not is_safe_attachment_name(self.name) or not _SHA256.fullmatch(self.sha256):
+            raise ValueError("Anexo exige nome simples de imagem e SHA-256 hexadecimal minúsculo.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,7 +154,7 @@ class NotaMarkdown:
     def __post_init__(self) -> None:
         if not _bare_name(self.filename) or not self.filename.endswith(".md"):
             raise ValueError("A nota exige um nome de arquivo simples terminado em .md.")
-        if len({a.name for a in self.attachments}) != len(self.attachments):
+        if len({a.name.casefold() for a in self.attachments}) != len(self.attachments):
             raise ValueError("Anexos repetidos na nota.")
 
 

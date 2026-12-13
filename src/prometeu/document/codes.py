@@ -44,6 +44,7 @@ NEW_ERROR_CODES: Mapping[str, type[PrometeuError]] = {
     # exit 5
     "MARKDOWN_FRONTMATTER_INVALID": ExportError,
     "EPUB_UNSUPPORTED_BLOCK": ExportError,
+    "MARKDOWN_UNSUPPORTED_BLOCK": ExportError,
     "EPUB_UNSUPPORTED_INLINE": ExportError,
     # exit 6
     "MARKDOWN_TEXT_MISMATCH": ValidationError,

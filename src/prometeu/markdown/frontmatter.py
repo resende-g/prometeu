@@ -1,14 +1,23 @@
 """Subconjunto restrito de YAML para o frontmatter das notas, sem dependência nova.
 
 O escritor só emite o que o leitor aceita, e o leitor recusa todo o resto (âncoras,
-tags, blocos, mapas em fluxo, TAB, chave repetida, segundo documento). Valores:
-``str``, ``int``, ``bool``, lista em fluxo de ``str`` e mapa de um único nível.
+tags YAML ``!``, blocos, mapas em fluxo, TAB, chave repetida, segundo documento).
+Valores: ``str``, ``int``, ``bool``, lista em fluxo de ``str`` e mapa de um único
+nível. Única exceção de leitura: a chave ``tags`` também aceita lista de bloco
+(``tags:`` + ``  - a``), que é como o Obsidian a grava, e itens Unicode sem aspas;
+ela fica fora do ``gerado_sha256`` justamente porque o usuário a edita.
 
-Uma ``str`` sai sem aspas só quando é "segura" (começa por letra, sem pontuação de
-YAML e não é palavra reservada nem número); caso contrário vai entre aspas duplas
-com escapes. O texto entre aspas nunca contém quebra de linha, controle nem ``%%``
-literais (``%`` seguido de ``%`` sai como ``\\u0025``), de modo que um valor hostil
-não fecha o frontmatter nem imita a sentinela da seção do usuário.
+Uma ``str`` sai sem aspas só quando é "segura": **ASCII** puro, começa por letra
+(logo, valores que começam por dígito, como ``ingerido_em`` e ``sha256``, saem entre
+aspas), sem pontuação de YAML e que não seja palavra reservada. Tudo que não é ASCII
+vai entre aspas duplas: a classe ``\\w`` do Unicode muda entre versões do Python e,
+com ela, os mesmos bytes deixariam de ser gerados. Entre aspas só escapam ``"``,
+``\\``, controles C0/C1, U+2028/2029, substitutos, caracteres de formatação (``Cf``),
+uso privado e não-caracteres, por tabela fixa e não por ``unicodedata`` (um ponto não
+atribuído continua cru, atribuído ou não). O texto entre aspas nunca contém quebra de
+linha, controle nem ``%%`` literais (``%`` seguido de ``%`` sai como ``\\u0025``), de
+modo que um valor hostil não fecha o frontmatter nem imita a sentinela da seção do
+usuário.
 
 As mensagens de erro são fixas: nunca citam o conteúdo da entrada.
 """
@@ -22,11 +31,24 @@ from prometeu.document.contracts import ExportError
 
 _CODE = "MARKDOWN_FRONTMATTER_INVALID"
 _KEY = re.compile(r"[a-z_][a-z0-9_]*")
-_PLAIN = re.compile(r"[^\W\d_](?:[\w./-]*)(?: [\w./-]+)*")
+_PLAIN = re.compile(r"[A-Za-z][A-Za-z0-9_./-]*(?: [A-Za-z0-9_./-]+)*")
+_TAG = re.compile(r"(?=[\w/-]*[^\W\d_])[\w/-]+(?: [\w/-]+)*")  # só para ler `tags`
 _INT = re.compile(r"0|-?[1-9][0-9]{0,17}")
 _RESERVED = frozenset({"true", "false", "null", "yes", "no", "on", "off", "y", "n"})
 _FENCE = "---"
 _MAX_INT = 10**18
+_TAGS_KEY = "tags"
+
+# Caracteres de formatação (categoria Cf), tabela fixa do Unicode 15.1. Fica aqui, e não
+# em ``unicodedata``, para a saída não depender da versão do Python. O exportador remove
+# esses caracteres do texto do documento.
+FORMAT_CHARS = (
+    r"\u00ad\u0600-\u0605\u061c\u06dd\u070f\u0890\u0891\u08e2\u180e\u200b-\u200f"
+    r"\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff\ufff9-\ufffb\U000110bd\U000110cd"
+    r"\U00013430-\U0001343f\U0001bca0-\U0001bca3\U0001d173-\U0001d17a\U000e0001"
+    r"\U000e0020-\U000e007f"
+)
+_FORMAT = re.compile(f"[{FORMAT_CHARS}]")
 
 Scalar = str | int | bool
 
@@ -40,7 +62,19 @@ def _is_plain(value: str) -> bool:
 
 
 def _needs_escape(char: str) -> bool:
-    return char in '"\\' or unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp", "Co", "Cn")
+    code = ord(char)
+    return (
+        char in '"\\'
+        or code < 0x20
+        or 0x7F <= code <= 0x9F  # C0 e C1
+        or code in (0x2028, 0x2029)
+        or 0xD800 <= code <= 0xDFFF
+        or 0xE000 <= code <= 0xF8FF  # uso privado, BMP
+        or code >= 0xF0000  # uso privado, planos 15 e 16
+        or 0xFDD0 <= code <= 0xFDEF
+        or code & 0xFFFE == 0xFFFE  # não-caracteres
+        or _FORMAT.fullmatch(char) is not None
+    )
 
 
 def _quote(value: str) -> str:
@@ -164,7 +198,7 @@ def _parse_scalar(text: str) -> Scalar:
     raise _invalid()
 
 
-def _parse_list(text: str) -> list[str]:
+def _parse_list(text: str, token: re.Pattern[str] = _PLAIN) -> list[str]:
     if not text.endswith("]"):
         raise _invalid()
     inner = text[1:-1]
@@ -176,7 +210,7 @@ def _parse_list(text: str) -> list[str]:
         if inner.startswith('"', i):
             value, i = _read_quoted(inner, i)
         else:
-            match = _PLAIN.match(inner, i)
+            match = token.match(inner, i)
             if match is None:
                 raise _invalid()
             value, i = match.group(), match.end()
@@ -190,8 +224,28 @@ def _parse_list(text: str) -> list[str]:
         i += 2
 
 
-def _parse_value(text: str) -> Scalar | list[str]:
-    return _parse_list(text) if text.startswith("[") else _parse_scalar(text)
+def _parse_value(text: str, key: str) -> Scalar | list[str]:
+    if text.startswith("["):
+        return _parse_list(text, _TAG if key == _TAGS_KEY else _PLAIN)
+    return _parse_scalar(text)
+
+
+def _parse_tag_block(header: list[str], index: int) -> tuple[list[str], int]:
+    """Itens ``  - tag`` logo após ``tags:``; sem itens, a lista é vazia."""
+    tags: list[str] = []
+    while index < len(header) and header[index].startswith("  - "):
+        raw = header[index][4:]
+        index += 1
+        if raw.startswith('"'):
+            value, end = _read_quoted(raw, 0)
+            if end != len(raw):
+                raise _invalid()
+        elif _TAG.fullmatch(raw) and raw.lower() not in _RESERVED:
+            value = raw
+        else:
+            raise _invalid()
+        tags.append(value)
+    return tags, index
 
 
 def _split_pair(line: str, indent: int) -> tuple[str, str]:
@@ -235,7 +289,10 @@ def parse(text: str) -> tuple[dict[str, Any], str]:
         if key in data:
             raise _invalid("Chave repetida.")
         if rest:
-            data[key] = _parse_value(rest)
+            data[key] = _parse_value(rest, key)
+            continue
+        if key == _TAGS_KEY:
+            data[key], index = _parse_tag_block(header, index)
             continue
         mapping: dict[str, Scalar] = {}
         while index < len(header) and header[index].startswith("  "):

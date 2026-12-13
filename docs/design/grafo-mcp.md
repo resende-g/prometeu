@@ -175,7 +175,7 @@ brain/
 │   ├── orgaos/
 │   ├── obras/
 │   ├── pessoas/
-│   ├── anexos/<doc>/ imagens extraídas
+│   ├── anexos/<doc>/ imagens extraídas (<doc> = nome do arquivo da nota, sem .md)
 │   └── _entrada/     arquivos aguardando ingestão
 └── .prometeu/
     └── indice.sqlite fora do git, invisível no Obsidian
@@ -260,7 +260,25 @@ gerado_sha256: 51ad...3c0e
 - Notas de rodapé usam `[^1]`.
 - Tabela com célula mesclada vira HTML, com o aviso `TABLE_AS_HTML`.
 - Imagens de EPUB e DOCX são extraídas para `anexos/<doc>/` (com limite de
-  tamanho e quantidade) e embutidas com `![[...]]`.
+  tamanho e quantidade) e embutidas com `![[...]]`. `<doc>` é o **nome do
+  arquivo da nota sem `.md`** (ex.: `lgpd-comentada-9b1d0000`). O nome do anexo é
+  simples (`AttachmentRef` só aceita `[A-Za-z0-9._-]` com extensão `.png`, `.jpg`,
+  `.jpeg`, `.gif` ou `.webp`; sem `..`, sem nome reservado do Windows como `CON`
+  ou `NUL`, sem terminar em `.` ou espaço) e únicos sem distinguir maiúsculas. O
+  `alt` só numérico (`100`, `100x200`) ganha o prefixo `imagem ` porque o Obsidian o
+  trataria como largura; imagem descartada (`IMAGE_UNSUPPORTED`) deixa o `alt`
+  como parágrafo de texto escapado.
+- `autores` não viram wikilink, de propósito: o nome vem do arquivo e `[[...]]`
+  seria um link inventado pelo documento. O exemplo da seção 6.2 é ilustrativo.
+- `tags` nasce como `[]` e é do usuário: fica **fora** do `gerado_sha256`, e o
+  leitor aceita lista em linha ou em bloco (`tags:` + `  - a`), como o Obsidian grava.
+- Texto do documento: caracteres de formatação Unicode (categoria `Cf`: bidi,
+  U+200B, U+FEFF, U+00AD) são **removidos**; `http://`, `www.` e e-mail saem
+  escapados (`http\://`, `www\.`, `a\@b`) para não virarem link clicável; ênfase
+  vira `<strong>`/`<em>` quando a borda é pontuação ou espaço Unicode.
+- Frontmatter: escalar sem aspas só se for ASCII e começar por letra. Valores que
+  começam por dígito (`ingerido_em`, `sha256`, `bytes` entre os mapas) e tudo que
+  não é ASCII saem entre aspas, para a saída ser a mesma em qualquer versão do Python.
 - O PDF continua recusando página visual ou mista.
 
 ### 6.5 Validação antes de publicar
@@ -273,7 +291,8 @@ gerado_sha256: 51ad...3c0e
 
 ### 6.6 Proteção por hash e reindexação
 
-- `gerado_sha256` guarda o hash do conteúdo gerado. Se a nota mudou desde então
+- `gerado_sha256` guarda o hash do conteúdo gerado: o frontmatter sem
+  `gerado_sha256` e sem `tags`, mais o corpo até a sentinela. Se a nota mudou desde então
   (edição à mão), o Prometeu **não sobrescreve** e recusa com `VAULT_NOTE_EDITED`.
 - O Prometeu só escreve dentro de `prometeu/`, mas lê o vault todo.
 - Reindexação: `prometeu index`, ao iniciar o MCP e `--watch` (varredura por
@@ -484,7 +503,7 @@ Mensagens em português. Os códigos de saída 1–6 existem hoje; 7–9 são no
 | 2 | `InputError` | `INPUT_FORMAT_UNKNOWN`, `INPUT_TOO_LARGE`, `VAULT_PATH_OUTSIDE`, `VAULT_NOT_FOUND`, `MCP_INGEST_DISABLED`, `MCP_INGEST_NAME_INVALID` |
 | 3 | `UnsupportedDocumentError` | `EPUB_DRM`, `EPUB_FIXED_LAYOUT`, `DOCX_UNSUPPORTED_CONTENT` |
 | 4 | `ExtractionError` | `EPUB_MALFORMED`, `DOCX_MALFORMED`, `ZIP_LIMIT`, `XML_DTD_FORBIDDEN`, `XML_MALFORMED`, `XML_LIMIT`, `SUPERVISION_UNAVAILABLE`, `DOCUMENT_JSON_LIMIT`, `DOCUMENT_JSON_INVALID`, `WORKER_TIMEOUT`, `WORKER_MEMORY_LIMIT`, `WORKER_CPU_LIMIT`, `WORKER_IPC_LIMIT`, `WORKER_FAILED`, `WORKER_PROTOCOL` |
-| 5 | `ExportError` | `MARKDOWN_FRONTMATTER_INVALID`, `EPUB_UNSUPPORTED_BLOCK`, `EPUB_UNSUPPORTED_INLINE` |
+| 5 | `ExportError` | `MARKDOWN_FRONTMATTER_INVALID`, `EPUB_UNSUPPORTED_BLOCK`, `EPUB_UNSUPPORTED_INLINE`, `MARKDOWN_UNSUPPORTED_BLOCK` (bloco desconhecido ou lista com mais de 32 níveis no exportador Markdown) |
 | 6 | `ValidationError` | `MARKDOWN_TEXT_MISMATCH`, `MARKDOWN_ANCHOR_INVALID` |
 | 7 | `VaultConflictError` (nova) | `VAULT_NOTE_EDITED`, `VAULT_ID_COLLISION` |
 | 8 | `GraphIndexError` (nova) | `INDEX_FTS5_MISSING`, `INDEX_LOCKED`, `INDEX_CORRUPT` |

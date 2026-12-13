@@ -6,10 +6,14 @@ de Obsidian (wikilink, embed, comentário ``%%``, tag, âncora ``^id``, callout)
 e não imita a sentinela da seção do usuário. As garantias, em ordem de força:
 
 1. todo texto passa por ``normalize_text``: qualquer sequência de controles ASCII, C1,
-   U+2028/2029 e espaços vira um espaço (NBSP é preservado) e substituto isolado vira
-   U+FFFD. Cada bloco vira, portanto, **uma única linha**;
-2. o texto é escrito com ``escape_text`` (``\\`` antes da pontuação que tem significado),
-   o que desfaz-se por inteiro com a regra de escape do CommonMark;
+   U+2028/2029 e espaços vira um espaço (NBSP é preservado), substituto isolado vira
+   U+FFFD e caractere de formatação (categoria ``Cf``: bidi como U+202E, U+200B, U+FEFF,
+   hífen opcional U+00AD, marcas de tag) é **removido**, não trocado: remover não deixa
+   resíduo no meio de palavras (hífen opcional de PDF) e não cria U+FFFD. Cada bloco vira,
+   portanto, **uma única linha**;
+2. o texto é escrito com ``escape_text`` (``\\`` antes da pontuação que tem significado,
+   e de ``:`` em ``://``, ``.`` em ``www.`` e ``@`` para nada virar autolink), o que
+   desfaz-se por inteiro com a regra de escape do CommonMark;
 3. o que vai para o frontmatter é texto simples entre aspas, sem ``[[``/``]]`` (o
    Obsidian transforma colchetes duplos de propriedades em link) e sem ``%%`` literal;
 4. tabela com mescla vira ``<table>`` em que toda pontuação com significado vira
@@ -28,7 +32,13 @@ from datetime import UTC
 from typing import Any
 
 from prometeu.document.contracts import Diagnostic, ExportError, Severity
-from prometeu.document.ingest import AttachmentRef, MarkdownOptions, NotaMarkdown, SourceFile
+from prometeu.document.ingest import (
+    AttachmentRef,
+    MarkdownOptions,
+    NotaMarkdown,
+    SourceFile,
+    is_safe_attachment_name,
+)
 from prometeu.document.model import (
     Block,
     Chapter,
@@ -42,40 +52,58 @@ from prometeu.document.model import (
     Table,
     block_runs,
 )
+from prometeu.document.serialization import MAX_LIST_DEPTH
 from prometeu.markdown import frontmatter
 
 SENTINEL = "%% prometeu:usuario %%"
 USER_HEADING = "## Notas"
 FORMAT_VERSION = 1
 
-_WHITESPACE = re.compile(r"[\x00-\x20\x7f-\x9f  ]+")
+_WHITESPACE = re.compile(r"[\x00-\x20\x7f-\x9f\u2028\u2029]+")
 _SURROGATE = re.compile(r"[\ud800-\udfff]")
+_FORMAT = re.compile(f"[{frontmatter.FORMAT_CHARS}]")
 _SPACES = re.compile(r" {2,}")
 _ESCAPED = frozenset("\\`*_[]<>|~^%=$#!&")
+_ESCAPED_IN_CONTEXT = frozenset("-+.):@")  # só no início de linha ou para evitar autolink
+_ESCAPED_IN_TITLE = frozenset('"()')  # título de link entre aspas
+ESCAPABLE = (
+    _ESCAPED | _ESCAPED_IN_CONTEXT | _ESCAPED_IN_TITLE
+)  # tudo que o escritor pode emitir depois de ``\\``
+_SCHEME_COLON = re.compile(r":(?=//)")
+_WWW_DOT = re.compile(r"www\.", re.IGNORECASE)
+_NUMERIC_ALT = re.compile(r"[0-9]+(?:[xX][0-9]+)?")
 _NUMBERED = re.compile(r"([0-9]{1,9})([.)])(?= |$)")
 _LANGUAGE = re.compile(r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,4}")
-_ATTACHMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,200}")
 _HREF_ENCODED = {
     "<": "%3C", ">": "%3E", "\\": "%5C", "|": "%7C", "[": "%5B", "]": "%5D",
-    "(": "%28", ")": "%29", '"': "%22", "`": "%60",
+    "(": "%28", ")": "%29", '"': "%22", "`": "%60", " ": "%20",
 }  # fmt: skip
-_HTML_ENTITY = frozenset("&<>\"'[]|\\`*_~^%=$#!(){}")
+_BARE_PERCENT = re.compile(r"%(?![0-9A-Fa-f]{2})")
+_HTML_ENTITY = frozenset("&<>\"'[]|\\`*_~^%=$#!(){}@")
 _MAX_ORDINAL = 999_999_999
-_EDGE = "  "
+_EDGE = " \u00a0"
+_UNHASHED = frozenset({"gerado_sha256", "tags"})  # `tags` é do usuário: fora do hash
+_ALT_PREFIX = "imagem "
 
 
 # --- texto -----------------------------------------------------------------------------
 
 
 def normalize_text(text: str) -> str:
-    """Espaço em branco vira um espaço; substituto isolado vira U+FFFD; NBSP é preservado."""
-    return _WHITESPACE.sub(" ", _SURROGATE.sub("�", text))
+    """Espaço em branco vira um espaço; substituto isolado vira U+FFFD; caractere ``Cf`` é
+    removido; NBSP é preservado."""
+    return _WHITESPACE.sub(" ", _FORMAT.sub("", _SURROGATE.sub("\ufffd", text)))
 
 
 def escape_text(text: str, *, line_start: bool = False) -> str:
     """``\\`` antes de cada caractere com significado; com ``line_start``, também de
-    ``-``, ``+`` e ``<número>.``/``<número>)`` no início da linha."""
+    ``-``, ``+`` e ``<número>.``/``<número>)`` no início da linha. Também neutraliza
+    autolinks do GFM e do Obsidian (``http://``, ``www.``, e-mail) com ``\\:``, ``\\.`` e
+    ``\\@``: ``unescape(saída) == texto`` continua valendo."""
     escaped = "".join("\\" + char if char in _ESCAPED else char for char in text)
+    escaped = _SCHEME_COLON.sub("\\\\:", escaped)
+    escaped = _WWW_DOT.sub(lambda m: m.group()[:-1] + "\\.", escaped)
+    escaped = escaped.replace("@", "\\@")
     if not line_start:
         return escaped
     if escaped[:1] in ("-", "+"):
@@ -99,13 +127,31 @@ def _meta_text(text: str) -> str:
     return re.sub(r"\](?=\])", "] ", re.sub(r"\[(?=\[)", "[ ", flat))
 
 
+def _href_char(char: str) -> str:
+    if char in _HREF_ENCODED:
+        return _HREF_ENCODED[char]
+    if (
+        char.isspace()
+        or unicodedata.category(char) in ("Cc", "Cf", "Cs", "Zl", "Zp")
+        or _FORMAT.fullmatch(char)
+    ):
+        return "".join(f"%{byte:02X}" for byte in char.encode("utf-8", "replace"))
+    return char
+
+
 def _href(href: str) -> str:
-    safe = re.sub(r"%(?=%)", "%25", href)
-    return "".join(_HREF_ENCODED.get(char, char) for char in safe)
+    """Todo ``%`` da saída é seguido de dois hexadecimais: ``%%`` (comentário do Obsidian)
+    não nasce nem por ``%<``, que antes virava ``%%3C``."""
+    safe = _BARE_PERCENT.sub("%25", href)
+    return "".join(_href_char(char) for char in safe)
 
 
 def _html_text(text: str) -> str:
-    return "".join(f"&#{ord(c)};" if c in _HTML_ENTITY else c for c in text)
+    special = {m.start() for m in _SCHEME_COLON.finditer(text)}
+    special |= {m.end() - 1 for m in _WWW_DOT.finditer(text)}
+    return "".join(
+        f"&#{ord(c)};" if c in _HTML_ENTITY or i in special else c for i, c in enumerate(text)
+    )
 
 
 # --- inline ----------------------------------------------------------------------------
@@ -166,6 +212,20 @@ def _split_edges(text: str) -> tuple[str, str, str]:
     return text[:start], core, text[start + len(core) :]
 
 
+def _flank_unsafe(char: str) -> bool:
+    """Espaço Unicode ou pontuação/símbolo (P*, S*): nessa borda ``*`` pode não abrir/fechar."""
+    return char.isspace() or unicodedata.category(char)[0] in "PS"
+
+
+def _emphasize(text: str, piece: _Piece, *, html: bool) -> str:
+    if html:
+        if piece.italic:
+            text = f"<em>{text}</em>"
+        return f"<strong>{text}</strong>" if piece.bold else text
+    marks = ("**" if piece.bold else "") + ("*" if piece.italic else "")
+    return f"{marks}{text}{marks}"
+
+
 def _markdown_inline(
     runs: Iterable[Inline],
     labels: Mapping[str, int],
@@ -173,20 +233,31 @@ def _markdown_inline(
     line_start: bool = False,
     emphasis: bool = True,
 ) -> str:
+    """``**``/``*`` só quando a regra de flanqueamento do CommonMark garante abrir e fechar
+    (bordas alfanuméricas, sem outra ênfase colada); senão ``<strong>``/``<em>``."""
     out: list[str] = []
+    starred = False  # a peça anterior terminou em marcador ``*`` colado ao fim
     for piece in _pieces(runs, labels):
         if piece.label is not None:
             out.append(f"[^{piece.label}]")
+            starred = False
             continue
         lead, core, trail = _split_edges(piece.text)
         if not core:
             out.append(piece.text)
+            starred = False
             continue
         text = escape_text(core, line_start=line_start and not out and not lead)
         if piece.link is not None:
             text = f"[{text}]({_href(piece.link.href)}{_link_title(piece.link)})"
-        marks = ("**" if piece.bold else "") + ("*" if piece.italic else "") if emphasis else ""
-        out.append(f"{lead}{marks}{text}{marks}{trail}")
+        marked = emphasis and (piece.bold or piece.italic)
+        html = marked and (
+            _flank_unsafe(text[0]) or _flank_unsafe(text[-1]) or (starred and not lead)
+        )
+        if marked:
+            text = _emphasize(text, piece, html=html)
+        starred = marked and not html and not trail
+        out.append(f"{lead}{text}{trail}")
     return "".join(out)
 
 
@@ -241,8 +312,13 @@ def render_list(
     *,
     variant: int = 0,
     indent: str = "",
+    depth: int = 1,
 ) -> str:
-    """Uma linha por item, com ``^i-NNNN``; ``variant`` alterna o marcador entre listas vizinhas."""
+    """Uma linha por item, com ``^i-NNNN``; ``variant`` alterna o marcador entre listas vizinhas.
+
+    Mais de ``MAX_LIST_DEPTH`` níveis (o limite da leitura do JSON) é recusado."""
+    if depth > MAX_LIST_DEPTH:
+        raise _unsupported("Listas aninhadas além do limite do exportador Markdown.")
     start = block.start
     if not 0 <= start <= _MAX_ORDINAL - len(block.items):
         start = 1
@@ -257,7 +333,11 @@ def render_list(
         lines.append(f"{indent}{marker}{text} ^{anchor}" if text else f"{indent}{marker}^{anchor}")
         child_indent = indent + " " * len(marker)
         for position, child in enumerate(item.children):
-            lines.append(render_list(child, labels, anchors, variant=position, indent=child_indent))
+            lines.append(
+                render_list(
+                    child, labels, anchors, variant=position, indent=child_indent, depth=depth + 1
+                )
+            )
     return "\n".join(lines)
 
 
@@ -303,6 +383,25 @@ def render_table(table: Table, labels: Mapping[str, int], anchors: Anchors) -> t
 # --- documento -------------------------------------------------------------------------
 
 
+def _unsupported(message: str) -> ExportError:
+    return ExportError("MARKDOWN_UNSUPPORTED_BLOCK", message)
+
+
+def _check_list_depth(document: SemanticDocument) -> None:
+    """Confere a profundidade das listas sem recursão, antes de qualquer passada recursiva."""
+    stack = [
+        (block, 1)
+        for chapter in document.chapters
+        for block in chapter.blocks
+        if isinstance(block, ListBlock)
+    ]
+    while stack:
+        block, depth = stack.pop()
+        if depth > MAX_LIST_DEPTH:
+            raise _unsupported("Listas aninhadas além do limite do exportador Markdown.")
+        stack.extend((child, depth + 1) for item in block.items for child in item.children)
+
+
 def _footnote_labels(document: SemanticDocument) -> dict[str, int]:
     """Rótulos ``1..n`` pela ordem da primeira referência; notas sem referência vão ao fim."""
     labels: dict[str, int] = {}
@@ -343,6 +442,30 @@ def _timestamp(options: MarkdownOptions) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _digest(meta: Mapping[str, Any], generated: str) -> str:
+    """SHA-256 do frontmatter sem ``gerado_sha256`` e sem ``tags`` + corpo até a sentinela."""
+    covered = {key: value for key, value in meta.items() if key not in _UNHASHED}
+    return hashlib.sha256((frontmatter.render(covered) + generated).encode("utf-8")).hexdigest()
+
+
+def verify_generated_hash(text: str) -> bool:
+    """``True`` se a parte gerada da nota não mudou desde a exportação.
+
+    A parte gerada é o frontmatter (sem ``gerado_sha256`` e sem ``tags``, que o usuário
+    edita, em linha ou em bloco) e o corpo até a linha-sentinela, inclusive. Mexer em
+    ``## Notas`` ou nas tags devolve ``True``. Falta de hash ou de sentinela devolve
+    ``False``. CRLF, BOM ou frontmatter fora do subconjunto levantam ``ExportError``
+    (``MARKDOWN_FRONTMATTER_INVALID``).
+    """
+    data, body = frontmatter.parse(text)
+    stored = data.get("gerado_sha256")
+    marker = "\n" + SENTINEL + "\n"
+    end = body.find(marker)
+    if not isinstance(stored, str) or end < 0:
+        return False
+    return _digest(data, body[: end + len(marker)]) == stored
+
+
 class _Body:
     """Acumula os blocos da nota, os avisos e os anexos citados."""
 
@@ -375,9 +498,7 @@ class _Body:
         elif isinstance(block, Image):
             self.image(block)
         else:
-            raise ExportError(
-                "EPUB_UNSUPPORTED_BLOCK", "Bloco não suportado pelo exportador Markdown."
-            )
+            raise _unsupported("Bloco não suportado pelo exportador Markdown.")
 
     def heading(self, heading: Heading) -> None:
         text = _markdown_inline(heading.runs, self.labels, emphasis=False)
@@ -385,13 +506,28 @@ class _Body:
             self.parts.append(f"{'#' * heading.level} {text}")
 
     def image(self, image: Image) -> None:
-        if not _ATTACHMENT.fullmatch(image.attachment):
+        """Embute ``![[prometeu/anexos/<nota>/<nome>|alt]]``. Nome inseguro, ou igual (sem
+        distinguir maiúsculas) a outro anexo com SHA-256 diferente, descarta a imagem com o
+        aviso ``IMAGE_UNSUPPORTED`` e mantém o ``alt`` como parágrafo de texto escapado."""
+        known = self.attachments.get(image.attachment.casefold())
+        if not is_safe_attachment_name(image.attachment) or (
+            known is not None and known.sha256 != image.sha256
+        ):
             self.dropped_images += 1
+            alt = escape_text(
+                _SPACES.sub(" ", normalize_text(image.alt)).strip(" "), line_start=True
+            )
+            if alt:
+                self.parts.append(f"{alt} ^{self.anchors.next('p')}")
             return
-        self.attachments.setdefault(image.attachment, AttachmentRef(image.attachment, image.sha256))
+        if known is None:
+            known = AttachmentRef(image.attachment, image.sha256)
+            self.attachments[image.attachment.casefold()] = known
         alt = re.sub(r"[\[\]|\\]", " ", normalize_text(image.alt))
         alt = _SPACES.sub(" ", alt.replace("%%", "% %")).strip(" ")
-        target = f"prometeu/anexos/{self.stem}/{image.attachment}"
+        if _NUMERIC_ALT.fullmatch(alt):  # ``|100`` redimensiona a imagem no Obsidian
+            alt = _ALT_PREFIX + alt
+        target = f"prometeu/anexos/{self.stem}/{known.name}"
         self.parts.append(f"![[{target}|{alt}]]" if alt else f"![[{target}]]")
 
     def chapters(self, chapters: Sequence[Chapter]) -> None:
@@ -409,12 +545,8 @@ class MarkdownNoteExporter:
     def export(
         self, document: SemanticDocument, source: SourceFile, options: MarkdownOptions
     ) -> NotaMarkdown:
-        try:
-            return self._export(document, source, options)
-        except RecursionError:
-            raise ExportError(
-                "EPUB_UNSUPPORTED_BLOCK", "Estrutura aninhada demais para o exportador Markdown."
-            ) from None
+        _check_list_depth(document)
+        return self._export(document, source, options)
 
     def _export(
         self, document: SemanticDocument, source: SourceFile, options: MarkdownOptions
@@ -436,7 +568,7 @@ class MarkdownNoteExporter:
         generated = ("\n" + content + "\n\n" if content else "\n") + SENTINEL + "\n"
 
         meta = self._metadata(document, source, options, short, _meta_text(plain_title))
-        digest = hashlib.sha256((frontmatter.render(meta) + generated).encode("utf-8")).hexdigest()
+        digest = _digest(meta, generated)
         text = (
             frontmatter.render({**meta, "gerado_sha256": digest}) + generated + USER_HEADING + "\n"
         )

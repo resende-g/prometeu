@@ -60,6 +60,7 @@ def test_new_error_categories_have_the_designed_exit_codes():
         ("WORKER_PROTOCOL", ExtractionError),
         ("MARKDOWN_FRONTMATTER_INVALID", ExportError),
         ("EPUB_UNSUPPORTED_BLOCK", ExportError),
+        ("MARKDOWN_UNSUPPORTED_BLOCK", ExportError),
         ("EPUB_UNSUPPORTED_INLINE", ExportError),
         ("MARKDOWN_TEXT_MISMATCH", ValidationError),
         ("MARKDOWN_ANCHOR_INVALID", ValidationError),
@@ -75,7 +76,7 @@ def test_registry_maps_each_designed_code_to_its_category(code, category):
 
 
 def test_registry_has_no_extra_codes_and_warnings_are_separate():
-    assert len(NEW_ERROR_CODES) == 34
+    assert len(NEW_ERROR_CODES) == 35
     assert not set(NEW_ERROR_CODES) & NEW_WARNING_CODES
     assert {"DOCX_MACROS_IGNORED", "IMAGE_UNSUPPORTED", "LINK_DROPPED"} <= NEW_WARNING_CODES
 

@@ -1,13 +1,22 @@
+import html
 import re
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
 from hashlib import sha256
+from pathlib import Path
+from urllib.parse import unquote
 
 import pytest
 from tests.support.semantic import rich_document
 
 from prometeu.document.contracts import ExportError, Severity
-from prometeu.document.ingest import DocumentFormat, MarkdownOptions, SourceFile
+from prometeu.document.ingest import (
+    AttachmentRef,
+    DocumentFormat,
+    MarkdownOptions,
+    NotaMarkdown,
+    SourceFile,
+)
 from prometeu.document.model import (
     Cell,
     Chapter,
@@ -24,12 +33,15 @@ from prometeu.document.model import (
     SemanticDocument,
     Table,
 )
+from prometeu.markdown import exporter
 from prometeu.markdown.exporter import (
+    ESCAPABLE,
     SENTINEL,
     MarkdownNoteExporter,
     escape_text,
     normalize_text,
     slugify,
+    verify_generated_hash,
 )
 from prometeu.markdown.frontmatter import parse
 
@@ -108,12 +120,12 @@ def test_structure_anchors_footnotes_and_user_section():
     assert text.rstrip().endswith("%% prometeu:usuario %%\n## Notas")
 
 
-def test_generated_hash_covers_everything_up_to_the_sentinel():
+def test_generated_hash_covers_everything_up_to_the_sentinel_except_tags():
     text = _export().text
     meta, _ = parse(text)
     generated = text[: text.index("%% prometeu:usuario %%") + len("%% prometeu:usuario %%\n")]
     without_hash = "\n".join(
-        line for line in generated.split("\n") if not line.startswith("gerado_sha256:")
+        line for line in generated.split("\n") if not line.startswith(("gerado_sha256:", "tags:"))
     )
     assert meta["gerado_sha256"] == sha256(without_hash.encode()).hexdigest()
 
@@ -215,7 +227,8 @@ def test_links_are_encoded_and_titles_escaped():
     )
     text = _export(_doc(paragraph)).text
     assert (
-        '[ver](https://x.org/a%28b%29%7C%5Bc%5D%25%d?q=1&r=2 "Tít \\"ulo\\" \\[\\[y\\]\\]")' in text
+        '[ver](https://x.org/a%28b%29%7C%5Bc%5D%25%25d?q=1&r=2 "Tít \\"ulo\\" \\[\\[y\\]\\]")'
+        in text
     )
     assert "[mail](mailto:a@b.c)" in text
 
@@ -271,7 +284,7 @@ def test_unknown_block_is_refused_with_a_fixed_message():
     object.__setattr__(document, "chapters", (chapter,))
     with pytest.raises(ExportError) as caught:
         _export(document)
-    assert caught.value.code == "EPUB_UNSUPPORTED_BLOCK"
+    assert caught.value.code == "MARKDOWN_UNSUPPORTED_BLOCK"
 
 
 def test_slugify_and_normalize_text():
@@ -293,14 +306,19 @@ PAYLOADS = [
     "^p-0009", "$$ x $$", "==marca==", "***", "___", "===", "\\", "\\\\[[x]]", "gerado_sha256: 0",
     "\u202e rtl", "\x00\x1b\x7f", "a\u2028b\u2029c", "\ud800", ":::", "{{x}}", "#tag #outra",
     "  \t  ", "texto ^abc", "x ![[y]] z", "~~riscado~~", "`code`", "a\\", "100.",
+    "http://x.org/a", "HTTPS://X.ORG", "ftp://x", "www.x.org", "WWW.X.ORG", "a@b.com",
+    "mailto:a@b.com", "(http://x)", "a\u200bb\ufeffc", "\u00ad\u2060 x", "file:///etc/passwd",
 ]  # fmt: skip
 
-_UNESCAPE = re.compile(r"\\([!-/:-@\[-`{-~])")
+_UNESCAPE = re.compile(r"\\([" + re.escape("".join(sorted(ESCAPABLE))) + r"])")
 _FOLD = re.compile(r"[\x00-\x20\x7f-\x9f\u2028\u2029]+")
+_TAG = re.compile(r"<[^>]*>")
+_CF = re.compile("[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u206f\ufeff]")
 
 
 def _expected(payload):
-    return _FOLD.sub(" ", re.sub("[\ud800-\udfff]", "\ufffd", payload)).strip(" ")
+    fixed = _CF.sub("", re.sub("[\ud800-\udfff]", "\ufffd", payload))
+    return _FOLD.sub(" ", fixed).strip(" ")
 
 
 def _bare(line):
@@ -323,8 +341,11 @@ def _check_global_invariants(note):
     assert text.encode("utf-8")
     assert re.sub(r"!\[\[prometeu/anexos/[^\]|]+(\|[^\]]*)?\]\]", "", text).count("[[") == 0
     generated = text[: text.index(SENTINEL) + len(SENTINEL) + 1].split("\n")
-    stripped = "\n".join(line for line in generated if not line.startswith("gerado_sha256: "))
+    stripped = "\n".join(
+        line for line in generated if not line.startswith(("gerado_sha256: ", "tags: "))
+    )
     assert meta["gerado_sha256"] == sha256(stripped.encode()).hexdigest()
+    assert verify_generated_hash(text)
     assert list(meta)[-1] == "gerado_sha256" and len(list(meta)) == 11
 
 
@@ -382,13 +403,16 @@ def test_hostile_table_cell_keeps_the_shape_of_the_table(payload):
     assert len(cells) == 4 and cells[0] == "" and cells[3] == "" and cells[2] == " fim "
     assert _UNESCAPE.sub(r"\1", cells[1].strip(" ")) == _expected(payload)
     merged = (Cell((Inline(payload),), colspan=2),), (Cell((Inline("a"),)), Cell((Inline("b"),)))
-    html = _export(_doc(Table("t", 0, merged)))
-    _check_global_invariants(html)
-    block = _body(html)
+    as_html = _export(_doc(Table("t", 0, merged)))
+    _check_global_invariants(as_html)
+    block = _body(as_html)
     tags = r"</?(table|tbody|tr|td)( colspan=\"2\")?>"
     stripped = re.sub(tags, "", block)
     assert "<" not in stripped and ">" not in stripped
     assert "\n\n" not in block.split("<table>")[1].split("</table>")[0]
+    (cell,) = re.findall(r'<td colspan="2">(.*?)</td>', block)
+    assert html.unescape(cell) == _expected(payload)
+    assert not re.search(r"://|(?i:www\.)|@", cell)
 
 
 @pytest.mark.parametrize("payload", PAYLOADS)
@@ -414,7 +438,7 @@ def test_hostile_metadata_cannot_break_the_frontmatter(payload):
     note = MarkdownNoteExporter().export(document, source, MarkdownOptions(FIXED, payload))
     _check_global_invariants(note)
     meta, _ = parse(note.text)
-    assert meta["titulo"].replace(" ", "") == _expected(payload).replace(" ", "") or "[[" in payload
+    assert meta["titulo"].replace(" ", "") == _expected(payload).replace(" ", "")
     assert "[[" not in meta["titulo"] and all("[[" not in a for a in meta["autores"])
     assert meta["idioma"] == "und" and meta["id"] == "doc-9b1d0000"
     assert re.fullmatch(r"[a-z0-9-]+-9b1d0000\.md", note.filename)
@@ -459,3 +483,349 @@ def test_contracts_closed_for_the_note_the_options_and_the_attachments():
     for name, digest in (("../a.png", "a" * 64), ("a.png", "XYZ")):
         with pytest.raises(ValueError):
             AttachmentRef(name, digest)
+
+
+# --- href hostil (item 1) ---------------------------------------------------------------
+
+HOSTILE_HREFS = ["%<", '%"', "%[x", "%%", "%", "%2", "%%%", ")", " ", "<", ">", "|", "]]", "\\"]
+
+
+def _link(href):
+    link = Link("http://a/x")
+    object.__setattr__(
+        link, "href", "http://a/" + href
+    )  # o modelo recusa espaço; o exportador não confia
+    return link
+
+
+def _unquoted_percent(body):
+    return re.findall(r"(?<!\\)%(?![0-9A-Fa-f]{2})", body)
+
+
+@pytest.mark.parametrize("href", HOSTILE_HREFS)
+def test_a_hostile_href_never_injects_percent_comments_in_gfm_or_html(href):
+    link = _link(href)
+    gfm = _export(_doc(Paragraph("p", (Inline("ver", link=link),))))
+    merged = ((Cell((Inline("ver", link=link),), colspan=2),), (Cell((Inline("a"),)), Cell(())))
+    table = _export(_doc(Table("t", 0, merged)))
+    for note in (gfm, table):
+        _check_global_invariants(note)  # exatamente 2 "%%": os da sentinela
+        body = _body(note)
+        assert not _unquoted_percent(body) and "%%" not in body
+    target = re.search(r"\]\(([^)]*)\)", _body(gfm)).group(1)
+    assert not re.search(r'[ <>|\[\]\\")]', target) and unquote(target) == link.href
+    anchor = re.search(r'<a href="([^"]*)">', _body(table)).group(1)
+    assert not re.search(r"[ <>|\[\]\\\")]", anchor) and unquote(anchor) == link.href
+
+
+def test_href_keeps_valid_percent_escapes_and_encodes_control_characters():
+    link = Link("http://a/%41%2f")
+    object.__setattr__(link, "href", "http://a/%41%2f\u2028\u202e\x00\n")
+    text = _export(_doc(Paragraph("p", (Inline("x", link=link),)))).text
+    assert "(http://a/%41%2f%E2%80%A8%E2%80%AE%00%0A)" in text
+
+
+# --- código de erro e profundidade (item 2) ---------------------------------------------
+
+
+def _nested(depth):
+    block = ListBlock("l0", False, (ListItem("i0", (Inline("x"),)),))
+    for level in range(1, depth):
+        block = ListBlock(f"l{level}", False, (ListItem(f"i{level}", (Inline("x"),), (block,)),))
+    return block
+
+
+def _with_blocks(*blocks):
+    document = _doc(_para("x"))
+    chapter = replace(document.chapters[0])
+    object.__setattr__(chapter, "blocks", tuple(blocks))
+    object.__setattr__(document, "chapters", (chapter,))
+    return document
+
+
+def test_lists_up_to_the_serialization_depth_are_exported_and_deeper_ones_refused():
+    assert len(_lines(_export(_with_blocks(_nested(32))))) == 33
+    with pytest.raises(ExportError) as caught:
+        _export(_with_blocks(_nested(33)))
+    assert caught.value.code == "MARKDOWN_UNSUPPORTED_BLOCK"
+
+
+def test_absurdly_deep_lists_are_refused_without_recursion():
+    with pytest.raises(ExportError) as caught:
+        _export(_with_blocks(_nested(5000)))
+    assert caught.value.code == "MARKDOWN_UNSUPPORTED_BLOCK" and "Lista" in str(caught.value)
+
+
+# --- Unicode no corpo (item 3) ----------------------------------------------------------
+
+
+def test_format_characters_are_removed_from_the_body_and_the_metadata():
+    assert normalize_text("a\u202eb\u200bc\ufeffd\u00ade\U000e0041f") == "abcdef"
+    assert normalize_text("a \u200b b") == "a b" and normalize_text("a\u200bb") == "ab"
+    assert normalize_text("\u200d") == ""
+    note = _export(_doc(_para("x\u202ey\u200bz\ufeff"), title="t\u202eitulo\ufeff"))
+    assert not re.search("[\u202e\u200b\ufeff]", note.text)
+    assert "xyz ^p-0001" in note.text and parse(note.text)[0]["titulo"] == "titulo"
+
+
+def test_the_source_never_contains_literal_line_separators():
+    source = Path(exporter.__file__).read_text(encoding="utf-8")
+    assert "\u2028" not in source and "\u2029" not in source
+    assert normalize_text("a\u2028b\u2029c") == "a b c"
+
+
+# --- nomes de anexo (item 4) ------------------------------------------------------------
+
+BAD_NAMES = [
+    "con.png", "CON.png", "nul.PNG", "Aux.jpg", "prn.gif", "com1.webp", "COM9.png", "lpt1.png",
+    "lpt9.jpeg", "con.x.png", "a.png.", "a.png ", "a.txt", "a.svg", "a", ".png", "a..png",
+    "a b.png", "-a.png", "a.png\n", "é.png", "a" * 250 + ".png",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("name", BAD_NAMES)
+def test_unsafe_attachment_names_are_refused_by_the_exporter_and_by_the_contract(name):
+    with pytest.raises(ValueError):
+        AttachmentRef(name, "b" * 64)
+    image = Image("i", "x.png", "alt", "image/png", "b" * 64, 5)
+    object.__setattr__(image, "attachment", name)
+    note = _export(_doc(image))
+    assert "![[" not in note.text and not note.attachments
+    assert [d.code for d in note.diagnostics] == ["IMAGE_UNSUPPORTED"]
+
+
+@pytest.mark.parametrize(
+    "name", ["a.png", "A.PNG", "x.jpg", "x.JPEG", "g.gif", "w.webp", "console.png", "com10.png"]
+)
+def test_image_attachment_names_are_accepted(name):
+    assert AttachmentRef(name, "b" * 64).name == name
+    image = Image("i", name, "", "image/png", "b" * 64, 5)
+    assert [a.name for a in _export(_doc(image)).attachments] == [name]
+
+
+def test_attachments_are_deduplicated_ignoring_case_and_never_collide():
+    one = Image("i1", "A" * 64 + ".png", "", "image/png", "b" * 64, 5)
+    same = Image("i2", "a" * 64 + ".PNG", "", "image/png", "b" * 64, 5)
+    other = Image("i3", "a" * 64 + ".png", "", "image/png", "c" * 64, 5)
+    note = _export(_doc(one, same))
+    assert [a.name for a in note.attachments] == ["A" * 64 + ".png"]
+    assert note.text.count("![[") == 2 and note.text.count("A" * 64 + ".png") == 2
+    clash = _export(_doc(one, other))
+    assert [a.name for a in clash.attachments] == ["A" * 64 + ".png"]
+    assert [d.code for d in clash.diagnostics] == ["IMAGE_UNSUPPORTED"]
+    ref_a, ref_b = AttachmentRef("a.png", "a" * 64), AttachmentRef("A.PNG", "a" * 64)
+    with pytest.raises(ValueError):
+        NotaMarkdown("a.md", "x", attachments=(ref_a, ref_b))
+
+
+# --- alt (itens 5 e 6) ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("alt", "shown"),
+    [("100", "imagem 100"), (" 100 ", "imagem 100"), ("100x200", "imagem 100x200"),
+     ("7X9", "imagem 7X9"), ("10 0", "10 0"), ("100px", "100px"), ("Fig 1", "Fig 1")],
+)  # fmt: skip
+def test_a_numeric_alt_is_prefixed_so_obsidian_does_not_resize_the_image(alt, shown):
+    image = Image("i", "b" * 64 + ".png", alt, "image/png", "b" * 64, 5)
+    note = _export(_doc(image))
+    assert f".png|{shown}]]" in note.text
+
+
+def test_the_alt_of_a_dropped_image_is_kept_as_an_escaped_paragraph():
+    bad = Image("i1", "x.png", "Legenda [x] *y* http://z", "image/png", "b" * 64, 5)
+    object.__setattr__(bad, "attachment", "a b]].png")
+    mute = Image("i2", "x.png", "  ", "image/png", "b" * 64, 5)
+    object.__setattr__(mute, "attachment", "con.png")
+    note = _export(_doc(bad, _para("depois"), mute))
+    assert _lines(note) == [
+        "# T", "Legenda \\[x\\] \\*y\\* http\\://z ^p-0001", "depois ^p-0002",
+    ]  # fmt: skip
+    assert [(d.code, d.count) for d in note.diagnostics] == [("IMAGE_UNSUPPORTED", 2)]
+
+
+@pytest.mark.parametrize("payload", PAYLOADS)
+def test_the_alt_of_a_dropped_image_stays_one_inert_line(payload):
+    image = Image("i", "x.png", payload, "image/png", "b" * 64, 5)
+    object.__setattr__(image, "attachment", "con.png")
+    note = _export(_doc(image))
+    _check_global_invariants(note)
+    lines = _lines(note)
+    expected = _expected(payload)
+    if not expected:
+        assert lines == ["# T"]
+        return
+    assert len(lines) == 2
+    content, anchor = lines[1].rsplit(" ^", 1)
+    assert anchor == "p-0001" and _inert(content)
+    assert _UNESCAPE.sub(r"\1", content) == expected
+
+
+# --- autolink (item 7) ------------------------------------------------------------------
+
+AUTOLINKS = [
+    "http://x", "https://a.b/c?d=e#f", "HTTP://X", "ftp://x", "www.x.com", "WWW.X.COM", "a@b.com",
+    "mailto:a@b.com", "(http://x)", "x http://a y www.b.c z@w.v", "a://b", "file:///etc",
+]  # fmt: skip
+
+
+@pytest.mark.parametrize("text", AUTOLINKS)
+def test_text_that_looks_like_an_autolink_is_neutralised_and_loses_nothing(text):
+    escaped = escape_text(text)
+    assert _UNESCAPE.sub(r"\1", escaped) == text
+    assert not re.search(r"(?<!\\):(?=//)|(?i:www)(?<!\\)\.|(?<!\\)@", escaped.replace("\\\\", ""))
+    note = _export(_doc(_para(text)))
+    (line,) = [line for line in _lines(note) if not line.startswith("#")]
+    assert _UNESCAPE.sub(r"\1", line.rsplit(" ^", 1)[0]) == text
+    rows = ((Cell((Inline(text),), colspan=2),), (Cell((Inline("a"),)), Cell((Inline("b"),))))
+    cell = re.search(r'<td colspan="2">(.*?)</td>', _body(_export(_doc(Table("t", 0, rows)))))
+    assert html.unescape(cell.group(1)) == text
+    assert not re.search(r"://|(?i:www\.)|@", cell.group(1))
+
+
+# --- ênfase e pontuação (item 8) --------------------------------------------------------
+
+
+def _para_line(*runs):
+    return _lines(_export(_doc(Paragraph("p", tuple(runs)))))[1].rsplit(" ^", 1)[0]
+
+
+@pytest.mark.parametrize(
+    ("runs", "expected"),
+    [
+        ((Inline("(x)", bold=True), Inline("y")), "<strong>(x)</strong>y"),
+        ((Inline("a"), Inline("(x)", italic=True), Inline("y")), "a<em>(x)</em>y"),
+        ((Inline("(x)", bold=True, italic=True),), "<strong><em>(x)</em></strong>"),
+        ((Inline("x.", bold=True), Inline("y")), "<strong>x.</strong>y"),
+        ((Inline("\u2003x", italic=True),), "<em>\u2003x</em>"),
+        ((Inline("a*", bold=True), Inline("b")), "<strong>a\\*</strong>b"),
+        ((Inline("ver", bold=True, link=Link("https://x.org")),), "<strong>[ver](https://x.org)</strong>"),
+        ((Inline("a", bold=True), Inline("b", italic=True)), "**a**<em>b</em>"),
+        ((Inline("forte", bold=True), Inline("y")), "**forte**y"),
+        ((Inline("x", italic=True), Inline(" y ", bold=True)), "*x* **y**"),
+        ((Inline("(x)"),), "(x)"),
+    ],
+)  # fmt: skip
+def test_emphasis_uses_html_when_the_commonmark_flanking_rule_would_fail(runs, expected):
+    assert _para_line(*runs) == expected
+
+
+def test_emphasis_never_leaves_a_dangling_marker_next_to_punctuation():
+    for text in ("(x)", "x)", "(x", '"x"', "x!", "¿x?", "x—", "«x»", "$x", "x€", "+x", "x|y|"):
+        line = _para_line(Inline("a"), Inline(text, bold=True), Inline("b"))
+        assert "**" not in line or re.fullmatch(r"a\*\*[A-Za-z0-9\\ ]+\*\*b", line), line
+
+
+# --- propriedades de runs misturados (item 11) ------------------------------------------
+
+
+def test_mixed_runs_keep_text_link_text_target_and_title_in_gfm_and_in_html():
+    link = Link("https://x.org/a(b)?q=1&r=[2]", 'Tít "ulo" (1) [[y]]')
+    runs = (
+        Inline("Texto *a* "),
+        Inline("forte [[x]]", bold=True),
+        Inline(" e "),
+        Inline("it#tag", italic=True),
+        Inline(" "),
+        Inline("rótulo|do_link", link=link),
+        Inline(" ", bold=True),
+        Inline("(fim)", bold=True, link=link),
+        Inline("", note=FootnoteRef("n")),
+        Inline(" <b> http://x.org"),
+    )
+    note = _export(_doc(Paragraph("p", runs), footnotes=(Footnote("n", (_para("nota", "n1"),)),)))
+    line = _lines(note)[1].rsplit(" ^", 1)[0]
+    pattern = r'\[((?:[^\]\\]|\\.)*)\]\(([^ )]*)(?: "((?:[^"\\]|\\.)*)")?\)'
+    scan = r"\\.|" + pattern
+    found = [m for m in re.finditer(scan, line) if m.group(1) is not None]
+    labels = [(m.group(1), m.group(2), m.group(3)) for m in found]
+    encoded = "https://x.org/a%28b%29?q=1&r=%5B2%5D"
+    assert [(_UNESCAPE.sub(r"\1", a), b, _UNESCAPE.sub(r"\1", c)) for a, b, c in labels] == [
+        ("rótulo|do_link", encoded, 'Tít "ulo" (1) [[y]]'),
+        ("(fim)", encoded, 'Tít "ulo" (1) [[y]]'),
+    ]
+    plain = re.sub(scan, lambda m: m.group() if m.group(1) is None else m.group(1), line)
+    plain = re.sub(r"\\(.)|\*+|</?(?:strong|em)>|\[\^1\]", lambda m: m.group(1) or "", plain)
+    assert plain == "Texto *a* forte [[x]] e it#tag rótulo|do_link (fim) <b> http://x.org"
+    rows = ((Cell(runs[:-2] + (runs[-1],), colspan=2),), (Cell((Inline("a"),)), Cell(())))
+    cell = re.search(r'<td colspan="2">(.*?)</td>', _body(_export(_doc(Table("t", 0, rows)))))
+    assert cell
+    anchors = re.findall(r'<a href="([^"]*)" title="([^"]*)">((?:(?!</a>).)*)</a>', cell.group(1))
+
+    def decoded(href, title, label):
+        return (
+            unquote(html.unescape(href)),
+            html.unescape(title),
+            html.unescape(_TAG.sub("", label)),
+        )
+
+    assert [decoded(*anchor) for anchor in anchors] == [
+        (link.href, 'Tít "ulo" (1) [[y]]', "rótulo|do_link"),
+        (link.href, 'Tít "ulo" (1) [[y]]', "(fim)"),
+    ]
+    text = html.unescape(re.sub(r"<[^>]*>", "", cell.group(1)))
+    assert text == "Texto *a* forte [[x]] e it#tag rótulo|do_link (fim) <b> http://x.org"
+
+
+def test_every_backslash_escape_emitted_is_in_the_documented_set():
+    for payload in PAYLOADS + AUTOLINKS + ["- 1. + x", "1) y", "a\\b\\\\c"]:
+        for line_start in (True, False):
+            escaped = escape_text(normalize_text(payload), line_start=line_start)
+            assert all(match in ESCAPABLE for match in re.findall(r"\\(.)", escaped))
+            assert _UNESCAPE.sub(r"\1", escaped) == normalize_text(payload)
+
+
+def test_unescape_regex_is_built_from_the_documented_escape_set_only():
+    assert "q" not in ESCAPABLE and "\\" in ESCAPABLE and ":" in ESCAPABLE
+    assert _UNESCAPE.sub(r"\1", "\\q\\*") == "\\q*"  # \q não é escape do escritor
+
+
+# --- hash sem tags (item 10) ------------------------------------------------------------
+
+
+def test_verify_generated_hash_accepts_the_untouched_note_and_edits_of_notes_and_tags():
+    text = _export().text
+    assert verify_generated_hash(text)
+    assert verify_generated_hash(text + "\nanotação minha %% [[x]] #y\n")
+    assert verify_generated_hash(text.replace("tags: []", "tags: [lgpd, privacidade]"))
+    assert verify_generated_hash(text.replace("tags: []", "tags:\n  - lgpd\n  - jurídico/x"))
+    assert verify_generated_hash(text.replace("tags: []", "tags:"))
+    assert verify_generated_hash(text.replace("tags: []", 'tags:\n  - "a b"\n  - c'))
+
+
+def test_verify_generated_hash_rejects_edits_of_the_generated_part():
+    text = _export().text
+    assert not verify_generated_hash(text.replace("Texto", "Texta", 1))
+    assert not verify_generated_hash(text.replace('titulo: "Título"', 'titulo: "Outro"'))
+    assert not verify_generated_hash(text.replace("tipo: documento", "tipo: norma"))
+    stored = parse(text)[0]["gerado_sha256"]
+    assert not verify_generated_hash(text.replace(stored, "f" * 64))
+    assert not verify_generated_hash(text.replace(SENTINEL, "%% outro %%"))
+    meta, _ = parse(text)
+    without_hash = "\n".join(
+        line for line in text.split("\n") if not line.startswith("gerado_sha256:")
+    )
+    assert meta["gerado_sha256"] and not verify_generated_hash(without_hash)
+
+
+def test_verify_generated_hash_refuses_crlf_and_bom_with_the_frontmatter_code():
+    text = _export().text
+    for bad in (text.replace("\n", "\r\n"), "\ufeff" + text, "x" + text):
+        with pytest.raises(ExportError) as caught:
+            verify_generated_hash(bad)
+        assert caught.value.code == "MARKDOWN_FRONTMATTER_INVALID"
+
+
+def test_the_hash_is_independent_of_the_tags_the_exporter_wrote():
+    plain = _export().text
+    tagged = plain.replace("tags: []", "tags: [a]")
+    assert parse(plain)[0]["gerado_sha256"] == parse(tagged)[0]["gerado_sha256"]
+
+
+def test_scalars_that_start_with_a_digit_or_are_not_ascii_are_quoted_in_the_note():
+    text = _export().text
+    assert 'ingerido_em: "2026-12-13T14:02:11Z"\n' in text
+    assert re.search(r'^  sha256: "9b1d0{60}"$', text, re.M)
+    assert "  bytes: 1843201\n" in text and "  paginas: 212\n" in text
+    ação = _export(_doc(_para("x"), title="Ação", author="José"), source=SOURCE).text
+    assert 'titulo: "Ação"\n' in ação and 'autores: ["José"]\n' in ação
