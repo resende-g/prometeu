@@ -16,6 +16,7 @@ from typing import IO
 from urllib.parse import unquote
 from xml.etree.ElementTree import Element
 
+from prometeu.conversion.attachments import store_attachment
 from prometeu.conversion.safe_xml import UndefinedEntityError, parse_xml
 from prometeu.conversion.safe_zip import SafeZip, ZipLimits
 from prometeu.document.contracts import (
@@ -51,17 +52,21 @@ _MAX_IMAGES = 200
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _MAX_IMAGES_TOTAL = 100 * 1024 * 1024
 _MAX_IDENTIFIER = 200
+_MAX_SPINE = 2000  # itemref no spine; o ZIP já limita as entradas (2000)
+_MAX_NODES = 200_000  # elementos XML analisados no livro inteiro (orçamento global)
+_MAX_DIGITS = 4  # colspan/rowspan
+_MAX_START_DIGITS = 9  # início de lista numerada
 
 _NS_CONTAINER = "urn:oasis:names:tc:opendocument:xmlns:container"
 _NS_OPF = "http://www.idpf.org/2007/opf"
 _NS_DC = "http://purl.org/dc/elements/1.1/"
-_NS_ENC = "http://www.w3.org/2001/04/xmlenc#"
 _NS_OPS = "http://www.idpf.org/2007/ops"
 _EPUB_TYPE = f"{{{_NS_OPS}}}type"
 
 # ofuscação de fonte não é DRM
 _OBFUSCATION = frozenset({"http://www.idpf.org/2008/embedding", "http://ns.adobe.com/pdf/enc#RC"})
 _XHTML_TYPES = frozenset({"application/xhtml+xml", "text/html"})
+_DRM_FILES = frozenset({"meta-inf/rights.xml", "meta-inf/sinf.xml", "meta-inf/license.lcpl"})
 _IMAGE_EXTENSIONS = {
     "image/png": ".png",
     "image/jpeg": ".jpg",
@@ -71,7 +76,6 @@ _IMAGE_EXTENSIONS = {
 _SAFE_SCHEMES = frozenset({"http", "https", "mailto"})
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*:")
 _HTML_SPACE = re.compile(r"[ \t\n\r\f]+")
-_UNSAFE_NAME = re.compile(r"[^A-Za-z0-9_-]+")
 
 _SKIPPED = frozenset(
     {
@@ -119,6 +123,7 @@ _HEADINGS = {f"h{level}": level for level in range(1, 7)}
 # em contexto de texto corrido estas marcas só separam palavras
 _BLOCKISH = _CONTAINERS | _PARAGRAPHS | frozenset({"ul", "ol", "table", "thead", "tbody", "tfoot"})
 _NOTE_TYPES = frozenset({"footnote", "endnote", "rearnote"})
+_NODES_MESSAGE = "EPUB excede o número máximo de elementos."
 _IMAGE_WARNING = ("IMAGE_UNSUPPORTED", "Imagem não suportada; o texto alternativo foi mantido.")
 _MAGIC: dict[str, Callable[[bytes], bool]] = {
     "image/png": lambda d: d.startswith(b"\x89PNG\r\n\x1a\n"),
@@ -130,6 +135,10 @@ _MAGIC: dict[str, Callable[[bytes], bool]] = {
 
 def _malformed(message: str = "EPUB malformado.") -> ExtractionError:
     return ExtractionError("EPUB_MALFORMED", message)
+
+
+def _drm() -> UnsupportedDocumentError:
+    return UnsupportedDocumentError("EPUB_DRM", "EPUB protegido por DRM não é suportado.")
 
 
 def _limit(message: str) -> ExtractionError:
@@ -168,6 +177,14 @@ def _resolve(base: str, href: str) -> str | None:
     return "/".join(parts) or None
 
 
+def _digits(value: str | None, default: int, *, max_digits: int = _MAX_DIGITS) -> int:
+    """Inteiro decimal ASCII; vazio ou não ASCII vale ``default``; longo demais é limitado."""
+    text = (value or "").strip()
+    if not (text.isascii() and text.isdigit()):
+        return default
+    return int(text) if len(text) <= max_digits else 10**max_digits - 1
+
+
 def _fragment(href: str) -> str:
     return unquote(href.partition("#")[2])
 
@@ -203,7 +220,11 @@ class _Chapter:
 
 
 class EpubReader:
-    """``attachments_dir``: diretório privado onde as imagens aceitas são gravadas."""
+    """``attachments_dir``: diretório privado onde as imagens aceitas são gravadas.
+
+    As imagens são gravadas por SHA-256 durante a leitura; se a conversão falhar, os
+    anexos já gravados ficam órfãos e quem chama descarta ``attachments_dir`` inteiro.
+    """
 
     def __init__(self, attachments_dir: Path | None = None) -> None:
         self._attachments_dir = attachments_dir
@@ -232,6 +253,7 @@ class _Run:
         self._chapters: list[_Chapter] = []
         self._footnotes: list[Footnote] = []
         self._note_ids: dict[tuple[str, str], str] = {}
+        self._file_notes: dict[str, list[str]] = {}
         self._warnings: dict[str, tuple[str, int]] = {}
         self._declared: set[str | None] = set()
         self._itemref_properties: list[frozenset[str]] = []
@@ -239,6 +261,8 @@ class _Run:
         self._image_count = 0
         self._image_bytes = 0
         self._characters = 0
+        self._nodes = 0
+        self._counted: set[str] = set()
         # contexto do documento em conversão
         self._path = ""
         self._spine = 0
@@ -295,14 +319,27 @@ class _Run:
         if name not in self._zip.names():
             raise _malformed()
         data = self._zip.read(name, max_bytes=_XML_MAX_BYTES)
+        first = name not in self._counted
+        # um arquivo já contado (segunda passada) não gasta o orçamento outra vez
+        ceiling = _MAX_NODES - self._nodes if first else _MAX_NODES
         try:
-            return parse_xml(data, max_bytes=_XML_MAX_BYTES, allow_plain_doctype=plain)
+            root = parse_xml(
+                data, max_bytes=_XML_MAX_BYTES, max_nodes=ceiling, allow_plain_doctype=plain
+            )
         except UndefinedEntityError:
             raise _malformed("XML do EPUB com entidade não declarada.") from None
         except ExtractionError as error:
             if error.code == "XML_MALFORMED":
                 raise _malformed("XML do EPUB malformado.") from None
+            if error.code == "XML_LIMIT" and "elementos" in str(error):
+                raise _limit(_NODES_MESSAGE) from None
             raise
+        if first:
+            self._counted.add(name)
+            self._nodes += sum(1 for _ in root.iter())
+            if self._nodes > _MAX_NODES:
+                raise _limit(_NODES_MESSAGE)
+        return root
 
     def _package_path(self) -> str:
         container = self._parse("META-INF/container.xml", plain=False)
@@ -316,15 +353,18 @@ class _Run:
         raise _malformed("EPUB sem arquivo de pacote (OPF).")
 
     def _check_encryption(self) -> None:
-        if "META-INF/encryption.xml" not in self._zip.names():
+        names = self._zip.names()
+        if any(name.casefold() in _DRM_FILES for name in names):
+            raise _drm()
+        if "META-INF/encryption.xml" not in names:
             return
         root = self._parse("META-INF/encryption.xml", plain=False)
-        for data in root.iter(f"{{{_NS_ENC}}}EncryptedData"):
-            method = data.find(f"{{{_NS_ENC}}}EncryptionMethod")
+        for data in root.iter():
+            if _local(data.tag) != "EncryptedData":
+                continue  # qualquer namespace: o elemento é o que importa
+            method = next((c for c in data if _local(c.tag) == "EncryptionMethod"), None)
             if method is None or method.get("Algorithm") not in _OBFUSCATION:
-                raise UnsupportedDocumentError(
-                    "EPUB_DRM", "EPUB protegido por DRM não é suportado."
-                )
+                raise _drm()
 
     # ---------- OPF ----------
     def _manifest(self, opf: Element, base: str) -> dict[str, _Item]:
@@ -353,13 +393,20 @@ class _Run:
         if spine is None:
             raise _malformed("EPUB sem spine.")
         result: list[tuple[_Item, bool]] = []
-        for ref in spine.findall(f"{{{_NS_OPF}}}itemref"):
+        refs = spine.findall(f"{{{_NS_OPF}}}itemref")
+        if len(refs) > _MAX_SPINE:
+            raise _limit("EPUB excede o número máximo de itens do spine.")
+        seen: set[str] = set()
+        for ref in refs:
             idref = ref.get("idref")
             if idref not in self._declared:
                 raise _malformed("Item do spine sem manifesto correspondente.")
             item = manifest.get(idref or "")
             if item is None:
                 raise _malformed("Item do spine ausente no arquivo.")
+            if item.id in seen or item.href in seen:
+                raise _malformed("Item do spine repetido.")
+            seen.update((item.id, item.href))
             readable = (
                 item.media_type in _XHTML_TYPES
                 and "nav" not in item.properties
@@ -375,15 +422,19 @@ class _Run:
         package_fixed = False
         for meta in opf.iter(f"{{{_NS_OPF}}}meta"):
             text = _clean(meta.text)
-            if meta.get("property") == "rendition:layout" and text == "pre-paginated":
+            if (meta.get("property") or "").casefold() == "rendition:layout" and (
+                text.casefold() == "pre-paginated"
+            ):
                 package_fixed = True
-            if meta.get("name") == "fixed-layout" and (meta.get("content") or "") == "true":
+            if (meta.get("name") or "").casefold() == "fixed-layout" and (
+                (meta.get("content") or "").strip().casefold() == "true"
+            ):
                 package_fixed = True
         for (item, readable), properties in zip(spine, self._itemref_properties, strict=True):
             if not readable:
                 continue
             fixed = package_fixed
-            both = properties | item.properties
+            both = frozenset(t.casefold() for t in properties | item.properties)
             if "rendition:layout-pre-paginated" in both:
                 fixed = True
             elif "rendition:layout-reflowable" in both:
@@ -444,12 +495,15 @@ class _Run:
         return bool(kinds & _NOTE_TYPES or roles & {"doc-footnote", "doc-endnote"})
 
     def _collect_notes(self, spine: int, item: _Item) -> None:
-        count = 0
+        ids: list[str] = []
         for element in self._body(item).iter():
             identifier = element.get("id")
             if identifier and self._is_note(element):
-                count += 1
-                self._note_ids[(item.href, identifier)] = f"epub-{spine}-n{count}"
+                note_id = f"epub-{spine}-n{len(ids) + 1}"
+                ids.append(note_id)
+                # id repetido no arquivo: uma nota por ocorrência; a referência vai à primeira
+                self._note_ids.setdefault((item.href, identifier), note_id)
+        self._file_notes[item.href] = ids
 
     # ---------- conversão (passada 2) ----------
     def _next_id(self, prefix: str = "") -> str:
@@ -463,11 +517,10 @@ class _Run:
         pieces: list[_Piece] = []
         self._flow(body, pieces)
         self._flush(pieces)
+        queue = iter(self._file_notes.get(item.href, ()))
         for element in body.iter():
-            identifier = element.get("id")
-            note_id = self._note_ids.get((item.href, identifier or ""))
-            if note_id is not None and self._is_note(element):
-                self._convert_note(note_id, element)
+            if element.get("id") and self._is_note(element):
+                self._convert_note(next(queue), element)
 
     def _convert_note(self, note_id: str, element: Element) -> None:
         self._note_mode, self._note_paragraphs = True, []
@@ -630,7 +683,7 @@ class _Run:
             try:
                 if scheme.group(0)[:-1].lower() not in _SAFE_SCHEMES:
                     raise ValueError
-                link = Link(href, element.get("title") or None)
+                link = Link(href)  # o ``title`` não é usado pelo modelo e é descartado
             except ValueError:
                 self._warn(
                     "LINK_DROPPED",
@@ -641,8 +694,11 @@ class _Run:
     # ---------- listas e tabelas ----------
     def _list(self, element: Element) -> ListBlock | None:
         identifier = self._next_id()
-        start_text = (element.get("start") or "").strip()
-        start = int(start_text) if _local(element.tag) == "ol" and start_text.isdigit() else 1
+        start = (
+            _digits(element.get("start"), 1, max_digits=_MAX_START_DIGITS)
+            if _local(element.tag) == "ol"
+            else 1
+        )
         items: list[ListItem] = []
         for child in element:
             if _local(child.tag) == "li" and not self._is_note(child):
@@ -712,8 +768,7 @@ class _Run:
 
     @staticmethod
     def _span(value: str | None) -> int:
-        text = (value or "").strip()
-        return int(text) if text.isdigit() and int(text) > 0 else 1
+        return _digits(value, 1) or 1
 
     # ---------- imagens ----------
     def _inline_image(
@@ -761,20 +816,10 @@ class _Run:
         if self._attachments_dir is None:
             raise InputError("INPUT_UNREADABLE", "Diretório de anexos não informado ao leitor.")
         self._image_count += 1
-        digest = hashlib.sha256(data).hexdigest()
-        stem = _UNSAFE_NAME.sub("_", Path(path).stem).strip("_")[:60] or "imagem"
-        name = f"{digest[:12]}-{stem}{_IMAGE_EXTENSIONS[item.media_type]}"
-        self._write_attachment(name, data)
+        name, digest = store_attachment(
+            self._attachments_dir,
+            data,
+            _IMAGE_EXTENSIONS[item.media_type],
+            error_code="EPUB_MALFORMED",
+        )
         return Image(self._next_id(), name, alt, item.media_type, digest, len(data))
-
-    def _write_attachment(self, name: str, data: bytes) -> None:
-        directory = self._attachments_dir
-        assert directory is not None
-        directory.mkdir(parents=True, exist_ok=True)
-        target = directory / name
-        try:
-            with target.open("xb") as handle:
-                handle.write(data)
-        except FileExistsError:
-            if target.read_bytes() != data:
-                raise ExtractionError("EPUB_MALFORMED", "Conflito ao gravar anexo.") from None

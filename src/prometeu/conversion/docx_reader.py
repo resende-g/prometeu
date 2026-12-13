@@ -19,6 +19,7 @@ from typing import IO
 from urllib.parse import unquote
 from xml.etree.ElementTree import Element
 
+from prometeu.conversion.attachments import store_attachment
 from prometeu.conversion.safe_xml import UndefinedEntityError, parse_xml
 from prometeu.conversion.safe_zip import SafeZip, ZipLimits
 from prometeu.document.contracts import (
@@ -54,6 +55,9 @@ _MAX_IMAGES = 200
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _MAX_IMAGES_TOTAL = 100 * 1024 * 1024
 _MAX_SPAN = 1000
+_MAX_NODES = 200_000  # elementos XML analisados + colunas cobertas por células (orçamento global)
+_MAX_DIGITS = 4  # gridSpan, ilvl, outlineLvl
+_NODES_MESSAGE = "DOCX excede o número máximo de elementos."
 
 _W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 _R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -94,7 +98,6 @@ _MAGIC = {
 _SAFE_SCHEMES = frozenset({"http", "https", "mailto"})
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.\-]*:")
 _SPACE = re.compile(r"[ \t\n\r\f]+")
-_UNSAFE_NAME = re.compile(r"[^A-Za-z0-9_-]+")
 _NOTE_ID = re.compile(r"^[0-9]{1,9}$")
 _HEADING_NAME = re.compile(
     r"^(?:heading|t[ií]tulo|ttulo|titulo|überschrift|titre|encabezado)\s*([1-6])$"
@@ -144,9 +147,18 @@ def _on(element: Element | None) -> bool:
     return element is not None and (element.get(_VAL) or "true").lower() not in _FALSE
 
 
-def _digits(value: str | None, default: int = 0, *, maximum: int = 10**9) -> int:
+def _digits(
+    value: str | None,
+    default: int = 0,
+    *,
+    maximum: int = 10**9,
+    max_digits: int = _MAX_DIGITS,
+) -> int:
+    """Inteiro decimal ASCII; vazio ou não ASCII vale ``default``; longo demais vale ``maximum``."""
     text = (value or "").strip()
-    return min(int(text), maximum) if text.isascii() and text.isdigit() else default
+    if not (text.isascii() and text.isdigit()):
+        return default
+    return maximum if len(text) > max_digits else min(int(text), maximum)
 
 
 def _resolve(base: str, href: str) -> str | None:
@@ -262,7 +274,11 @@ class _CellBuild:
 
 
 class DocxReader:
-    """``attachments_dir``: diretório privado onde as imagens aceitas são gravadas."""
+    """``attachments_dir``: diretório privado onde as imagens aceitas são gravadas.
+
+    As imagens são gravadas por SHA-256 durante a leitura; se a conversão falhar, os
+    anexos já gravados ficam órfãos e quem chama descarta ``attachments_dir`` inteiro.
+    """
 
     def __init__(self, attachments_dir: Path | None = None) -> None:
         self._attachments_dir = attachments_dir
@@ -300,6 +316,8 @@ class _Run:
         self._image_count = 0
         self._image_bytes = 0
         self._characters = 0
+        self._nodes = 0
+        self._counted: set[str] = set()
         self._order = 0
         self._title: str | None = None
         self._list: list[_List] = []
@@ -366,14 +384,30 @@ class _Run:
         if name not in self._names:
             raise _malformed()
         data = self._zip.read(name, max_bytes=_XML_MAX_BYTES)
+        first = name not in self._counted
+        # uma parte já contada (lida de novo) não gasta o orçamento outra vez
+        ceiling = _MAX_NODES - self._nodes if first else _MAX_NODES
         try:
-            return parse_xml(data, max_bytes=_XML_MAX_BYTES, allow_plain_doctype=False)
+            root = parse_xml(
+                data, max_bytes=_XML_MAX_BYTES, max_nodes=ceiling, allow_plain_doctype=False
+            )
         except UndefinedEntityError:
             raise _malformed("XML do DOCX com entidade não declarada.") from None
         except ExtractionError as error:
             if error.code == "XML_MALFORMED":
                 raise _malformed("XML do DOCX malformado.") from None
+            if error.code == "XML_LIMIT" and "elementos" in str(error):
+                raise _limit(_NODES_MESSAGE) from None
             raise
+        if first:
+            self._counted.add(name)
+            self._spend(sum(1 for _ in root.iter()))
+        return root
+
+    def _spend(self, amount: int) -> None:
+        self._nodes += amount
+        if self._nodes > _MAX_NODES:
+            raise _limit(_NODES_MESSAGE)
 
     def _optional(self, name: str) -> Element | None:
         return self._parse(name) if name in self._names else None
@@ -463,7 +497,12 @@ class _Run:
                 index = _digits(level.get(_w("ilvl")), 0, maximum=8)
                 levels.setdefault(
                     index,
-                    (ordered, max(_digits(start.get(_VAL), 1), 1) if start is not None else 1),
+                    (
+                        ordered,
+                        max(_digits(start.get(_VAL), 1, max_digits=9), 1)
+                        if start is not None
+                        else 1,
+                    ),
                 )
             abstract[element.get(_w("abstractNumId")) or ""] = levels
         for element in root.findall(_w("num")):
@@ -772,23 +811,10 @@ class _Run:
         if self._attachments_dir is None:
             raise InputError("INPUT_UNREADABLE", "Diretório de anexos não informado ao leitor.")
         self._image_count += 1
-        digest = hashlib.sha256(data).hexdigest()
-        stem = _UNSAFE_NAME.sub("_", Path(path).stem).strip("_")[:60] or "imagem"
-        name = f"{digest[:12]}-{stem}{_EXTENSIONS[media_type]}"
-        self._write_attachment(name, data)
+        name, digest = store_attachment(
+            self._attachments_dir, data, _EXTENSIONS[media_type], error_code="DOCX_MALFORMED"
+        )
         return Image(self._next_id(), name, alt, media_type, digest, len(data))
-
-    def _write_attachment(self, name: str, data: bytes) -> None:
-        directory = self._attachments_dir
-        assert directory is not None
-        directory.mkdir(parents=True, exist_ok=True)
-        target = directory / name
-        try:
-            with target.open("xb") as handle:
-                handle.write(data)
-        except FileExistsError:
-            if target.read_bytes() != data:
-                raise _malformed("Conflito ao gravar anexo.") from None
 
     # ---------- corpo ----------
     def _body(self, parent: Element) -> None:
@@ -916,6 +942,7 @@ class _Run:
                 self._count(runs)
                 built = _CellBuild(runs, min(span, _MAX_SPAN + 1), 1, flags[-1])
                 cells.append(built)
+                self._spend(min(span, _MAX_SPAN + 1))  # o laço abaixo anda uma vez por coluna
                 for index in range(column, column + min(span, _MAX_SPAN + 1)):
                     if merge is not None:
                         open_cells[index] = built
