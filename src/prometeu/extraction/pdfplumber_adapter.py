@@ -679,3 +679,27 @@ def _raise_worker_error(response: dict[str, Any], prefix: str) -> NoReturn:
     if category == "unsupported":
         raise UnsupportedDocumentError(code, message)
     raise ExtractionError(code, message)
+
+
+# Interface do worker genérico (``prometeu.worker``); os nomes privados seguem valendo.
+__all__ = [
+    "PdfPlumberExtractor",
+    "WorkerFailure",
+    "apply_resource_limits",
+    "error_reply",
+    "fail",
+    "input_fd",
+    "parse_metadata",
+    "parse_page",
+    "worker_extract",
+    "worker_inspect",
+]
+WorkerFailure = _WorkerFailure
+fail = _fail
+error_reply = _error_reply
+input_fd = _input_fd
+apply_resource_limits = _apply_resource_limits
+worker_inspect = _worker_inspect
+worker_extract = _worker_extract
+parse_page = _page
+parse_metadata = _metadata
