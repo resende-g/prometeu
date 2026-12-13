@@ -24,6 +24,9 @@ HostileDocxKind = Literal[
     "zip_bomb",
     "path_traversal",
     "wrong_extension",
+    "wrong_content_type",
+    "encrypted_package",
+    "inline_ole",
 ]
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -49,7 +52,11 @@ def run(text: str, *, bold: bool = False, italic: bool = False) -> str:
 
 
 def paragraph_xml(
-    inner: str, *, style: str | None = None, num: tuple[int, int] | None = None
+    inner: str,
+    *,
+    style: str | None = None,
+    num: tuple[int, int] | None = None,
+    outline: int | None = None,
 ) -> str:
     """Parágrafo com XML de runs já pronto (ver ``run``, ``hyperlink``, ``footnote_ref``)."""
     props = ""
@@ -58,6 +65,8 @@ def paragraph_xml(
     if num is not None:
         num_id, level = num
         props += f'<w:numPr><w:ilvl w:val="{level}"/><w:numId w:val="{num_id}"/></w:numPr>'
+    if outline is not None:
+        props += f'<w:outlineLvl w:val="{outline}"/>'
     ppr = f"<w:pPr>{props}</w:pPr>" if props else ""
     return f"<w:p>{ppr}{inner}</w:p>"
 
@@ -81,6 +90,18 @@ def footnote_ref(note_id: int) -> str:
     return (
         '<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr>'
         f'<w:footnoteReference w:id="{note_id}"/></w:r>'
+    )
+
+
+def drawing(rid: str, alt: str = "") -> str:
+    """Imagem em linha (``w:drawing``) que referencia a relação ``rid`` (ex.: ``rIdMedia1``)."""
+    return (
+        '<w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/'
+        f'wordprocessingDrawing"><wp:docPr id="1" name="Imagem" descr={quoteattr(alt)}/>'
+        '<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">'
+        '<a:graphicData><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/'
+        f'picture"><pic:blipFill><a:blip r:embed={quoteattr(rid)}/></pic:blipFill></pic:pic>'
+        "</a:graphicData></a:graphic></wp:inline></w:drawing></w:r>"
     )
 
 
@@ -108,7 +129,7 @@ def table(rows: Sequence[Sequence[str | DocxCell]]) -> str:
     return "".join(out)
 
 
-def _styles() -> str:
+def _styles(extra: str = "") -> str:
     styles = [
         '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">'
         '<w:name w:val="Normal"/></w:style>'
@@ -123,7 +144,7 @@ def _styles() -> str:
         '<w:style w:type="character" w:styleId="FootnoteReference">'
         '<w:name w:val="footnote reference"/></w:style>'
     )
-    return f'{_XML_DECL}<w:styles xmlns:w="{W_NS}">{"".join(styles)}</w:styles>'
+    return f'{_XML_DECL}<w:styles xmlns:w="{W_NS}">{"".join(styles)}{extra}</w:styles>'
 
 
 def _numbering() -> str:
@@ -183,6 +204,7 @@ def _document_entries(
     media: Mapping[str, bytes] | None,
     macros: bool,
     ole: bool,
+    extra_styles: str = "",
 ) -> list[tuple[str, bytes]]:
     main_type = (
         "application/vnd.ms-word.document.macroEnabled.main+xml"
@@ -197,7 +219,7 @@ def _document_entries(
     relations: list[tuple[str, str, str, bool]] = []
     parts: list[tuple[str, bytes]] = [("word/document.xml", _document(body).encode())]
     if styles:
-        parts.append(("word/styles.xml", _styles().encode()))
+        parts.append(("word/styles.xml", _styles(extra_styles).encode()))
         overrides["/word/styles.xml"] = f"{_CT}.styles+xml"
         relations.append(("rIdStyles", f"{_REL}/styles", "styles.xml", False))
     if numbering:
@@ -258,10 +280,12 @@ def write_docx(
     media: Mapping[str, bytes] | None = None,
     macros: bool = False,
     ole: bool = False,
+    extra_styles: str = "",
 ) -> Path:
     """DOCX válido. ``links`` mapeia rId -> URL externa; ``media`` grava ``word/media/<nome>``
     com relação ``rIdMedia<N>`` (N pela ordem do mapa, a partir de 1). Numeração: ``numId``
-    1 = marcadores, 2 = decimal. Mesmos argumentos, mesmos bytes."""
+    1 = marcadores, 2 = decimal. ``extra_styles``: ``w:style`` extras (estilos localizados).
+    Mesmos argumentos, mesmos bytes."""
     entries = _document_entries(
         body,
         styles=styles,
@@ -271,6 +295,7 @@ def write_docx(
         media=media,
         macros=macros,
         ole=ole,
+        extra_styles=extra_styles,
     )
     return write_zip(path, entries)
 
@@ -289,6 +314,17 @@ def write_hostile_docx(path: Path, kind: HostileDocxKind) -> Path:
         return write_docx(path, _BODY, macros=True)
     if kind == "ole_object":
         return write_docx(path, _BODY, ole=True)
+    if kind == "inline_ole":
+        ole_body = (
+            '<w:p><w:r><w:object><v:shape xmlns:v="urn:schemas-microsoft-com:vml"/>'
+            '<o:OLEObject xmlns:o="urn:schemas-microsoft-com:office:office" '
+            'Type="Embed" ProgID="Word.Document.8"/></w:object></w:r></w:p>'
+        )
+        return write_docx(path, _BODY + ole_body)
+    if kind == "encrypted_package":
+        # contêiner OLE (CFB) da criptografia do Office, não um ZIP
+        path.write_bytes(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"EncryptedPackage" * 8)
+        return path
     if kind == "not_a_zip":
         path.write_bytes(b"PK\x03\x04" + b"lixo truncado" * 4)
         return path
@@ -307,6 +343,16 @@ def write_hostile_docx(path: Path, kind: HostileDocxKind) -> Path:
     )
     if kind == "no_document_xml":
         entries = [(n, d) for n, d in entries if n != "word/document.xml"]
+    elif kind == "wrong_content_type":
+        entries = [
+            (
+                n,
+                d.replace(f"{_CT}.document.main+xml".encode(), b"application/vnd.ms-excel.main+xml")
+                if n == "[Content_Types].xml"
+                else d,
+            )
+            for n, d in entries
+        ]
     elif kind == "dtd":
         doctype = b'<!DOCTYPE w [<!ENTITY e SYSTEM "file:///etc/passwd">]>\n'
         entries = [
