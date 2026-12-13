@@ -106,12 +106,21 @@ class ReadResult:
 class MarkdownOptions:
     ingested_at: datetime
     converter_version: str
+    pages: int | None = None  # só PDF; EPUB e DOCX não têm paginação fixa
+
+    def __post_init__(self) -> None:
+        if self.pages is not None and self.pages < 1:
+            raise ValueError("Número de páginas deve ser positivo.")
 
 
 @dataclass(frozen=True, slots=True)
 class AttachmentRef:
     name: str
     sha256: str
+
+    def __post_init__(self) -> None:
+        if not _bare_name(self.name) or not _SHA256.fullmatch(self.sha256):
+            raise ValueError("Anexo exige nome simples e SHA-256 hexadecimal minúsculo.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +129,12 @@ class NotaMarkdown:
     text: str
     diagnostics: tuple[Diagnostic, ...] = ()
     attachments: tuple[AttachmentRef, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not _bare_name(self.filename) or not self.filename.endswith(".md"):
+            raise ValueError("A nota exige um nome de arquivo simples terminado em .md.")
+        if len({a.name for a in self.attachments}) != len(self.attachments):
+            raise ValueError("Anexos repetidos na nota.")
 
 
 class DocumentReader(Protocol):

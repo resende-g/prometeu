@@ -1,0 +1,511 @@
+"""Exportador do `SemanticDocument` para uma nota Markdown de documento (design, seção 6).
+
+A saída é determinística: a mesma entrada gera os mesmos bytes (UTF-8, LF). O texto do
+documento vem de arquivo hostil e é tratado como dado: nunca vira sintaxe de Markdown,
+de Obsidian (wikilink, embed, comentário ``%%``, tag, âncora ``^id``, callout) nem HTML,
+e não imita a sentinela da seção do usuário. As garantias, em ordem de força:
+
+1. todo texto passa por ``normalize_text``: qualquer sequência de controles ASCII, C1,
+   U+2028/2029 e espaços vira um espaço (NBSP é preservado) e substituto isolado vira
+   U+FFFD. Cada bloco vira, portanto, **uma única linha**;
+2. o texto é escrito com ``escape_text`` (``\\`` antes da pontuação que tem significado),
+   o que desfaz-se por inteiro com a regra de escape do CommonMark;
+3. o que vai para o frontmatter é texto simples entre aspas, sem ``[[``/``]]`` (o
+   Obsidian transforma colchetes duplos de propriedades em link) e sem ``%%`` literal;
+4. tabela com mescla vira ``<table>`` em que toda pontuação com significado vira
+   entidade numérica; o HTML emitido é só o do próprio exportador.
+
+Tudo que ``normalize_text`` e ``escape_text`` fazem é a normalização que o validador
+(F12) deve repetir para comparar o texto da nota com o do documento.
+"""
+
+import hashlib
+import re
+import unicodedata
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import UTC
+from typing import Any
+
+from prometeu.document.contracts import Diagnostic, ExportError, Severity
+from prometeu.document.ingest import AttachmentRef, MarkdownOptions, NotaMarkdown, SourceFile
+from prometeu.document.model import (
+    Block,
+    Chapter,
+    Heading,
+    Image,
+    Inline,
+    Link,
+    ListBlock,
+    Paragraph,
+    SemanticDocument,
+    Table,
+    block_runs,
+)
+from prometeu.markdown import frontmatter
+
+SENTINEL = "%% prometeu:usuario %%"
+USER_HEADING = "## Notas"
+FORMAT_VERSION = 1
+
+_WHITESPACE = re.compile(r"[\x00-\x20\x7f-\x9f  ]+")
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
+_SPACES = re.compile(r" {2,}")
+_ESCAPED = frozenset("\\`*_[]<>|~^%=$#!&")
+_NUMBERED = re.compile(r"([0-9]{1,9})([.)])(?= |$)")
+_LANGUAGE = re.compile(r"[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8}){0,4}")
+_ATTACHMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,200}")
+_HREF_ENCODED = {
+    "<": "%3C", ">": "%3E", "\\": "%5C", "|": "%7C", "[": "%5B", "]": "%5D",
+    "(": "%28", ")": "%29", '"': "%22", "`": "%60",
+}  # fmt: skip
+_HTML_ENTITY = frozenset("&<>\"'[]|\\`*_~^%=$#!(){}")
+_MAX_ORDINAL = 999_999_999
+_EDGE = "  "
+
+
+# --- texto -----------------------------------------------------------------------------
+
+
+def normalize_text(text: str) -> str:
+    """Espaço em branco vira um espaço; substituto isolado vira U+FFFD; NBSP é preservado."""
+    return _WHITESPACE.sub(" ", _SURROGATE.sub("�", text))
+
+
+def escape_text(text: str, *, line_start: bool = False) -> str:
+    """``\\`` antes de cada caractere com significado; com ``line_start``, também de
+    ``-``, ``+`` e ``<número>.``/``<número>)`` no início da linha."""
+    escaped = "".join("\\" + char if char in _ESCAPED else char for char in text)
+    if not line_start:
+        return escaped
+    if escaped[:1] in ("-", "+"):
+        return "\\" + escaped
+    match = _NUMBERED.match(escaped)
+    if match:
+        return match.group(1) + "\\" + escaped[match.start(2) :]
+    return escaped
+
+
+def slugify(title: str) -> str:
+    """Título em NFKD, ASCII minúsculo ``[a-z0-9-]``, até 60 caracteres; vazio: ``documento``."""
+    ascii_text = unicodedata.normalize("NFKD", title).encode("ascii", "ignore").decode("ascii")
+    slug = re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")[:60].strip("-")
+    return slug or "documento"
+
+
+def _meta_text(text: str) -> str:
+    """Texto de metadado: uma linha, sem ``[[``/``]]`` (o Obsidian os transforma em link)."""
+    flat = normalize_text(text).strip(" ")
+    return re.sub(r"\](?=\])", "] ", re.sub(r"\[(?=\[)", "[ ", flat))
+
+
+def _href(href: str) -> str:
+    safe = re.sub(r"%(?=%)", "%25", href)
+    return "".join(_HREF_ENCODED.get(char, char) for char in safe)
+
+
+def _html_text(text: str) -> str:
+    return "".join(f"&#{ord(c)};" if c in _HTML_ENTITY else c for c in text)
+
+
+# --- inline ----------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class _Piece:
+    text: str
+    bold: bool = False
+    italic: bool = False
+    link: Link | None = None
+    label: int | None = None  # rótulo de nota de rodapé; então `text` é vazio
+
+
+def _pieces(runs: Iterable[Inline], labels: Mapping[str, int]) -> list[_Piece]:
+    merged: list[_Piece] = []
+    for run in runs:
+        if run.note is not None:
+            merged.append(_Piece("", label=labels[run.note.note_id]))
+            continue
+        text = normalize_text(run.text)
+        if not text:
+            continue
+        last = merged[-1] if merged else None
+        if (
+            last is not None
+            and last.label is None
+            and (last.bold, last.italic, last.link) == (run.bold, run.italic, run.link)
+        ):
+            merged[-1] = replace(last, text=last.text + text)
+        else:
+            merged.append(_Piece(text, run.bold, run.italic, run.link))
+    pieces: list[_Piece] = []
+    for piece in merged:
+        if piece.label is not None:
+            pieces.append(piece)
+            continue
+        text = _SPACES.sub(" ", piece.text)
+        previous = pieces[-1] if pieces else None
+        if previous is None or (previous.label is None and previous.text.endswith(" ")):
+            text = text.lstrip(" ")
+        if text:
+            pieces.append(replace(piece, text=text))
+    while pieces and pieces[-1].label is None:
+        trimmed = pieces[-1].text.rstrip(" ")
+        if trimmed:
+            pieces[-1] = replace(pieces[-1], text=trimmed)
+            break
+        pieces.pop()
+    return pieces
+
+
+def _split_edges(text: str) -> tuple[str, str, str]:
+    core = text.strip(_EDGE)
+    if not core:
+        return text, "", ""
+    start = text.index(core[0])
+    return text[:start], core, text[start + len(core) :]
+
+
+def _markdown_inline(
+    runs: Iterable[Inline],
+    labels: Mapping[str, int],
+    *,
+    line_start: bool = False,
+    emphasis: bool = True,
+) -> str:
+    out: list[str] = []
+    for piece in _pieces(runs, labels):
+        if piece.label is not None:
+            out.append(f"[^{piece.label}]")
+            continue
+        lead, core, trail = _split_edges(piece.text)
+        if not core:
+            out.append(piece.text)
+            continue
+        text = escape_text(core, line_start=line_start and not out and not lead)
+        if piece.link is not None:
+            text = f"[{text}]({_href(piece.link.href)}{_link_title(piece.link)})"
+        marks = ("**" if piece.bold else "") + ("*" if piece.italic else "") if emphasis else ""
+        out.append(f"{lead}{marks}{text}{marks}{trail}")
+    return "".join(out)
+
+
+def _link_title(link: Link) -> str:
+    if link.title is None:
+        return ""
+    title = normalize_text(link.title).strip(" ")
+    if not title:
+        return ""
+    escaped = escape_text(title).replace('"', '\\"').replace("(", "\\(").replace(")", "\\)")
+    return f' "{escaped}"'
+
+
+def _html_inline(runs: Iterable[Inline], labels: Mapping[str, int]) -> str:
+    out: list[str] = []
+    for piece in _pieces(runs, labels):
+        if piece.label is not None:
+            out.append(f"<sup>{piece.label}</sup>")
+            continue
+        text = _html_text(piece.text)
+        if piece.link is not None:
+            href = _href(piece.link.href).replace("&", "&amp;")
+            title = ""
+            if piece.link.title and normalize_text(piece.link.title).strip(" "):
+                title = f' title="{_html_text(normalize_text(piece.link.title).strip(" "))}"'
+            text = f'<a href="{href}"{title}>{text}</a>'
+        if piece.italic:
+            text = f"<em>{text}</em>"
+        if piece.bold:
+            text = f"<strong>{text}</strong>"
+        out.append(text)
+    return "".join(out)
+
+
+# --- blocos ----------------------------------------------------------------------------
+
+
+class Anchors:
+    def __init__(self) -> None:
+        self._counts: dict[str, int] = {}
+
+    def next(self, kind: str) -> str:
+        count = self._counts.get(kind, 0) + 1
+        self._counts[kind] = count
+        return f"{kind}-{count:04d}"
+
+
+def render_list(
+    block: ListBlock,
+    labels: Mapping[str, int],
+    anchors: Anchors,
+    *,
+    variant: int = 0,
+    indent: str = "",
+) -> str:
+    """Uma linha por item, com ``^i-NNNN``; ``variant`` alterna o marcador entre listas vizinhas."""
+    start = block.start
+    if not 0 <= start <= _MAX_ORDINAL - len(block.items):
+        start = 1
+    lines: list[str] = []
+    for offset, item in enumerate(block.items):
+        if block.ordered:
+            marker = f"{start + offset}{'.' if variant % 2 == 0 else ')'} "
+        else:
+            marker = "- " if variant % 2 == 0 else "* "
+        text = _markdown_inline(item.runs, labels, line_start=True)
+        anchor = anchors.next("i")
+        lines.append(f"{indent}{marker}{text} ^{anchor}" if text else f"{indent}{marker}^{anchor}")
+        child_indent = indent + " " * len(marker)
+        for position, child in enumerate(item.children):
+            lines.append(render_list(child, labels, anchors, variant=position, indent=child_indent))
+    return "\n".join(lines)
+
+
+def _is_plain_table(table: Table) -> bool:
+    return table.header_rows == 1 and all(
+        cell.colspan == 1 and cell.rowspan == 1 for row in table.rows for cell in row
+    )
+
+
+def render_table(table: Table, labels: Mapping[str, int], anchors: Anchors) -> tuple[str, bool]:
+    """Devolve ``(texto, como_html)``. GFM com 1 linha de cabeçalho e sem mescla; senão HTML."""
+    if _is_plain_table(table):
+        rows = [
+            "| " + " | ".join(_markdown_inline(cell.runs, labels) for cell in row) + " |"
+            for row in table.rows
+        ]
+        separator = "| " + " | ".join("---" for _ in table.rows[0]) + " |"
+        text = "\n".join([rows[0], separator, *rows[1:]])
+        return f"{text}\n\n^{anchors.next('t')}", False
+    lines = ["<table>"]
+    sections = (
+        ("thead", table.rows[: table.header_rows]),
+        ("tbody", table.rows[table.header_rows :]),
+    )
+    for name, rows_ in sections:
+        if not rows_:
+            continue
+        lines.append(f"<{name}>")
+        for row in rows_:
+            cells = []
+            for cell in row:
+                tag = "th" if cell.header or name == "thead" else "td"
+                spans = (f' colspan="{cell.colspan}"' if cell.colspan > 1 else "") + (
+                    f' rowspan="{cell.rowspan}"' if cell.rowspan > 1 else ""
+                )
+                cells.append(f"<{tag}{spans}>{_html_inline(cell.runs, labels)}</{tag}>")
+            lines.append("<tr>" + "".join(cells) + "</tr>")
+        lines.append(f"</{name}>")
+    lines.append("</table>")
+    return "\n".join(lines) + f"\n\n^{anchors.next('t')}", True
+
+
+# --- documento -------------------------------------------------------------------------
+
+
+def _footnote_labels(document: SemanticDocument) -> dict[str, int]:
+    """Rótulos ``1..n`` pela ordem da primeira referência; notas sem referência vão ao fim."""
+    labels: dict[str, int] = {}
+    order: list[str] = []
+    by_id = {note.id: note for note in document.footnotes}
+
+    def see(runs: Iterable[Inline]) -> None:
+        for run in runs:
+            if run.note is not None and run.note.note_id not in labels:
+                labels[run.note.note_id] = len(labels) + 1
+                order.append(run.note.note_id)
+
+    def drain(start: int) -> None:
+        index = start
+        while index < len(order):
+            for paragraph in by_id[order[index]].blocks:
+                see(paragraph.runs)
+            index += 1
+
+    for chapter in document.chapters:
+        if chapter.heading is not None:
+            see(chapter.heading.runs)
+        for block in chapter.blocks:
+            if not isinstance(block, Image):
+                see(block_runs(block))
+    drain(0)
+    for note in document.footnotes:
+        if note.id not in labels:
+            labels[note.id] = len(labels) + 1
+            order.append(note.id)
+            drain(len(order) - 1)
+    return labels
+
+
+def _timestamp(options: MarkdownOptions) -> str:
+    moment = options.ingested_at
+    moment = moment.replace(tzinfo=UTC) if moment.tzinfo is None else moment.astimezone(UTC)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+class _Body:
+    """Acumula os blocos da nota, os avisos e os anexos citados."""
+
+    def __init__(self, stem: str, labels: Mapping[str, int]) -> None:
+        self.stem = stem
+        self.labels = labels
+        self.anchors = Anchors()
+        self.parts: list[str] = []
+        self.attachments: dict[str, AttachmentRef] = {}
+        self.html_tables = 0
+        self.dropped_images = 0
+        self._list_run = 0
+
+    def add(self, block: Block) -> None:
+        if isinstance(block, ListBlock):
+            self.parts.append(render_list(block, self.labels, self.anchors, variant=self._list_run))
+            self._list_run += 1
+            return
+        self._list_run = 0
+        if isinstance(block, Heading):
+            self.heading(block)
+        elif isinstance(block, Paragraph):
+            text = _markdown_inline(block.runs, self.labels, line_start=True)
+            if text:
+                self.parts.append(f"{text} ^{self.anchors.next('p')}")
+        elif isinstance(block, Table):
+            text, as_html = render_table(block, self.labels, self.anchors)
+            self.html_tables += as_html
+            self.parts.append(text)
+        elif isinstance(block, Image):
+            self.image(block)
+        else:
+            raise ExportError(
+                "EPUB_UNSUPPORTED_BLOCK", "Bloco não suportado pelo exportador Markdown."
+            )
+
+    def heading(self, heading: Heading) -> None:
+        text = _markdown_inline(heading.runs, self.labels, emphasis=False)
+        if text:
+            self.parts.append(f"{'#' * heading.level} {text}")
+
+    def image(self, image: Image) -> None:
+        if not _ATTACHMENT.fullmatch(image.attachment):
+            self.dropped_images += 1
+            return
+        self.attachments.setdefault(image.attachment, AttachmentRef(image.attachment, image.sha256))
+        alt = re.sub(r"[\[\]|\\]", " ", normalize_text(image.alt))
+        alt = _SPACES.sub(" ", alt.replace("%%", "% %")).strip(" ")
+        target = f"prometeu/anexos/{self.stem}/{image.attachment}"
+        self.parts.append(f"![[{target}|{alt}]]" if alt else f"![[{target}]]")
+
+    def chapters(self, chapters: Sequence[Chapter]) -> None:
+        for chapter in chapters:
+            if chapter.heading is not None:
+                self.heading(chapter.heading)
+                self._list_run = 0
+            for block in chapter.blocks:
+                self.add(block)
+
+
+class MarkdownNoteExporter:
+    """Implementa o Protocol `MarkdownExporter`."""
+
+    def export(
+        self, document: SemanticDocument, source: SourceFile, options: MarkdownOptions
+    ) -> NotaMarkdown:
+        try:
+            return self._export(document, source, options)
+        except RecursionError:
+            raise ExportError(
+                "EPUB_UNSUPPORTED_BLOCK", "Estrutura aninhada demais para o exportador Markdown."
+            ) from None
+
+    def _export(
+        self, document: SemanticDocument, source: SourceFile, options: MarkdownOptions
+    ) -> NotaMarkdown:
+        short = source.sha256[:8]
+        plain_title = normalize_text(document.metadata.title).strip(" ")
+        stem = f"{slugify(plain_title)}-{short}"
+        labels = _footnote_labels(document)
+        body = _Body(stem, labels)
+
+        first = document.chapters[0].heading if document.chapters else None
+        if plain_title and not (
+            first is not None and normalize_text(first.text).strip(" ") == plain_title
+        ):
+            body.parts.append(f"# {escape_text(plain_title)}")
+        body.chapters(document.chapters)
+        body.parts.extend(self._footnotes(document, labels))
+        content = "\n\n".join(body.parts)
+        generated = ("\n" + content + "\n\n" if content else "\n") + SENTINEL + "\n"
+
+        meta = self._metadata(document, source, options, short, _meta_text(plain_title))
+        digest = hashlib.sha256((frontmatter.render(meta) + generated).encode("utf-8")).hexdigest()
+        text = (
+            frontmatter.render({**meta, "gerado_sha256": digest}) + generated + USER_HEADING + "\n"
+        )
+        return NotaMarkdown(
+            f"{stem}.md", text, self._diagnostics(body), tuple(body.attachments.values())
+        )
+
+    @staticmethod
+    def _footnotes(document: SemanticDocument, labels: Mapping[str, int]) -> list[str]:
+        by_id = {note.id: note for note in document.footnotes}
+        definitions: list[str] = []
+        for note_id, label in sorted(labels.items(), key=lambda item: item[1]):
+            paragraphs = [
+                _markdown_inline(p.runs, labels, line_start=True) for p in by_id[note_id].blocks
+            ]
+            paragraphs = [text for text in paragraphs if text]
+            definitions.append(f"[^{label}]: " + "\n\n    ".join(paragraphs))
+        return definitions
+
+    @staticmethod
+    def _metadata(
+        document: SemanticDocument,
+        source: SourceFile,
+        options: MarkdownOptions,
+        short: str,
+        title: str,
+    ) -> dict[str, Any]:
+        author = _meta_text(document.metadata.author or "")
+        language = document.metadata.language
+        origin: dict[str, Any] = {
+            "arquivo": _meta_text(source.name),
+            "formato": source.format.value,
+            "sha256": source.sha256,
+            "bytes": source.size,
+        }
+        if options.pages is not None:
+            origin["paginas"] = options.pages
+        return {
+            "prometeu": FORMAT_VERSION,
+            "tipo": "documento",
+            "id": f"doc-{short}",
+            "titulo": title,
+            "autores": [author] if author else [],
+            "idioma": language if _LANGUAGE.fullmatch(language) else "und",
+            "tags": [],
+            "origem": origin,
+            "conversor": {"nome": "prometeu", "versao": _meta_text(options.converter_version)},
+            "ingerido_em": _timestamp(options),
+        }
+
+    @staticmethod
+    def _diagnostics(body: _Body) -> tuple[Diagnostic, ...]:
+        found: list[Diagnostic] = []
+        if body.html_tables:
+            found.append(
+                Diagnostic(
+                    "TABLE_AS_HTML",
+                    "Tabela com mescla ou sem cabeçalho simples exportada como HTML.",
+                    Severity.WARNING,
+                    count=body.html_tables,
+                )
+            )
+        if body.dropped_images:
+            found.append(
+                Diagnostic(
+                    "IMAGE_UNSUPPORTED",
+                    "Imagem com nome de anexo inseguro não foi incluída na nota.",
+                    Severity.WARNING,
+                    count=body.dropped_images,
+                )
+            )
+        return tuple(found)
