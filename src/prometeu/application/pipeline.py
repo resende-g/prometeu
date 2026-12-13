@@ -1,6 +1,7 @@
 """Pipeline local: snapshot → dois modelos → EPUB validado → publicação."""
 
 import os
+import sys
 import time
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -11,6 +12,7 @@ from prometeu.application.metadata import resolve_metadata
 from prometeu.application.safety import (
     check_destination,
     deadline,
+    directory_unchanged,
     open_input,
     output_directory,
     publish,
@@ -82,7 +84,11 @@ class ConversionPipeline:
             with open_input(request.input_path, request.limits) as input_fd:
                 with output_directory(output, request.input_path) as (target, directory_fd):
                     expected = check_destination(
-                        target.name, directory_fd, input_fd, request.overwrite
+                        target.name,
+                        directory_fd,
+                        input_fd,
+                        request.overwrite,
+                        directory=target.parent,
                     )
                     with TemporaryDirectory(
                         prefix=".prometeu-", dir=target.parent, ignore_cleanup_errors=True
@@ -106,6 +112,7 @@ class ConversionPipeline:
                                     "PDF_EMPTY", "PDF não contém texto extraível."
                                 )
                             physical = self.extractor.extract(source, inspection, budget())
+                            remaining(started, request.limits)
                             lines = tuple(line for page in physical.pages for line in page.lines)
                             if not any(line.text.strip() for line in lines):
                                 raise UnsupportedDocumentError(
@@ -147,6 +154,7 @@ class ConversionPipeline:
                                 temporary,
                                 ExportOptions(datetime.now(UTC), request.limits.max_output_bytes),
                             )
+                            remaining(started, request.limits)
                             try:
                                 output_bytes = temporary.stat().st_size
                             except OSError as error:
@@ -158,21 +166,20 @@ class ConversionPipeline:
                                     "EPUB_OUTPUT_LIMIT", "EPUB vazio ou acima do limite de saída."
                                 )
                             validations[0] = self.validator.validate(temporary, request.limits)
+                            remaining(started, request.limits)
                             diagnostics.extend(validations[0].diagnostics)
                             if validations[0].status is not ValidationStatus.PASSED:
                                 raise ValidationError(
                                     "EPUB_VALIDATION_FAILED",
                                     "EPUB temporário não aprovado; saída preservada.",
                                 )
-                            with temporary.open("rb") as stream:
+                            # No Windows, FlushFileBuffers exige handle com escrita.
+                            with temporary.open(
+                                "r+b" if sys.platform == "win32" else "rb"
+                            ) as stream:
                                 os.fsync(stream.fileno())
                             remaining(started, request.limits)
-                            current_directory = target.parent.stat()
-                            pinned_directory = os.fstat(directory_fd)
-                            if (current_directory.st_dev, current_directory.st_ino) != (
-                                pinned_directory.st_dev,
-                                pinned_directory.st_ino,
-                            ):
+                            if not directory_unchanged(target.parent, directory_fd):
                                 raise InputError(
                                     "OUTPUT_DIRECTORY_CHANGED",
                                     "Diretório de saída alterado; publicação cancelada.",
@@ -186,6 +193,7 @@ class ConversionPipeline:
                             input_fd,
                             request.overwrite,
                             expected,
+                            directory=target.parent,
                         )
                     return ConversionResult(
                         True, target, tuple(diagnostics), statistics, tuple(validations)

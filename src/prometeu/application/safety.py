@@ -1,9 +1,11 @@
 """Fronteiras de filesystem e prazo global, sem parser PDF."""
 
 import hashlib
+import itertools
 import os
 import signal
 import stat
+import sys
 import threading
 import time
 from collections.abc import Iterator
@@ -13,6 +15,11 @@ from types import FrameType
 
 from prometeu.document.contracts import ConversionLimits, ExtractionError, InputError
 
+# Windows: `output_directory` entrega um descritor sentinela negativo e único; este mapa
+# lembra o diretório dele para quem não passar `directory=` explicitamente.
+_sentinels = itertools.count(1)
+_windows_directories: dict[int, Path] = {}
+
 
 @contextmanager
 def output_directory(path: Path, input_path: Path) -> Iterator[tuple[Path, int]]:
@@ -21,17 +28,31 @@ def output_directory(path: Path, input_path: Path) -> Iterator[tuple[Path, int]]
         target = path.parent.resolve(strict=True) / path.name
         if target == input_path.resolve(strict=True):
             raise InputError("OUTPUT_IS_INPUT", "A saída não pode substituir a entrada.")
-        fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
+        if sys.platform == "win32":
+            # Windows não abre diretório como descritor: -1 é sentinela, o caminho vale.
+            if not target.parent.is_dir():
+                raise NotADirectoryError(target.parent)
+            fd = -next(_sentinels)
+            _windows_directories[fd] = target.parent
+        else:
+            fd = os.open(target.parent, os.O_RDONLY | os.O_DIRECTORY)
     except OSError as error:
         raise InputError("OUTPUT_DIRECTORY", "Diretório de saída indisponível.") from error
     try:
         yield target, fd
     finally:
-        os.close(fd)
+        if fd >= 0:
+            os.close(fd)
+        else:
+            _windows_directories.pop(fd, None)
 
 
 @contextmanager
 def deadline(seconds: float) -> Iterator[None]:
+    if sys.platform == "win32":
+        # Sem SIGALRM: o prazo é cooperativo e verificado entre etapas (`remaining`).
+        yield
+        return
     if threading.current_thread() is not threading.main_thread() or not hasattr(
         signal, "setitimer"
     ):
@@ -57,7 +78,7 @@ def deadline(seconds: float) -> Iterator[None]:
 @contextmanager
 def open_input(path: Path, limits: ConversionLimits) -> Iterator[int]:
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_BINARY", 0))
     except OSError as error:
         raise InputError("INPUT_UNAVAILABLE", "Não foi possível abrir a entrada.") from error
     try:
@@ -95,15 +116,50 @@ def snapshot(fd: int, destination: Path, limits: ConversionLimits) -> str:
     return digest.hexdigest()
 
 
+def directory_unchanged(path: Path, fd: int) -> bool:
+    """Confirma que `path` ainda é o diretório fixado por `fd` (só POSIX; no Windows, True)."""
+    if sys.platform == "win32":
+        return True
+    current = path.stat()
+    pinned = os.fstat(fd)
+    return (current.st_dev, current.st_ino) == (pinned.st_dev, pinned.st_ino)
+
+
+def _same_file(existing: os.stat_result, original: os.stat_result) -> bool:
+    if (existing.st_dev, existing.st_ino) != (original.st_dev, original.st_ino):
+        return False
+    if existing.st_ino:
+        return True
+    # Sem número de índice (Windows com Python 3.11): compara também tamanho e mtime.
+    return (existing.st_size, existing.st_mtime_ns) == (original.st_size, original.st_mtime_ns)
+
+
+def _require_directory(directory: Path | None, directory_fd: int) -> Path:
+    resolved = directory if directory is not None else _windows_directories.get(directory_fd)
+    if resolved is None:
+        raise ValueError("directory é obrigatório no Windows")
+    return resolved
+
+
 def check_destination(
-    name: str, directory_fd: int, input_fd: int, overwrite: bool
+    name: str,
+    directory_fd: int,
+    input_fd: int,
+    overwrite: bool,
+    *,
+    directory: Path | None = None,
 ) -> os.stat_result | None:
     try:
-        existing = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
+        if sys.platform == "win32":
+            existing = os.stat(
+                _require_directory(directory, directory_fd) / name, follow_symlinks=False
+            )
+        else:
+            existing = os.stat(name, dir_fd=directory_fd, follow_symlinks=False)
     except FileNotFoundError:
         return None
     original = os.fstat(input_fd)
-    if (existing.st_dev, existing.st_ino) == (original.st_dev, original.st_ino):
+    if _same_file(existing, original):
         raise InputError("OUTPUT_IS_INPUT", "A saída não pode substituir a entrada ou um hardlink.")
     if not stat.S_ISREG(existing.st_mode):
         raise InputError(
@@ -123,13 +179,27 @@ def publish(
     input_fd: int,
     overwrite: bool,
     expected: os.stat_result | None = None,
+    *,
+    directory: Path | None = None,
 ) -> None:
     """Publica arquivo já validado e sincronizado; sem sobrescrita usa link atômico."""
-    existing = check_destination(name, directory_fd, input_fd, overwrite)
+    existing = check_destination(name, directory_fd, input_fd, overwrite, directory=directory)
     if _signature(existing) != _signature(expected):
         raise InputError(
             "OUTPUT_CHANGED", "Destino alterado durante a conversão; publicação cancelada."
         )
+    if sys.platform == "win32":
+        destination = _require_directory(directory, directory_fd) / name
+        if existing is not None and overwrite:
+            os.replace(temporary, destination)
+        else:
+            try:
+                os.link(temporary, destination)
+            except FileExistsError as error:
+                raise InputError(
+                    "OUTPUT_EXISTS", "Destino criado por outra operação; nada foi sobrescrito."
+                ) from error
+        return
     if existing is not None and overwrite:
         # rename não segue symlinks nem escreve no inode antigo ou em seus hardlinks.
         # ponytail: POSIX não fornece CAS; --force admite último escritor externo

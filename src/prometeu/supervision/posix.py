@@ -30,6 +30,10 @@ _POLL_SECONDS = 0.02
 
 class PosixSupervisor:
     def run(self, pedido: WorkerRequest, limits: ConversionLimits) -> WorkerResponse:
+        if sys.platform == "win32":  # pragma: no cover - select_supervisor usa o WindowsSupervisor
+            raise ExtractionError(
+                "SUPERVISION_UNAVAILABLE", "Supervisor POSIX indisponível no Windows."
+            )
         prefix = pedido.error_prefix
         fds = () if pedido.fd is None else (pedido.fd,)
         request = {**pedido.body, "fd": pedido.fd}
