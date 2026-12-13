@@ -112,3 +112,44 @@ def test_messages_never_carry_document_text():
         with pytest.raises(ExtractionError) as caught:
             parse_xml(xml, max_bytes=1000)
         assert secret not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        b'<?xml version="1.0" encoding="foo"?><a/>',
+        b'<?xml version="1.0" encoding="UTF-16"?><a>segredo</a>',
+        b'<?xml version="1.0" encoding="x-segredo-123"?><a/>',
+    ],
+)
+def test_bad_encoding_declarations_are_xml_malformed_with_fixed_message(xml):
+    with pytest.raises(ExtractionError) as caught:
+        parse_xml(xml, max_bytes=1000)
+    assert caught.value.code == "XML_MALFORMED"
+    assert str(caught.value) == "XML malformado."
+
+
+def test_valid_utf16_document_is_still_accepted():
+    data = '<?xml version="1.0" encoding="UTF-16"?><a>olá</a>'.encode("utf-16")
+    assert parse_xml(data, max_bytes=1000).text == "olá"
+
+
+@pytest.mark.parametrize(
+    "xml",
+    [
+        b'<!DOCTYPE a SYSTEM "x"><a b="&x;"/>',
+        b'<!DOCTYPE a PUBLIC "-//W3C//DTD XHTML 1.1//EN" "x.dtd"><a><c b="v &x; w"/></a>',
+        b'<!DOCTYPE a SYSTEM "x"><a>&x;</a>',
+    ],
+)
+def test_undefined_entities_are_refused_even_in_attributes_with_plain_doctype(xml):
+    with pytest.raises(ExtractionError) as caught:
+        parse_xml(xml, max_bytes=1000, allow_plain_doctype=True)
+    assert caught.value.code in {"XML_DTD_FORBIDDEN", "XML_MALFORMED"}
+    assert "&x" not in str(caught.value)
+
+
+def test_predefined_and_numeric_references_in_attributes_pass_with_plain_doctype():
+    xml = b'<!DOCTYPE a SYSTEM "x"><a b="1 &amp; 2 &#65; &#x42; &quot;&gt;"><c/></a>'
+    root = parse_xml(xml, max_bytes=1000, allow_plain_doctype=True)
+    assert root.get("b") == '1 & 2 A B ">'

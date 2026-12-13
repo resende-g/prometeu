@@ -1,4 +1,6 @@
+import struct
 import zipfile
+import zlib
 from pathlib import Path
 
 import pytest
@@ -183,3 +185,77 @@ def test_path_may_be_a_str(tmp_path):
     path = _zip({"a": b"x"}, tmp_path)
     with SafeZip(str(path), ZipLimits()) as archive:
         assert archive.read("a", max_bytes=5) == b"x"
+
+
+def test_nfc_and_nfd_duplicates_are_refused(tmp_path):
+    path = tmp_path / "n.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("café.txt", b"1")  # NFC
+        archive.writestr("café.txt", b"2")  # NFD
+    _refused(path)
+
+
+def test_forged_unicode_path_extra_pointing_at_an_existing_name_is_refused(tmp_path):
+    path = tmp_path / "u.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("a.txt", b"1")
+        info = zipfile.ZipInfo("b.txt")
+        payload = struct.pack("<BL", 1, zlib.crc32(b"b.txt")) + b"a.txt"
+        info.extra = struct.pack("<HH", 0x7075, len(payload)) + payload
+        archive.writestr(info, b"2")
+    error = _refused(path)
+    assert "a.txt" not in str(error) and "b.txt" not in str(error)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "a//b",
+        "a/./b",
+        "./a",
+        "a:b",
+        "a/b:stream",
+        "CON",
+        "con.txt",
+        "a/NUL.txt",
+        "Prn",
+        "aux.tar.gz",
+        "COM1",
+        "com9.x",
+        "LPT1",
+        "lpt9.txt",
+        "a.",
+        "a /b",
+        "a/b ",
+        "a/b.",
+    ],
+)
+def test_dangerous_names_are_refused(tmp_path, name):
+    error = _refused(_zip({name: b"x"}, tmp_path))
+    assert name not in str(error)
+
+
+@pytest.mark.parametrize("name", ["d/", "a/b/", "console.txt", "COM10", "conx/a.txt", "a.b/c"])
+def test_ordinary_names_and_directories_still_pass(tmp_path, name):
+    with SafeZip(_zip({name: b""}, tmp_path), ZipLimits()) as archive:
+        assert archive.names() == (name,)
+
+
+def test_cumulative_read_never_pulls_more_than_the_total_ceiling(tmp_path, monkeypatch):
+    path = _zip({"a": b"x" * 600}, tmp_path, zipfile.ZIP_STORED)
+    pulled = 0
+    original = zipfile.ZipExtFile.read
+
+    def counting(self, n=-1):
+        nonlocal pulled
+        data = original(self, n)
+        pulled += len(data)
+        return data
+
+    monkeypatch.setattr(zipfile.ZipExtFile, "read", counting)
+    with SafeZip(path, ZipLimits(max_total_bytes=1000)) as archive:
+        archive.read("a", max_bytes=1000)
+        with pytest.raises(ExtractionError) as caught:
+            archive.read("a", max_bytes=1000)
+    assert caught.value.code == "ZIP_LIMIT"
+    assert pulled <= 1001  # 1000 do teto + 1 byte de detecção do excesso

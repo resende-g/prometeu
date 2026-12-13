@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import stat
 import struct
+import unicodedata
 import zipfile
 import zlib
 from dataclasses import dataclass
@@ -24,6 +25,9 @@ _CENTRAL_HEADER = struct.Struct("<4s6H3L5H2L")  # 46 bytes
 _UTF8_FLAG = 0x800
 _ENCRYPTED_FLAG = 0x1
 _DRIVE = re.compile(r"^[A-Za-z]:")
+_RESERVED = re.compile(
+    r"^(?:con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])$"
+)
 _RATIO_FLOOR = 4096  # abaixo disso a razão não tem relevância (e evita divisão por zero)
 
 
@@ -77,11 +81,21 @@ def _check_name(name: str) -> None:
         not name
         or "\x00" in name
         or "\\" in name
+        or ":" in name
         or name.startswith("/")
         or _DRIVE.match(name)
-        or any(part == ".." for part in name.split("/"))
     ):
         raise _refuse("Entrada do ZIP com caminho inseguro.")
+    # diretório: uma única barra final é permitida
+    segments = name.removesuffix("/").split("/")
+    for segment in segments:
+        stem = segment.split(".", 1)[0].casefold()
+        if segment in ("", ".", "..") or segment.endswith((".", " ")) or _RESERVED.match(stem):
+            raise _refuse("Entrada do ZIP com caminho inseguro.")
+
+
+def _dedup_key(name: str) -> str:
+    return unicodedata.normalize("NFC", name).casefold()
 
 
 class SafeZip:
@@ -143,7 +157,11 @@ class SafeZip:
         for raw, info in zip(raw_names, infos, strict=True):
             _check_name(raw)
             _check_name(info.filename)
-            key = raw.casefold()
+            if raw != info.filename:
+                # o ``zipfile`` trocou o nome (extra Unicode Path 0x7075, por exemplo):
+                # outro extrator veria um nome diferente do validado
+                raise _refuse("Entrada do ZIP com nome divergente.")
+            key = _dedup_key(raw)
             if key in seen:
                 raise _refuse("ZIP com entradas duplicadas.")
             seen.add(key)
@@ -170,7 +188,8 @@ class SafeZip:
         info = self._infos.get(name)
         if archive is None or info is None:
             raise _refuse("Entrada do ZIP inexistente.")
-        ceiling = min(max_bytes, self._limits.max_entry_bytes)
+        remaining = max(self._limits.max_total_bytes - self._read_total, 0)
+        ceiling = min(max_bytes, self._limits.max_entry_bytes, remaining)
         chunks: list[bytes] = []
         count = 0
         try:
@@ -181,6 +200,8 @@ class SafeZip:
                         break
                     count += len(chunk)
                     if count > ceiling:
+                        if ceiling == remaining:
+                            raise _refuse("Leituras do ZIP excedem o tamanho descompactado máximo.")
                         raise _refuse("Entrada do ZIP excede o tamanho máximo.")
                     chunks.append(chunk)
         except ExtractionError:
@@ -196,6 +217,4 @@ class SafeZip:
         ):
             raise _refuse("Entrada do ZIP corrompida ou inconsistente.") from None
         self._read_total += count
-        if self._read_total > self._limits.max_total_bytes:
-            raise _refuse("Leituras do ZIP excedem o tamanho descompactado máximo.")
         return b"".join(chunks)

@@ -1,10 +1,16 @@
 """Análise de XML hostil com ``xml.parsers.expat``: sem DTD, entidades nem PI perigosa.
 
 Mensagens fixas: nunca incluem texto do documento.
+
+Instruções de processamento: só ``xml-stylesheet`` e ``xml-model`` são recusadas. A lista
+de bloqueio é uma decisão consciente: nada neste projeto executa instrução de
+processamento (nem folha de estilo, nem esquema), então as demais são ignoradas em vez de
+recusar documentos legítimos.
 """
 
 from __future__ import annotations
 
+import re
 from typing import Any
 from xml.etree import ElementTree
 from xml.parsers import expat
@@ -14,6 +20,8 @@ from prometeu.document.contracts import ExtractionError
 Element = ElementTree.Element
 
 _FORBIDDEN_PI = frozenset({"xml-stylesheet", "xml-model"})
+# referência a entidade que não é uma das cinco predefinidas nem numérica
+_UNDEFINED_REFERENCE = re.compile(rb"&(?!(?:amp|lt|gt|quot|apos|#[0-9]+|#x[0-9A-Fa-f]+);)")
 
 
 def _forbidden(
@@ -37,6 +45,9 @@ class _Builder:
         self.max_depth = max_depth
         self.max_nodes = max_nodes
         self.allow_plain_doctype = allow_plain_doctype
+        self.parser: Any = None
+        self.data = b""
+        self.doctype_seen = False
         self.root: Element | None = None
         self._stack: list[Element] = []
         self._text: list[str] = []
@@ -59,6 +70,8 @@ class _Builder:
             self._flush()
         elif self.root is not None:
             raise ExtractionError("XML_MALFORMED", "XML malformado.")
+        if self.doctype_seen:
+            self._check_tag_references()
         self._nodes += 1
         if len(self._stack) >= self.max_depth:
             raise _limit("XML excede a profundidade máxima.")
@@ -79,10 +92,36 @@ class _Builder:
         if self._stack:
             self._text.append(data)
 
+    def _check_tag_references(self) -> None:
+        """Com DOCTYPE externo o expat engole ``&x;`` num atributo (valor vazio, sem aviso).
+
+        Lê o texto bruto da marca de abertura e recusa qualquer referência indefinida.
+        Documentos em UTF-16/32 (bytes nulos) não são verificáveis assim e são recusados.
+        """
+        data = self.data
+        if b"\x00" in data[:4]:
+            raise _forbidden()
+        start = self.parser.CurrentByteIndex
+        quote = b""
+        end = start
+        while end < len(data):
+            char = data[end : end + 1]
+            if quote:
+                if char == quote:
+                    quote = b""
+            elif char in (b'"', b"'"):
+                quote = char
+            elif char == b">":
+                break
+            end += 1
+        if _UNDEFINED_REFERENCE.search(data, start, end):
+            raise _forbidden()
+
     # --- recusas ---
     def doctype(self, _name: str, _system: str | None, _public: str | None, internal: int) -> None:
         if internal or not self.allow_plain_doctype:
             raise _forbidden()
+        self.doctype_seen = True
 
     def refuse(self, *_args: Any) -> None:
         raise _forbidden()
@@ -114,6 +153,8 @@ def parse_xml(
         raise _limit("XML excede o tamanho máximo.")
     builder = _Builder(max_depth, max_nodes, allow_plain_doctype)
     parser = expat.ParserCreate(namespace_separator="}")
+    builder.parser = parser
+    builder.data = data
     parser.StartElementHandler = builder.start
     parser.EndElementHandler = builder.end
     parser.CharacterDataHandler = builder.characters
@@ -126,7 +167,8 @@ def parse_xml(
     parser.DefaultHandler = builder.default
     try:
         parser.Parse(data, True)
-    except expat.ExpatError:
+    except (expat.ExpatError, LookupError, ValueError, UnicodeError):
+        # LookupError: ``encoding="foo"`` na declaração; a mensagem original citaria o texto
         raise ExtractionError("XML_MALFORMED", "XML malformado.") from None
     except RecursionError:
         raise _limit("XML excede a profundidade máxima.") from None
