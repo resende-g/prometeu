@@ -7,23 +7,20 @@ entrada observada pelo worker. O protocolo em stdin/stdout é JSON UTF-8 limitad
 
 from __future__ import annotations
 
-import ctypes
 import hashlib
 import json
 import math
 import os
-import selectors
 import signal
 import stat
-import subprocess
 import sys
-import time
 from dataclasses import asdict
 from functools import cache, reduce
 from pathlib import Path
 from typing import Any, NoReturn
 
 from prometeu.document.contracts import (
+    MAX_IPC_BYTES,
     ConversionLimits,
     Diagnostic,
     DocumentKind,
@@ -31,7 +28,9 @@ from prometeu.document.contracts import (
     InputError,
     InspectionResult,
     Severity,
+    Supervisor,
     UnsupportedDocumentError,
+    WorkerRequest,
 )
 from prometeu.document.model import (
     BoundingBox,
@@ -42,17 +41,20 @@ from prometeu.document.model import (
     PhysicalSpan,
     TextStyle,
 )
+from prometeu.supervision import PosixSupervisor
 
-_MAX_IPC_BYTES = 64 * 1024 * 1024
-_POLL_SECONDS = 0.02
+_MAX_IPC_BYTES = MAX_IPC_BYTES
 _PAGE_GROUPS = ("text_pages", "visual_only_pages", "blank_pages")
 
 
 class PdfPlumberExtractor:
     """Extrai caracteres, posições e estilos sem expor objetos do pdfplumber."""
 
+    def __init__(self, supervisor: Supervisor | None = None) -> None:
+        self._supervisor = supervisor
+
     def inspect(self, path: Path, limits: ConversionLimits) -> InspectionResult:
-        payload = _run(path, limits, "inspect")
+        payload = _run(path, limits, "inspect", None, self._supervisor)
         try:
             diagnostics = tuple(_diagnostic(item) for item in payload.get("diagnostics", ()))
             return InspectionResult(
@@ -79,7 +81,7 @@ class PdfPlumberExtractor:
             )
         if inspection.kind is DocumentKind.EMPTY:
             raise UnsupportedDocumentError("PDF_EMPTY", "PDF não contém texto extraível.")
-        payload = _run(path, limits, "extract", _inspection_dict(inspection))
+        payload = _run(path, limits, "extract", _inspection_dict(inspection), self._supervisor)
         try:
             return PhysicalDocument(
                 id=str(payload["id"]),
@@ -97,6 +99,7 @@ def _run(
     limits: ConversionLimits,
     operation: str,
     inspection: dict[str, Any] | None = None,
+    supervisor: Supervisor | None = None,
 ) -> dict[str, Any]:
     try:
         fd = os.open(
@@ -115,161 +118,28 @@ def _run(
         if info.st_size > limits.max_input_bytes:
             raise InputError("INPUT_TOO_LARGE", "Arquivo excede o limite de bytes de entrada.")
 
-        request: dict[str, Any] = {
-            "operation": operation,
-            "fd": fd,
-            "limits": asdict(limits),
-        }
+        body: dict[str, Any] = {"operation": operation, "limits": asdict(limits)}
         if inspection is not None:
-            request["inspection"] = inspection
-        return _supervise(fd, request, limits, operation)
+            body["inspection"] = inspection
+        prefix = "PDF_INSPECTION" if operation == "inspect" else "PDF_EXTRACTION"
+        request = WorkerRequest(
+            module="prometeu.extraction._worker", body=body, error_prefix=prefix, fd=fd
+        )
+        chosen = supervisor if supervisor is not None else _default_supervisor()
+        response = chosen.run(request, limits).body
+        if response.get("ok") is not True:
+            _raise_worker_error(response, prefix)
+        result = response.get("result")
+        if not isinstance(result, dict):
+            raise ExtractionError(f"{prefix}_PROTOCOL", "Resposta inválida do parser isolado.")
+        return result
     finally:
         os.close(fd)
 
 
-def _supervise(
-    fd: int, request: dict[str, Any], limits: ConversionLimits, operation: str
-) -> dict[str, Any]:
-    encoded = json.dumps(request, ensure_ascii=True, separators=(",", ":")).encode("utf-8")
-    if len(encoded) > _MAX_IPC_BYTES:
-        raise ExtractionError("PDF_IPC_LIMIT", "Dados de controle excedem o limite interno.")
-
-    deadline = time.monotonic() + limits.timeout_seconds
-    process = subprocess.Popen(
-        [sys.executable, "-m", "prometeu.extraction._worker"],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        pass_fds=(fd,),
-        close_fds=True,
-    )
-    assert process.stdin is not None and process.stdout is not None
-    input_fd = process.stdin.fileno()
-    output_fd = process.stdout.fileno()
-    os.set_blocking(input_fd, False)
-    os.set_blocking(output_fd, False)
-    selector = selectors.DefaultSelector()
-    selector.register(input_fd, selectors.EVENT_WRITE)
-    selector.register(output_fd, selectors.EVENT_READ)
-    sent = 0
-    output = bytearray()
-    stop_reason: str | None = None
-
-    try:
-        while selector.get_map() or process.poll() is None:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                stop_reason = "timeout"
-                break
-            if process.poll() is None:
-                rss = _rss_bytes(process.pid)
-                if rss is None and process.poll() is None:
-                    stop_reason = "memory_monitor"
-                    break
-                if rss is not None and rss > limits.memory_bytes:
-                    stop_reason = "memory"
-                    break
-
-            for key, mask in selector.select(min(_POLL_SECONDS, remaining)):
-                if key.fd == input_fd and mask & selectors.EVENT_WRITE:
-                    try:
-                        sent += os.write(input_fd, encoded[sent:])
-                    except BrokenPipeError:
-                        sent = len(encoded)
-                    if sent == len(encoded):
-                        selector.unregister(input_fd)
-                        process.stdin.close()
-                elif key.fd == output_fd and mask & selectors.EVENT_READ:
-                    chunk = os.read(output_fd, 65536)
-                    if chunk:
-                        output.extend(chunk)
-                        if len(output) > _MAX_IPC_BYTES:
-                            stop_reason = "ipc"
-                            break
-                    else:
-                        selector.unregister(output_fd)
-            if stop_reason is not None:
-                break
-
-        if stop_reason is not None:
-            process.kill()
-        return_code = process.wait()
-    finally:
-        selector.close()
-        if process.poll() is None:
-            process.kill()
-            process.wait()
-        process.stdin.close()
-        process.stdout.close()
-
-    prefix = "PDF_INSPECTION" if operation == "inspect" else "PDF_EXTRACTION"
-    if stop_reason == "timeout":
-        raise ExtractionError(f"{prefix}_TIMEOUT", "Processamento do PDF excedeu o tempo limite.")
-    if stop_reason == "memory":
-        raise ExtractionError(
-            f"{prefix}_MEMORY_LIMIT", "Processamento do PDF excedeu a memória limite."
-        )
-    if stop_reason == "memory_monitor":
-        raise ExtractionError(
-            f"{prefix}_MEMORY_MONITOR",
-            "Monitor de memória do processo isolado ficou indisponível.",
-        )
-    if stop_reason == "ipc":
-        raise ExtractionError(f"{prefix}_IPC_LIMIT", "Resposta do parser excedeu o limite interno.")
-    if return_code < 0 and -return_code == signal.SIGXCPU:
-        raise ExtractionError(
-            f"{prefix}_CPU_LIMIT", "Processamento do PDF excedeu o limite de CPU."
-        )
-    if not output:
-        raise ExtractionError(f"{prefix}_FAILED", "Processamento isolado do PDF falhou.")
-    try:
-        response = json.loads(output)
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        raise ExtractionError(
-            f"{prefix}_PROTOCOL", "Resposta inválida do parser isolado."
-        ) from None
-    if not isinstance(response, dict):
-        raise ExtractionError(f"{prefix}_PROTOCOL", "Resposta inválida do parser isolado.")
-    if response.get("ok") is not True:
-        _raise_worker_error(response, prefix)
-    result = response.get("result")
-    if not isinstance(result, dict):
-        raise ExtractionError(f"{prefix}_PROTOCOL", "Resposta inválida do parser isolado.")
-    return result
-
-
-def _rss_bytes(pid: int) -> int | None:
-    if sys.platform.startswith("linux"):
-        try:
-            with open(f"/proc/{pid}/statm", encoding="ascii") as stream:
-                resident_pages = int(stream.read().split()[1])
-            return resident_pages * os.sysconf("SC_PAGE_SIZE")
-        except (FileNotFoundError, IndexError, OSError, ValueError):
-            return None
-    if sys.platform == "darwin":
-        try:
-            buffer = ctypes.create_string_buffer(512)
-            function = _darwin_rss_function()
-            if function is None:
-                return None
-            if function(pid, 2, ctypes.byref(buffer)) != 0:  # RUSAGE_INFO_V2
-                return None
-            return int.from_bytes(buffer.raw[64:72], sys.byteorder)
-        except (AttributeError, OSError):
-            return None
-    return None
-
-
 @cache
-def _darwin_rss_function() -> Any | None:
-    try:
-        libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
-        function = libproc.proc_pid_rusage
-        function.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]
-        function.restype = ctypes.c_int
-        return function
-    except (AttributeError, OSError):
-        return None
+def _default_supervisor() -> Supervisor:
+    return PosixSupervisor()
 
 
 def _limits_diagnostic() -> Diagnostic:
