@@ -1,0 +1,134 @@
+"""Contratos da ingestão: formatos, entradas, resultado por arquivo e Protocols."""
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from pathlib import Path
+from typing import Protocol
+
+from prometeu.document.contracts import (
+    EXIT_PARTIAL_BATCH,
+    ConversionLimits,
+    Diagnostic,
+    ValidationResult,
+)
+from prometeu.document.model import SemanticDocument
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+
+
+def _bare_name(name: str) -> bool:
+    return bool(name) and name not in (".", "..") and not any(c in name for c in "/\\\x00")
+
+
+class DocumentFormat(StrEnum):
+    PDF = "pdf"
+    EPUB = "epub"
+    DOCX = "docx"
+
+
+@dataclass(frozen=True, slots=True)
+class SourceFile:
+    """Origem de um documento: só o nome base, nunca caminho pessoal."""
+
+    name: str
+    format: DocumentFormat
+    sha256: str
+    size: int
+
+    def __post_init__(self) -> None:
+        if not _bare_name(self.name):
+            raise ValueError("Origem exige nome de arquivo simples, sem diretórios.")
+        if not _SHA256.fullmatch(self.sha256):
+            raise ValueError("SHA-256 deve ter 64 hexadecimais minúsculos.")
+        if self.size < 0:
+            raise ValueError("Tamanho não pode ser negativo.")
+
+
+class IngestStatus(StrEnum):
+    INGESTED = "ingested"
+    UNCHANGED = "unchanged"
+    FAILED = "failed"
+
+
+@dataclass(frozen=True, slots=True)
+class FileOutcome:
+    name: str
+    status: IngestStatus
+    note: Path | None  # caminho relativo ao vault, nunca absoluto
+    code: str | None = None
+    exit_code: int = 0
+    diagnostics: tuple[Diagnostic, ...] = ()
+
+    def __post_init__(self) -> None:
+        if self.note is not None and (self.note.anchor or self.note.is_absolute()):
+            raise ValueError("A nota deve ser informada relativa ao vault.")
+
+
+@dataclass(frozen=True, slots=True)
+class IngestRequest:
+    inputs: tuple[Path, ...]
+    vault: Path
+    limits: ConversionLimits = ConversionLimits()
+
+
+@dataclass(frozen=True, slots=True)
+class IngestResult:
+    files: tuple[FileOutcome, ...]
+    single_file: bool = False
+    diagnostics: tuple[Diagnostic, ...] = ()
+    mechanisms: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.files:
+            raise ValueError("Resultado de ingestão exige ao menos um arquivo.")
+
+    @property
+    def exit_code(self) -> int:
+        failed = [f for f in self.files if f.status is IngestStatus.FAILED]
+        if not failed:
+            return 0
+        return failed[0].exit_code if self.single_file else EXIT_PARTIAL_BATCH
+
+
+@dataclass(frozen=True, slots=True)
+class ReadResult:
+    document: SemanticDocument
+    diagnostics: tuple[Diagnostic, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class MarkdownOptions:
+    ingested_at: datetime
+    converter_version: str
+
+
+@dataclass(frozen=True, slots=True)
+class AttachmentRef:
+    name: str
+    sha256: str
+
+
+@dataclass(frozen=True, slots=True)
+class NotaMarkdown:
+    filename: str
+    text: str
+    diagnostics: tuple[Diagnostic, ...] = ()
+    attachments: tuple[AttachmentRef, ...] = ()
+
+
+class DocumentReader(Protocol):
+    """Roda no worker supervisionado."""
+
+    def read(self, snapshot: Path, limits: ConversionLimits) -> ReadResult: ...
+
+
+class MarkdownExporter(Protocol):
+    def export(
+        self, document: SemanticDocument, source: SourceFile, options: MarkdownOptions
+    ) -> NotaMarkdown: ...
+
+
+class MarkdownValidator(Protocol):
+    def validate(self, note: NotaMarkdown, document: SemanticDocument) -> ValidationResult: ...

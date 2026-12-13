@@ -188,6 +188,17 @@ class ValidationError(PrometeuError):
     exit_code = 6
 
 
+class VaultConflictError(PrometeuError):
+    exit_code = 7
+
+
+class GraphIndexError(PrometeuError):
+    exit_code = 8
+
+
+EXIT_PARTIAL_BATCH = 9  # ingestão de pasta com ao menos uma falha; não é uma exceção
+
+
 class PDFExtractor(Protocol):
     def inspect(self, path: Path, limits: ConversionLimits) -> InspectionResult: ...
 

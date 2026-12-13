@@ -481,18 +481,24 @@ Mensagens em português. Os códigos de saída 1–6 existem hoje; 7–9 são no
 
 | Exit | Categoria | Códigos novos |
 | --- | --- | --- |
-| 2 | `InputError` | `INPUT_FORMAT_UNKNOWN`, `INPUT_TOO_LARGE`, `VAULT_PATH_OUTSIDE`, `MCP_INGEST_DISABLED`, `MCP_INGEST_NAME_INVALID` |
+| 2 | `InputError` | `INPUT_FORMAT_UNKNOWN`, `INPUT_TOO_LARGE`, `VAULT_PATH_OUTSIDE`, `VAULT_NOT_FOUND`, `MCP_INGEST_DISABLED`, `MCP_INGEST_NAME_INVALID` |
 | 3 | `UnsupportedDocumentError` | `EPUB_DRM`, `EPUB_FIXED_LAYOUT`, `DOCX_UNSUPPORTED_CONTENT` |
-| 4 | `ExtractionError` | `EPUB_MALFORMED`, `DOCX_MALFORMED`, `ZIP_LIMIT`, `XML_DTD_FORBIDDEN`, `SUPERVISION_UNAVAILABLE` |
-| 5 | `ExportError` | `MARKDOWN_FRONTMATTER_INVALID` |
-| 6 | `ValidationError` | `MARKDOWN_TEXT_MISMATCH` |
+| 4 | `ExtractionError` | `EPUB_MALFORMED`, `DOCX_MALFORMED`, `ZIP_LIMIT`, `XML_DTD_FORBIDDEN`, `XML_MALFORMED`, `XML_LIMIT`, `SUPERVISION_UNAVAILABLE`, `DOCUMENT_JSON_LIMIT`, `DOCUMENT_JSON_INVALID`, `WORKER_TIMEOUT`, `WORKER_MEMORY_LIMIT`, `WORKER_CPU_LIMIT`, `WORKER_IPC_LIMIT`, `WORKER_FAILED`, `WORKER_PROTOCOL` |
+| 5 | `ExportError` | `MARKDOWN_FRONTMATTER_INVALID`, `EPUB_UNSUPPORTED_BLOCK`, `EPUB_UNSUPPORTED_INLINE` |
+| 6 | `ValidationError` | `MARKDOWN_TEXT_MISMATCH`, `MARKDOWN_ANCHOR_INVALID` |
 | 7 | `VaultConflictError` (nova) | `VAULT_NOTE_EDITED`, `VAULT_ID_COLLISION` |
 | 8 | `GraphIndexError` (nova) | `INDEX_FTS5_MISSING`, `INDEX_LOCKED`, `INDEX_CORRUPT` |
 | 9 | Lote parcial | `ingest` de pasta com falhas; relatório por arquivo |
 
 **Avisos** (não falham): `LINK_TARGET_MISSING`, `TABLE_AS_HTML`,
 `INDEX_SCHEMA_REBUILT`, `DOCX_MACROS_IGNORED` (macros nunca são executadas nem
-copiadas).
+copiadas), `DOCX_TRACKED_CHANGES`, `INPUT_EXTENSION_MISMATCH`, `LINK_DROPPED`,
+`IMAGE_UNSUPPORTED` (imagem fora dos tipos aceitos: o `alt` é preservado).
+
+O registro código → categoria fica em `src/prometeu/document/codes.py`
+(`NEW_ERROR_CODES`, `NEW_WARNING_CODES`). Os prefixos `WORKER_*` são os do
+supervisor do worker genérico `prometeu.worker`. Nomes de entrada ZIP inseguros
+e ZIP criptografado usam `ZIP_LIMIT`.
 
 Regras mantidas: logs nunca com texto do documento; exceções nunca escapam;
 `NOT_RUN` nunca vira `PASSED`.
