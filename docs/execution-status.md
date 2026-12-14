@@ -111,9 +111,11 @@ exige login; o run do commit de fechamento é a evidência final.
 
 ## Pendências
 
-- **Nota com CRLF ou BOM** fica recusada para sempre (`VAULT_NOTE_EDITED`, mesmo com
-  `--force`); nada se perde, mas não há saída sem editar à mão. Decisão de design aberta:
-  normalizar na leitura ou dar um código específico.
+- ~~**Nota com CRLF ou BOM** ficava recusada para sempre.~~ **Resolvida** (decisão do
+  Gabriel, 2026-12-13): a parte gerada é lida em LF e sem BOM (a seção do usuário fica
+  byte a byte); ao reescrever, o original vai antes para `.prometeu/backup/`; sem
+  atualização, o arquivo fica intocado
+  (`tests/unit/test_vault_publish_newlines.py`).
 - **Dependências sem correção:** `glib 0.18.5` (GHSA-wrw7-89jp-8q8g só se corrige na 0.20,
   que o Tauri com GTK3 não aceita) e crates sem manutenção (chrono, proc-macro-error,
   unic-*). Os alertas da `main` somem quando esta branch for integrada.

@@ -185,6 +185,12 @@ preservados na republicação.
   hardlink. Em sistema de arquivos sem identidade de arquivo (`st_ino` 0) a checagem de
   identidade não é possível e só a releitura vale. Para coordenação estrita entre
   escritores, não ingira num vault aberto em edição concorrente.
+- Nota regravada com CRLF ou BOM (git `autocrlf`, OneDrive, outro editor) tem a parte
+  gerada (até a sentinela) lida em LF e sem BOM; a seção do usuário fica byte a byte, CRLF
+  dele inclusive. Se não há nada a atualizar, o arquivo fica intocado; se há, a nota
+  original é copiada byte a byte para `.prometeu/backup/` antes (aviso
+  `VAULT_BACKUP_SAVED`) e a parte gerada é gravada em LF. A proteção por hash vale igual: parte
+  gerada editada continua exigindo `--force`.
 - Linha em branco ou comentário `#` no frontmatter é do usuário e é preservada, mesmo
   logo depois de uma chave gerada. Chave entre aspas vale como a mesma chave sem aspas
   (`"tags"` é `tags`); uma chave gerada escrita entre aspas pelo usuário bloqueia a nota

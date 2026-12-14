@@ -387,7 +387,16 @@ class _Plan:
     status: PublishStatus
     existing: bytes | None
     data: bytes
-    backup: bool = False  # a parte gerada foi editada e ``force`` vai substituí-la
+    backup: bool = False  # parte gerada editada (com ``force``) ou nota em CRLF/BOM
+
+
+def _to_lf_until_user_section(text: str) -> str:
+    """Sem BOM e com LF da primeira linha até a sentinela, inclusive; abaixo dela a seção do
+    usuário fica byte a byte (CRLF dele inclusive). Sem sentinela, a nota toda."""
+    lines = text.removeprefix("\ufeff").split("\n")
+    end = next((i for i, line in enumerate(lines) if line.rstrip("\r") == SENTINEL), len(lines))
+    head = [line.removesuffix("\r") for line in lines[: end + 1]]
+    return "\n".join(head + lines[end + 1 :])
 
 
 def _decide(existing: bytes | None, note: NotaMarkdown, force: bool) -> _Plan:
@@ -395,7 +404,10 @@ def _decide(existing: bytes | None, note: NotaMarkdown, force: bool) -> _Plan:
     if existing is None:
         return _Plan(PublishStatus.CREATED, None, new_bytes)
     try:
-        old_text = existing.decode("utf-8")
+        raw_text = existing.decode("utf-8")
+        # git autocrlf, OneDrive ou outro editor podem regravar com CRLF ou BOM: lê em LF;
+        # se for preciso reescrever, o original vai antes para o backup
+        old_text = _to_lf_until_user_section(raw_text)
         header = frontmatter.parse_tolerant(old_text)
     except (UnicodeDecodeError, ExportError):
         raise _conflict(
@@ -427,7 +439,10 @@ def _decide(existing: bytes | None, note: NotaMarkdown, force: bool) -> _Plan:
     generated = new_body[: new_body.index(_MARKER) + len(_MARKER)]
     user_part = header.body[cut + len(_MARKER) :]
     merged = _merged_header(new_meta, header.user) + generated + user_part
-    return _Plan(PublishStatus.UPDATED, existing, merged.encode("utf-8"), backup=not intact)
+    converted = old_text != raw_text
+    return _Plan(
+        PublishStatus.UPDATED, existing, merged.encode("utf-8"), backup=not intact or converted
+    )
 
 
 def _merged_header(new_meta: dict[str, Any], user: tuple[tuple[str, tuple[str, ...]], ...]) -> str:
