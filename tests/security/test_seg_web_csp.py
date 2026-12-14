@@ -10,18 +10,12 @@ import pytest
 
 
 def _import_web_api():
-    pytest.importorskip(
-        "prometeu.web.api", reason="módulo prometeu.web.api não existe ainda (gate I)"
-    )
     from prometeu.web.api import sanitizar_links, sanitizar_para_frontend
 
     return sanitizar_para_frontend, sanitizar_links
 
 
 def _import_web_server():
-    pytest.importorskip(
-        "prometeu.web.server", reason="módulo prometeu.web.server não existe ainda (gate I)"
-    )
     from prometeu.web.server import ServidorWeb
 
     return ServidorWeb
@@ -98,10 +92,13 @@ class TestWebSanitizacaoMarkdown:
         assert 'rel="noopener noreferrer"' in html
         assert 'target="_blank"' in html
 
-    @pytest.mark.xfail(strict=False, reason="gate I: I9 links internos não têm target blank")
+    @pytest.mark.xfail(strict=True, reason="gate I: I9 links internos não têm target blank")
     def test_links_internos_nao_tem_target_blank(self) -> None:
         _, sanitizar_links = _import_web_api()
         html = sanitizar_links('<a href="/api/no/doc-123">interno</a>')
+        # o link é preservado (não removido) e não ganha target/rel de link externo
+        assert 'href="/api/no/doc-123"' in html
+        assert "interno</a>" in html
         assert "target=" not in html
         assert "rel=" not in html
 
@@ -117,21 +114,3 @@ class TestWebCSPWorker:
         csp = headers.get("Content-Security-Policy", "")
         # worker-src deve permitir 'self' ou blob: conforme decisão
         assert "worker-src" in csp
-
-
-def _import_web_api():
-    pytest.importorskip(
-        "prometeu.web.api", reason="módulo prometeu.web.api não existe ainda (gate I)"
-    )
-    from prometeu.web.api import sanitizar_links, sanitizar_para_frontend
-
-    return sanitizar_para_frontend, sanitizar_links
-
-
-def _import_web_server():
-    pytest.importorskip(
-        "prometeu.web.server", reason="módulo prometeu.web.server não existe ainda (gate I)"
-    )
-    from prometeu.web.server import ServidorWeb
-
-    return ServidorWeb

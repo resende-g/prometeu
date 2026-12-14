@@ -60,22 +60,9 @@ class TestZipHostilJaValeHoje:
                 z.read("b.bin", max_bytes=10_000_000)
         assert caught.value.code == "ZIP_LIMIT"
 
-    @pytest.mark.xfail(
-        strict=True, reason="achado: SafeZip não detecta flag de criptografia definida via zipfile"
-    )
-    def test_bomba_zip_entrada_criptografada(self, tmp_path: Path) -> None:
-        # cria ZIP com flag de criptografia
-        import zipfile
-
-        path = tmp_path / "enc.zip"
-        with zipfile.ZipFile(path, "w") as zf:
-            info = zipfile.ZipInfo("a.txt")
-            info.flag_bits = 0x1  # encrypted
-            zf.writestr(info, b"segredo")
-        with pytest.raises(ExtractionError) as caught:
-            with SafeZip(path, ZipLimits()) as z:
-                z.names()
-        assert caught.value.code == "ZIP_LIMIT"
+    # ZIP criptografado (bit 0 das flags): coberto por
+    # tests/unit/test_safe_zip.py::test_encrypted_entries_are_refused. O `zipfile` zera
+    # `flag_bits` ao gravar; por isso o bit só pode ser ligado nos bytes dos cabeçalhos.
 
     def test_bomba_zip_symlink_entry(self, tmp_path: Path) -> None:
         import stat
@@ -240,16 +227,10 @@ class TestDocxHostil:
             reader.read(path, ConversionLimits())
         assert caught.value.code == "ZIP_LIMIT"
 
-    @pytest.mark.xfail(strict=True, reason="achado: DocxReader não rejeita macros VBA")
-    def test_docx_com_macro_recusado(self, tmp_path: Path) -> None:
-        path = docx.write_hostile_docx(tmp_path / "a.docx", "macro")
-        from prometeu.conversion.docx_reader import DocxReader
-        from prometeu.document.contracts import ConversionLimits
-
-        reader = DocxReader()
-        with pytest.raises(ExtractionError) as caught:
-            reader.read(path, ConversionLimits())
-        assert caught.value.code in {"DOCX_MALFORMED", "XML_DTD_FORBIDDEN"}
+    # Macro em DOCX: por decisão de design é ignorada com o aviso DOCX_MACROS_IGNORED e nunca
+    # copiada; coberto por tests/unit/test_docx_reader.py::
+    # test_macros_are_ignored_with_a_warning_and_never_copied e por
+    # tests/unit/test_docx_reader_attacks.py::test_the_macro_part_is_never_read.
 
 
 class TestUploadHostilMCPWeb:

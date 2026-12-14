@@ -9,6 +9,7 @@ Cobre vetores em:
 Códigos esperados: VAULT_PATH_OUTSIDE, MCP_INGEST_NAME_INVALID, WEB_REQUEST_INVALID.
 """
 
+import re
 from pathlib import Path
 
 import pytest
@@ -52,45 +53,62 @@ class TestCaminhosVaultLayout:
             check_name(name)
         assert caught.value.code == "VAULT_PATH_OUTSIDE"
 
-    @pytest.mark.parametrize(
-        "name",
-        [
-            # achados: check_name atual aceita estes mas não deveria para segurança
-            pytest.param(
-                "x.txt",
-                marks=pytest.mark.xfail(
-                    strict=True, reason="achado: check_name aceita extensão não-.md sem suffix"
-                ),
-            ),
-            pytest.param(
-                ".md",
-                marks=pytest.mark.xfail(
-                    strict=True, reason="achado: check_name aceita nome que é só extensão"
-                ),
-            ),
-        ],
-    )
-    def test_check_name_achados_nomes_perigosos_aceitos(self, name: str) -> None:
+    @pytest.mark.parametrize("name", ["x.txt", ".md", "nota", "nota.md.txt"])
+    def test_check_name_com_sufixo_md_recusa_extensao_errada_e_so_extensao(
+        self, tmp_path: Path, name: str
+    ) -> None:
+        # os chamadores reais de nota passam o sufixo (layout.py:156 note_path, :160
+        # attachment_dir); sem sufixo check_name só valida o nome simples (entrada_path)
         with pytest.raises(InputError) as caught:
-            check_name(name)
+            check_name(name, ".md")
         assert caught.value.code == "VAULT_PATH_OUTSIDE"
+        layout = VaultLayout(tmp_path)
+        layout.ensure()
+        with pytest.raises(InputError) as caught_note:
+            layout.note_path("documentos", name)
+        assert caught_note.value.code == "VAULT_PATH_OUTSIDE"
 
     @pytest.mark.parametrize(
         "name",
         [
-            "ＮＯＴＡ．ｍｄ",  # fullwidth
-            "nota\u200b.md",  # zero-width space
-            "nota\u200e.md",  # LRM
-            "nota\u200f.md",  # RLM
-            "nota\ufeff.md",  # BOM
-            "nota\u00ad.md",  # soft hyphen
+            "nota\u200b.md",  # zero-width space (Cf)
+            "nota\u200e.md",  # LRM (Cf)
+            "nota\u200f.md",  # RLM (Cf)
+            "nota\ufeff.md",  # BOM / ZWNBSP (Cf)
+            "nota\u00ad.md",  # soft hyphen (Cf)
+            "nota\u202e.md",  # RLO, inversão visual (Cf)
+            "nota\x85.md",  # NEL (Cc fora de C0)
         ],
     )
-    def test_check_name_recusa_unicode_largura_total_e_controle(self, name: str) -> None:
-        # achado: check_name atual não rejeita Unicode largura total / controle
-        pytest.xfail("achado: check_name não rejeita Unicode largura total (fullwidth) nem Cc/Cf")
+    @pytest.mark.xfail(
+        strict=True,
+        reason=(
+            "achado: VaultLayout.note_path aceita Cf/Cc fora de C0 em nome de nota "
+            "(layout.py:33 _FORBIDDEN_CHARS só cobre \\x00-\\x1f e \\x7f); nenhum chamador "
+            "atual gera esse nome (slugify é ASCII, exporter.py:118), o risco é dos "
+            "chamadores futuros (entidades G11, ingerir H7, upload I7)"
+        ),
+    )
+    def test_note_path_recusa_caracteres_cf_e_cc_no_nome(self, tmp_path: Path, name: str) -> None:
+        layout = VaultLayout(tmp_path)
+        layout.ensure()
         with pytest.raises(InputError) as caught:
-            check_name(name)
+            layout.note_path("documentos", name)
+        assert caught.value.code == "VAULT_PATH_OUTSIDE"
+
+    @pytest.mark.xfail(
+        strict=True,
+        reason=(
+            "achado: VaultLayout.entrada_path aceita Unicode de largura total em nome "
+            "(layout.py:163-164, check_name sem normalização NFKC); nenhum chamador atual "
+            "o produz, o risco é do ingerir MCP (H7) e do upload web (I7)"
+        ),
+    )
+    def test_entrada_path_recusa_unicode_largura_total(self, tmp_path: Path) -> None:
+        layout = VaultLayout(tmp_path)
+        layout.ensure()
+        with pytest.raises(InputError) as caught:
+            layout.entrada_path("\uff2e\uff2f\uff34\uff21\uff0e\uff4d\uff44")  # largura total
         assert caught.value.code == "VAULT_PATH_OUTSIDE"
 
     @pytest.mark.parametrize(
@@ -130,34 +148,34 @@ class TestCaminhosVaultLayout:
 
 
 class TestCaminhosIngestao:
-    """IngestPipeline: nome do arquivo de entrada nunca vira caminho."""
+    """IngestPipeline: o nome do arquivo de entrada nunca vira caminho no vault."""
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="achado: pipeline rejeita por PDF_MALFORMED antes de validar nome do arquivo",
-    )
-    def test_ingest_recusa_nome_com_traversal_no_arquivo_unico(self, tmp_path: Path) -> None:
-        from prometeu.application.ingest import ConversionLimits, IngestPipeline, IngestRequest
+    def test_nome_da_nota_gerada_sai_saneado_e_dentro_do_vault(self, tmp_path: Path) -> None:
+        # o arquivo de entrada é um caminho escolhido pelo usuário; o vetor é o nome da nota
+        # gerada, derivado do TÍTULO do documento (slugify + sha, exporter.py:584), que é
+        # conteúdo hostil
+        from tests.support.pdf import TextLine, write_pdf
+
+        from prometeu.application.ingest import IngestPipeline
+        from prometeu.document.ingest import IngestRequest, IngestStatus
 
         vault = tmp_path / "vault"
         vault.mkdir()
-        entrada = tmp_path / "entrada"
-        entrada.mkdir()
-        arquivo = entrada / "..md"
-        arquivo.write_bytes(b"%PDF-1.4\n%%EOF\n")
-
-        request = IngestRequest(
-            inputs=(arquivo,),
-            vault=vault,
-            limits=ConversionLimits(),
-            force=False,
+        entrada = write_pdf(
+            tmp_path / "entrada.pdf",
+            [[TextLine("Capítulo 1", 72, 770, 20, bold=True), TextLine("Texto.", 72, 730)]],
+            {"Title": "../../fora/CON:NUL <x>\\..\\z"},
         )
-        pipeline = IngestPipeline()
-        result = pipeline.run(request)
+        result = IngestPipeline().run(IngestRequest((entrada,), vault))
 
-        assert len(result.files) == 1
-        assert result.files[0].status.name == "FAILED"
-        assert result.files[0].code == "VAULT_PATH_OUTSIDE"
+        assert result.files[0].status is IngestStatus.INGESTED
+        nota = result.files[0].note
+        assert nota is not None
+        assert re.fullmatch(r"prometeu/documentos/[a-z0-9-]+-[0-9a-f]{8}\.md", nota.as_posix())
+        publicada = (vault / nota).resolve(strict=True)
+        assert publicada.is_relative_to(vault.resolve())
+        # nada foi criado fora do vault (só o PDF de entrada e o próprio vault)
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["entrada.pdf", "vault"]
 
 
 class TestCaminhosMCP:

@@ -2,6 +2,10 @@
 
 Bind só 127.0.0.1; token de 32 bytes no fragmento da URL inicial (#t=), guardado em
 memória, enviado em X-Prometeu-Token, compare_digest.
+
+Todos dependem do gate I (``prometeu.web``): o import é tardio, dentro do helper, para que
+hoje falhem com ``ModuleNotFoundError`` (xfail estrito) e passem a falhar como XPASS
+se o módulo surgir sem o teste ser promovido.
 """
 
 from pathlib import Path
@@ -10,18 +14,12 @@ import pytest
 
 
 def _import_web_server():
-    pytest.importorskip(
-        "prometeu.web.server", reason="módulo prometeu.web.server não existe ainda (gate I)"
-    )
     from prometeu.web.server import ServidorWeb, construir_url_inicial, gerar_token
 
     return ServidorWeb, gerar_token, construir_url_inicial
 
 
 def _import_web_api():
-    pytest.importorskip(
-        "prometeu.web.api", reason="módulo prometeu.web.api não existe ainda (gate I)"
-    )
     from prometeu.web.api import verificar_token
 
     return verificar_token
@@ -70,11 +68,11 @@ class TestWebToken:
         assert caught.value.status == 401
         assert caught.value.codigo == "WEB_TOKEN_INVALID"
 
-    @pytest.mark.xfail(strict=False, reason="gate I: I5 compare_digest no header X-Prometeu-Token")
+    @pytest.mark.xfail(strict=True, reason="gate I: I5 compare_digest no header X-Prometeu-Token")
     def test_requisicao_com_token_correto_passa(self) -> None:
         verificar_token = _import_web_api()
-        # não deve lançar
-        verificar_token("token-correto", "token-correto")
+        # contrato: token igual não lança e não devolve valor
+        assert verificar_token("token-correto", "token-correto") is None
 
     @pytest.mark.xfail(strict=True, reason="gate I: I5 token guardado em memória")
     def test_token_nao_persistido_em_arquivo(self, tmp_path: Path) -> None:

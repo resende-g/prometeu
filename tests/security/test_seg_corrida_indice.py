@@ -21,6 +21,8 @@ class TestCorridaIndiceIngestao:
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
 
@@ -74,6 +76,8 @@ class TestCorridaIndiceIngestao:
         from prometeu.document.contracts import GraphIndexError
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         (vault / "prometeu" / "documentos" / "a.md").write_text(
@@ -100,6 +104,8 @@ class TestCorridaIndiceIngestao:
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         nota = vault / "prometeu" / "documentos" / "a.md"
@@ -131,6 +137,8 @@ class TestCorridaIndexadorDoisProcessos:
         import sys
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         (vault / "prometeu" / "documentos" / "a.md").write_text(
@@ -186,6 +194,8 @@ class TestTransacaoPorArquivo:
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         (vault / "prometeu" / "documentos" / "a.md").write_text(

@@ -123,6 +123,8 @@ class TestSemRedeIndexador:
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         (vault / "prometeu" / "documentos" / "a.md").write_text(

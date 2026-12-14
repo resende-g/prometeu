@@ -7,9 +7,6 @@ import pytest
 
 
 def _import_web_api():
-    pytest.importorskip(
-        "prometeu.web.api", reason="módulo prometeu.web.api não existe ainda (gate I)"
-    )
     from prometeu.web.api import (
         IngestaoManager,
         detectar_formato_upload,
@@ -34,14 +31,16 @@ class TestWebUploadLimites:
         assert caught.value.status == 413
         assert caught.value.codigo == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(strict=False, reason="gate I: I7 413 no limite exato de 50 MiB")
+    @pytest.mark.xfail(strict=True, reason="gate I: I7 413 no limite exato de 50 MiB")
     def test_upload_exato_50mib_passa_validacao_inicial(self) -> None:
         validar_upload, _, _, _ = _import_web_api()
-        # não deve lançar na validação inicial (o teto real é aplicado na leitura)
-        validar_upload(
+        # contrato: no limite exato não lança e não devolve valor (o teto real é aplicado
+        # na leitura)
+        resultado = validar_upload(
             headers={"Content-Type": "application/octet-stream"},
             content_length=50 * 1024 * 1024,
         )
+        assert resultado is None
 
     @pytest.mark.xfail(strict=True, reason="gate I: I7 leitura com teto real e prazo")
     def test_upload_leitura_respeita_teto_por_chunk(self) -> None:

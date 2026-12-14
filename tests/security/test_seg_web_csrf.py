@@ -10,18 +10,12 @@ import pytest
 
 
 def _import_web_api():
-    pytest.importorskip(
-        "prometeu.web.api", reason="módulo prometeu.web.api não existe ainda (gate I)"
-    )
     from prometeu.web.api import validar_upload, verificar_csrf
 
     return verificar_csrf, validar_upload
 
 
 def _import_web_server():
-    pytest.importorskip(
-        "prometeu.web.server", reason="módulo prometeu.web.server não existe ainda (gate I)"
-    )
     from prometeu.web.server import ServidorWeb
 
     return ServidorWeb
@@ -49,14 +43,15 @@ class TestWebCSRF:
         assert caught.value.status == 403
         assert caught.value.codigo == "WEB_ORIGIN_INVALID"
 
-    @pytest.mark.xfail(strict=False, reason="gate I: I5/I11 header próprio + Origin bloqueia CSRF")
+    @pytest.mark.xfail(strict=True, reason="gate I: I5/I11 header próprio + Origin bloqueia CSRF")
     def test_requisicao_api_origin_correto_header_proprio_passa(self) -> None:
         verificar_csrf, _ = _import_web_api()
-        # não deve lançar
-        verificar_csrf(
+        # contrato: origem e cabeçalho próprio corretos não lançam e não devolvem valor
+        resultado = verificar_csrf(
             headers={"X-Prometeu-Token": "token", "X-Prometeu-Request": "1"},
             origin="http://127.0.0.1:8080",
         )
+        assert resultado is None
 
     @pytest.mark.xfail(strict=True, reason="gate I: I5 sem CORS configurado")
     def test_servidor_nao_envia_cabecalho_cors(self) -> None:
@@ -94,15 +89,16 @@ class TestWebUploadCSRF:
         assert caught.value.codigo == "WEB_REQUEST_INVALID"
 
     @pytest.mark.xfail(
-        strict=False, reason="gate I: I7 upload Content-Type application/octet-stream"
+        strict=True, reason="gate I: I7 upload Content-Type application/octet-stream"
     )
     def test_upload_content_type_octet_stream_passa(self) -> None:
         _, validar_upload = _import_web_api()
-        # não deve lançar
-        validar_upload(
+        # contrato: Content-Type e Content-Length corretos não lançam e não devolvem valor
+        resultado = validar_upload(
             headers={"Content-Type": "application/octet-stream"},
             content_length=100,
         )
+        assert resultado is None
 
     @pytest.mark.xfail(strict=True, reason="gate I: I7 upload sem Content-Length retorna 411")
     def test_upload_sem_content_length_retorna_411(self) -> None:
@@ -114,21 +110,3 @@ class TestWebUploadCSRF:
             )
         assert caught.value.status == 411
         assert caught.value.codigo == "WEB_REQUEST_INVALID"
-
-
-def _import_web_api():
-    pytest.importorskip(
-        "prometeu.web.api", reason="módulo prometeu.web.api não existe ainda (gate I)"
-    )
-    from prometeu.web.api import validar_upload, verificar_csrf
-
-    return verificar_csrf, validar_upload
-
-
-def _import_web_server():
-    pytest.importorskip(
-        "prometeu.web.server", reason="módulo prometeu.web.server não existe ainda (gate I)"
-    )
-    from prometeu.web.server import ServidorWeb
-
-    return ServidorWeb

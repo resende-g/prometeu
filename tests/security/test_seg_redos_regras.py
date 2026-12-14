@@ -157,18 +157,18 @@ class TestRedosRegras:
 class TestRedosFTS5:
     """FTS5 consulta (gate G): compilador sem ReDoS."""
 
+    @pytest.mark.xfail(strict=True, reason="gate G: G12 compilador FTS5 sem ReDoS")
     def test_compilador_fts5_nao_trava_com_consulta_maliciosa(self) -> None:
-        # achado: compilador FTS5 não existe ainda, mas o teste passou inesperadamente
-        # como xfail - aqui verificamos que não trava
         import time
 
+        from prometeu.graph.consultas import _compilar_fts5
+
+        consulta = " ".join(f"termo{i}*" for i in range(100))
         inicio = time.monotonic()
-        # simula validação simples
-        consulta = " ".join([f"termo{i}*" for i in range(100)])
-        # validação básica: rejeita * no final
-        for termo in consulta.split():
-            if termo.endswith("*"):
-                pass  # seria rejeitado
+        try:
+            _compilar_fts5(consulta)
+        except ValueError:
+            pass  # recusar (mais de 16 termos / 200 caracteres) também é aceitável
         duracao = time.monotonic() - inicio
         assert duracao < 0.1
 
@@ -195,12 +195,12 @@ def criar_nota_teste(texto: str):
 class TestRedosFrontmatter:
     """Parser de frontmatter (gate F): sem ReDoS."""
 
-    @pytest.mark.xfail(strict=True, reason="achado: parse_tolerant exige fence --- no início")
     def test_frontmatter_parser_nao_trava_com_linhas_longas(self) -> None:
         from prometeu.markdown.frontmatter import parse_tolerant
 
-        # linha muito longa com fence correto
-        yaml = "---\ntitulo: " + "x" * 100000 + "\nid: doc-12345678\n---"
+        # linha muito longa com fence correto; parse_tolerant devolve um Header
+        # (data = chaves geradas; o resto vai para user, byte a byte)
+        yaml = "---\ntitulo: " + "x" * 100000 + "\nid: doc-12345678\n---\n"
 
         import time
 
@@ -208,4 +208,5 @@ class TestRedosFrontmatter:
         resultado = parse_tolerant(yaml)
         duracao = time.monotonic() - inicio
         assert duracao < 0.5
-        assert resultado.get("titulo") == "x" * 100000
+        assert resultado.data["titulo"] == "x" * 100000
+        assert resultado.data["id"] == "doc-12345678"

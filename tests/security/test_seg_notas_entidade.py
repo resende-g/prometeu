@@ -3,98 +3,58 @@
 Proteção por hash do gate F; escrita só nas 5 pastas de entidade; nome validado.
 """
 
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from tests.support.semantic import rich_document
 
 from prometeu.document.contracts import VaultConflictError
+from prometeu.document.ingest import DocumentFormat, MarkdownOptions, NotaMarkdown, SourceFile
+from prometeu.markdown.exporter import MarkdownNoteExporter
 from prometeu.vault.layout import VaultLayout
-from prometeu.vault.publish import publish_document
+from prometeu.vault.publish import PublishStatus, publish_document
+
+T0 = datetime(2026, 12, 13, 14, 0, 0, tzinfo=UTC)
+
+
+def _nota(versao: str = "0.2.0") -> NotaMarkdown:
+    fonte = SourceFile("livro.pdf", DocumentFormat.PDF, "a" * 64, 10)
+    return MarkdownNoteExporter().export(rich_document(), fonte, MarkdownOptions(T0, versao))
 
 
 class TestNotasEntidadeProtecaoHash:
-    """Proteção por hash (gate F) já vale hoje."""
+    """Proteção por hash (gate F) já vale hoje; as notas de entidade (gate G) a reutilizam."""
 
-    @pytest.mark.xfail(
-        strict=True, reason="achado: teste precisa de SemanticDocument real, não mock None"
-    )
-    def test_publicar_nota_entidade_editada_a_mao_recusa_VAULT_NOTE_EDITED(
-        self, tmp_path: Path
-    ) -> None:
+    def test_publicar_nota_editada_a_mao_recusa_VAULT_NOTE_EDITED(self, tmp_path: Path) -> None:
         layout = VaultLayout(tmp_path)
         layout.ensure()
+        publish_document(layout, _nota("0.2.0"), None)
+        caminho = layout.note_path("documentos", _nota().filename)
+        editado = caminho.read_text(encoding="utf-8").replace("Texto", "Texto EDITADO", 1)
+        caminho.write_text(editado, encoding="utf-8", newline="\n")
 
-        # publica nota de entidade inicial
-        from datetime import datetime
-
-        from prometeu.document.ingest import MarkdownOptions, SourceFile
-        from prometeu.markdown.exporter import MarkdownNoteExporter
-
-        exporter = MarkdownNoteExporter()
-        nota = exporter.export(
-            document=None,  # mock
-            source=SourceFile("teste.pdf", "pdf", "a" * 64, 100),
-            options=MarkdownOptions(datetime.now(), "0.2.0"),
-        )
-        # simula nota de entidade já publicada
-        nota.filename = "lei-13709-2018-art-7.md"
-        nota.text = (
-            "---\nprometeu: 1\ntipo: norma\nid: norma-lei-13709-2018-art-7\n"
-            'parte_de: "[[lei-13709-2018]]"\n'
-            'emitida_por: "[[congresso-nacional]]"\n'
-            "gerado_sha256: abc\n---\n"
-            "# Lei 13.709/2018, art. 7º\n\n"
-            "## Citado em\n\n"
-            "- [[doc-11111111#^p-0001]] — trecho\n\n"
-            "## Notas\n\n"
-            "Usuário editou isto.\n"
-        )
-
-        # tenta publicar de novo com conteúdo diferente (simula usuário editou)
         with pytest.raises(VaultConflictError) as caught:
-            publish_document(layout, nota, Path("anexos"), force=False)
-        assert caught.value.code == "VAULT_NOTE_EDITED"
+            publish_document(layout, _nota("0.3.0"), None, force=False)
 
-    @pytest.mark.xfail(
-        strict=True, reason="achado: teste precisa de SemanticDocument real, não mock None"
-    )
+        assert caught.value.code == "VAULT_NOTE_EDITED"
+        assert caminho.read_text(encoding="utf-8") == editado  # nada foi sobrescrito
+
     def test_publicar_com_force_true_sobrescreve_com_backup(self, tmp_path: Path) -> None:
         layout = VaultLayout(tmp_path)
         layout.ensure()
+        publish_document(layout, _nota("0.2.0"), None)
+        caminho = layout.note_path("documentos", _nota().filename)
+        editado = caminho.read_text(encoding="utf-8").replace("Texto", "Texto EDITADO", 1)
+        caminho.write_bytes(editado.encode("utf-8"))
 
-        from datetime import datetime
+        resultado = publish_document(layout, _nota("0.2.0"), None, force=True)
 
-        from prometeu.document.ingest import MarkdownOptions, SourceFile
-        from prometeu.markdown.exporter import MarkdownNoteExporter
-
-        exporter = MarkdownNoteExporter()
-        nota = exporter.export(
-            document=None,
-            source=SourceFile("teste.pdf", "pdf", "a" * 64, 100),
-            options=MarkdownOptions(datetime.now(), "0.2.0"),
-        )
-        nota.filename = "lei-13709-2018-art-7.md"
-        nota.text = (
-            "---\nprometeu: 1\ntipo: norma\nid: norma-lei-13709-2018-art-7\n"
-            'parte_de: "[[lei-13709-2018]]"\n'
-            'emitida_por: "[[congresso-nacional]]"\n'
-            "gerado_sha256: abc\n---\n"
-            "# Lei 13.709/2018, art. 7º\n\n"
-            "## Citado em\n\n"
-            "- [[doc-11111111#^p-0001]] — trecho\n\n"
-            "## Notas\n\n"
-            "Original.\n"
-        )
-
-        # primeira publicação
-        resultado1 = publish_document(layout, nota, Path("anexos"), force=False)
-        assert resultado1.status.name == "CREATED"
-
-        # modifica nota (simula reindexação)
-        nota.text = nota.text.replace("Original.", "Atualizado.")
-        resultado2 = publish_document(layout, nota, Path("anexos"), force=True)
-        assert resultado2.status.name == "UPDATED"
-        assert resultado2.backups  # backup foi salvo
+        assert resultado.status is PublishStatus.UPDATED
+        assert resultado.backup is not None
+        # o backup guarda, byte a byte, o que o usuário editou
+        assert (tmp_path / resultado.backup).read_bytes() == editado.encode("utf-8")
+        assert "Texto EDITADO" not in caminho.read_text(encoding="utf-8")
 
 
 class TestNotasEntidadeEscritaSoEmPastasPermitidas:
@@ -150,6 +110,8 @@ class TestNotasEntidadeIdDuplicado:
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
 
@@ -175,6 +137,8 @@ class TestNotasEntidadeEditadaNaoReescrita:
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
 

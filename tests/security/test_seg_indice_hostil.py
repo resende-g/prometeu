@@ -154,6 +154,8 @@ class TestIndiceHostilReconstrucao:
         from prometeu.vault.layout import VaultLayout
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         (vault / "prometeu" / "documentos" / "a.md").write_text(
@@ -184,6 +186,8 @@ class TestIndiceHostilBackup:
         from prometeu.vault.layout import VaultLayout
 
         vault = tmp_path / "vault"
+
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         (vault / "prometeu" / "documentos" / "a.md").write_text(

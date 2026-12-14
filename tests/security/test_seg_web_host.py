@@ -1,15 +1,14 @@
 """Testes de segurança T9: DNS rebinding.
 
 Host exatamente 127.0.0.1:<porta> → senão 421.
+
+Todos dependem do gate I (``prometeu.web``): import tardio, xfail estrito.
 """
 
 import pytest
 
 
 def _import_web_api():
-    pytest.importorskip(
-        "prometeu.web.api", reason="módulo prometeu.web.api não existe ainda (gate I)"
-    )
     from prometeu.web.api import verificar_host, verificar_host_estatico
 
     return verificar_host, verificar_host_estatico
@@ -18,10 +17,11 @@ def _import_web_api():
 class TestWebHost:
     """Web (gate I): checagem de Host contra DNS rebinding."""
 
-    @pytest.mark.xfail(strict=False, reason="gate I: I5 checagem Host exato 127.0.0.1:porta")
+    @pytest.mark.xfail(strict=True, reason="gate I: I5 checagem Host exato 127.0.0.1:porta")
     def test_host_exato_127_0_0_1_porta_passa(self) -> None:
         verificar_host, _ = _import_web_api()
-        verificar_host("127.0.0.1:8080", 8080)
+        # contrato: Host exato não lança e não devolve valor
+        assert verificar_host("127.0.0.1:8080", 8080) is None
 
     @pytest.mark.xfail(strict=True, reason="gate I: I5 checagem Host exato 127.0.0.1:porta")
     def test_host_localhost_retorna_421(self) -> None:
@@ -64,14 +64,14 @@ class TestWebHost:
         assert caught.value.codigo == "WEB_HOST_INVALID"
 
 
-class TestWebHostEstáticos:
+class TestWebHostEstaticos:
     """Estáticos (/ e /assets/*) não exigem token, mas ainda checam Host."""
 
-    @pytest.mark.xfail(strict=False, reason="gate I: I5 estáticos checam Host mas não token")
+    @pytest.mark.xfail(strict=True, reason="gate I: I5 estáticos checam Host mas não token")
     def test_estaticos_sem_token_passa_se_host_correto(self) -> None:
         _, verificar_host_estatico = _import_web_api()
-        # não deve lançar para host correto
-        verificar_host_estatico("127.0.0.1:8080", 8080)
+        # contrato: host correto não lança e não devolve valor (sem token)
+        assert verificar_host_estatico("127.0.0.1:8080", 8080) is None
 
     @pytest.mark.xfail(strict=True, reason="gate I: I5 estáticos checam Host mas não token")
     def test_estaticos_host_errado_retorna_421(self) -> None:

@@ -7,12 +7,25 @@ que sejam link simbólico ou ponto de reanálise (junção).
 import subprocess
 import sys
 from contextlib import suppress
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from tests.support.semantic import rich_document
 
 from prometeu.document.contracts import InputError
+from prometeu.document.ingest import DocumentFormat, MarkdownOptions, SourceFile
+from prometeu.markdown.exporter import MarkdownNoteExporter
 from prometeu.vault.layout import VaultLayout, is_link
+from prometeu.vault.publish import publish_document
+
+
+def _criar_symlink(link: Path, alvo: Path, *, diretorio: bool = False) -> None:
+    """Cria o symlink ou pula o teste (Windows sem privilégio/modo desenvolvedor)."""
+    try:
+        link.symlink_to(alvo, target_is_directory=diretorio)
+    except (OSError, NotImplementedError) as erro:
+        pytest.skip(f"symlink sem privilégio nesta plataforma: {type(erro).__name__}")
 
 
 class TestIsLink:
@@ -28,12 +41,11 @@ class TestIsLink:
         info = tmp_path.stat()
         assert is_link(info) is False
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="symlink exige privilégio")
-    def test_is_link_verdadeiro_para_symlink_posix(self, tmp_path: Path) -> None:
+    def test_is_link_verdadeiro_para_symlink(self, tmp_path: Path) -> None:
         alvo = tmp_path / "alvo.txt"
         alvo.write_text("x")
         link = tmp_path / "link.txt"
-        link.symlink_to(alvo)
+        _criar_symlink(link, alvo)
         info = link.lstat()
         assert is_link(info) is True
 
@@ -58,31 +70,58 @@ class TestIsLink:
 class TestVaultLayoutRecusaLinks:
     """VaultLayout recusa componentes que são link/junção (já vale hoje)."""
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="symlink exige privilégio")
     def test_diretorio_symlink_em_prometeu_e_recusado(self, tmp_path: Path) -> None:
         fora = tmp_path / "fora"
         fora.mkdir()
         vault = tmp_path / "vault"
         vault.mkdir()
         (vault / "prometeu").mkdir()
-        (vault / "prometeu" / "documentos").symlink_to(fora, target_is_directory=True)
+        _criar_symlink(vault / "prometeu" / "documentos", fora, diretorio=True)
         layout = VaultLayout(vault)
         with pytest.raises(InputError) as caught:
             layout.note_path("documentos", "a.md")
         assert caught.value.code == "VAULT_PATH_OUTSIDE"
 
-    @pytest.mark.skipif(sys.platform == "win32", reason="symlink exige privilégio")
-    def test_arquivo_symlink_em_documentos_e_recusado(self, tmp_path: Path) -> None:
+    def test_arquivo_symlink_em_documentos_e_recusado_por_note_path(self, tmp_path: Path) -> None:
+        # layout.py:146-150 (_file): lstat do arquivo + is_link recusa o link de arquivo
         fora = tmp_path / "fora"
         fora.mkdir()
         (fora / "alvo.md").write_text("x")
         vault = tmp_path / "vault"
+        vault.mkdir()  # o Prometeu não cria a raiz do vault
         layout = VaultLayout(vault)
         layout.ensure()
-        (vault / "prometeu" / "documentos" / "a.md").symlink_to(fora / "alvo.md")
+        _criar_symlink(vault / "prometeu" / "documentos" / "a.md", fora / "alvo.md")
         with pytest.raises(InputError) as caught:
             layout.note_path("documentos", "a.md")
         assert caught.value.code == "VAULT_PATH_OUTSIDE"
+
+    @pytest.mark.parametrize("force", [False, True])
+    def test_publicacao_nao_escreve_atraves_de_symlink_de_arquivo(
+        self, tmp_path: Path, force: bool
+    ) -> None:
+        # publish.py:645: a publicação valida o caminho com note_path antes de qualquer
+        # escrita; nem --force atravessa o link
+        fora = tmp_path / "fora"
+        fora.mkdir()
+        alvo = fora / "alvo.md"
+        alvo.write_text("não toque", encoding="utf-8")
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        layout = VaultLayout(vault)
+        layout.ensure()
+        fonte = SourceFile("livro.pdf", DocumentFormat.PDF, "a" * 64, 10)
+        nota = MarkdownNoteExporter().export(
+            rich_document(), fonte, MarkdownOptions(datetime(2026, 12, 13, tzinfo=UTC), "0.2.0")
+        )
+        _criar_symlink(vault / "prometeu" / "documentos" / nota.filename, alvo)
+
+        with pytest.raises(InputError) as caught:
+            publish_document(layout, nota, None, force=force)
+
+        assert caught.value.code == "VAULT_PATH_OUTSIDE"
+        assert alvo.read_text(encoding="utf-8") == "não toque"
+        assert [p.name for p in fora.iterdir()] == ["alvo.md"]
 
     @pytest.mark.skipif(sys.platform != "win32", reason="junção é do Windows")
     def test_juncao_em_documentos_e_recusada(self, tmp_path: Path) -> None:
@@ -140,9 +179,10 @@ class TestIndexadorNaoSegueLinks:
             "---\nprometeu: 1\ntipo: documento\nid: doc-11111111\ntitulo: Secreta\n---\n# Secreta\n"
         )
         vault = tmp_path / "vault"
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
-        (vault / "prometeu" / "documentos" / "link.md").symlink_to(fora / "secreta.md")
+        _criar_symlink(vault / "prometeu" / "documentos" / "link.md", fora / "secreta.md")
         # indexar_vault não deve seguir o link e não deve indexar a nota fora
         avisos = indexar_vault(vault)
         codigos = [a.codigo for a in avisos]
@@ -159,6 +199,7 @@ class TestIndexadorNaoSegueLinks:
             "---\nprometeu: 1\ntipo: documento\nid: doc-22222222\ntitulo: Secreta\n---\n# Secreta\n"
         )
         vault = tmp_path / "vault"
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         juncao = vault / "prometeu" / "documentos" / "juncao_dir"
@@ -180,6 +221,7 @@ class TestIndexadorNaoSegueLinks:
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"
+        vault.mkdir()
         layout = VaultLayout(vault)
         layout.ensure()
         (vault / "prometeu" / "documentos" / "a.md").write_text(
@@ -188,7 +230,7 @@ class TestIndexadorNaoSegueLinks:
         # cria symlink dentro do vault apontando para fora
         fora = tmp_path / "fora"
         fora.mkdir()
-        (vault / "prometeu" / "documentos" / "link_ruim.md").symlink_to(fora / "inexistente.md")
+        _criar_symlink(vault / "prometeu" / "documentos" / "link_ruim.md", fora / "inexistente.md")
         avisos = indexar_vault(vault)
         codigos = [a.codigo for a in avisos]
         assert "INDEX_NOTE_SKIPPED" in codigos

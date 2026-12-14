@@ -5,15 +5,8 @@ Base64 + JSON validado campo a campo, teto de 512 bytes, vínculo com a consulta
 
 import base64
 import json
-import sys
-from unittest.mock import MagicMock
 
 import pytest
-
-# Mock para testes antes da implementação
-sys.modules.setdefault("prometeu.mcp.tools.paginas", MagicMock())
-sys.modules.setdefault("prometeu.web.api", MagicMock())
-sys.modules.setdefault("prometeu.graph.consultas", MagicMock())
 
 
 class TestCursorMCP:
@@ -187,17 +180,3 @@ class TestCursorEstrutura:
         )
         data = decodificar_cursor(cursor, "abc123", geracao_atual=5)
         assert data["v"] == 1  # versão atual
-
-
-def decodificar_cursor(cursor: str, consulta_sha256: str, geracao_atual: int) -> dict:
-    """Helper para testes que ainda não têm o módulo."""
-    padding = "=" * (-len(cursor) % 4)
-    decoded = base64.urlsafe_b64decode(cursor + padding)
-    data = json.loads(decoded)
-    if data.get("v") != 1:
-        raise ValueError("Versão de cursor não suportada")
-    if data.get("consulta") != consulta_sha256:
-        raise ValueError("QUERY_CURSOR_INVALID: consulta divergente")
-    if data.get("geracao") != geracao_atual:
-        raise ValueError("QUERY_CURSOR_STALE: geração do cursor difere")
-    return data
