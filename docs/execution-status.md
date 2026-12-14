@@ -100,10 +100,10 @@ específicos do Windows. O diff dos testes desde `main` só tem arquivos novos, 
 
 ## Pendências
 
-- **`prometeu ingest --force`.** O plano (F14) decide que a CLI não expõe `--force` (a
-  proteção por hash é a política). O backup em `.prometeu/backup/` e o parâmetro
-  `force` de `vault.publish` existem, mas só a API os usa. Decidir se a CLI deve
-  expô-lo.
+- ~~**`prometeu ingest --force`.**~~ **Resolvida.** A CLI expõe `--force`: substitui a
+  parte gerada de notas editadas à mão, salvando antes a nota antiga em
+  `.prometeu/backup/` (aviso `VAULT_BACKUP_SAVED`). O plano (F14) previa não expô-lo;
+  a decisão mudou, e a tarefa F14 não foi editada.
 - **Alertas do Dependabot na `main` (6: 2 altos, 4 moderados).** Não foi possível ler os
   alertas (sem `gh`/rede nesta sessão); nada foi atualizado. Dependências que podem
   estar envolvidas, com a versão travada hoje:

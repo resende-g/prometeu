@@ -168,6 +168,12 @@ preservados na republicação.
 - Nota editada à mão na parte gerada (hash não confere) não é reescrita:
   `VAULT_NOTE_EDITED`. Falta de sentinela ou frontmatter também bloqueia, pois não haveria
   como preservar o texto do usuário.
+- `prometeu ingest --force` é a única forma de substituir a parte gerada de uma nota
+  editada à mão. Faz: salva a nota antiga em `.prometeu/backup/` antes de qualquer
+  escrita, regenera só a parte gerada, preserva chaves de frontmatter do usuário e tudo
+  abaixo da sentinela. Não faz: não publica sobre nota sem sentinela ou frontmatter
+  legível, não ignora conflito de identidade (`VAULT_ID_COLLISION`) nem nota bloqueada
+  (`VAULT_NOTE_LOCKED`), e não apaga backups. Sem `--force` nada muda.
 - Antes de substituir uma parte gerada alterada, a nota antiga é copiada byte a byte para
   `.prometeu/backup/<nome>.<AAAAMMDDTHHMMSSZ>.md` (aviso `VAULT_BACKUP_SAVED`).
 - A atualização prende o arquivo atual com um hardlink, confere os bytes de base, confere

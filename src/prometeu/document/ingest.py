@@ -96,6 +96,7 @@ class IngestRequest:
     inputs: tuple[Path, ...]
     vault: Path
     limits: ConversionLimits = ConversionLimits()
+    force: bool = False  # substitui a parte gerada editada à mão, com backup antes
 
 
 @dataclass(frozen=True, slots=True)

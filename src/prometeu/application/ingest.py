@@ -289,7 +289,9 @@ class IngestPipeline:
                     "SUPERVISION_UNAVAILABLE", "Nenhum mecanismo de supervisão disponível."
                 )
         state = _RunState(layout, supervisor, run_failure)
-        outcomes = tuple(self._ingest_one(item, request.limits, state) for item in items)
+        outcomes = tuple(
+            self._ingest_one(item, request.limits, state, request.force) for item in items
+        )
         mechanisms: tuple[str, ...] = ()
         if supervisor is not None:
             try:
@@ -308,7 +310,9 @@ class IngestPipeline:
             return _error("FILESYSTEM_ERROR", "Falha de acesso ao vault.")
         return None
 
-    def _ingest_one(self, item: _Item, limits: ConversionLimits, state: _RunState) -> FileOutcome:
+    def _ingest_one(
+        self, item: _Item, limits: ConversionLimits, state: _RunState, force: bool = False
+    ) -> FileOutcome:
         name = item.path.name or str(item.path)
         diagnostics: list[Diagnostic] = []
         try:
@@ -316,7 +320,7 @@ class IngestPipeline:
                 raise item.failure
             if state.failure is not None:
                 raise state.failure
-            return self._pipeline(item.path, limits, state, diagnostics)
+            return self._pipeline(item.path, limits, state, diagnostics, force)
         except PrometeuError as error:
             diagnostics.append(Diagnostic(error.code, str(error), Severity.ERROR))
             return _failed(name, error.code, error.exit_code, diagnostics)
@@ -345,6 +349,7 @@ class IngestPipeline:
         limits: ConversionLimits,
         state: _RunState,
         diagnostics: list[Diagnostic],
+        force: bool = False,
     ) -> FileOutcome:
         started = time.monotonic()
         supervisor = state.supervisor
@@ -390,7 +395,7 @@ class IngestPipeline:
                     remaining(started, limits)
                     # O prazo encerra aqui: depois só resta a publicação atômica.
                 state.ensure_vault()
-                outcome = publish_document(state.layout, note, attachments)
+                outcome = publish_document(state.layout, note, attachments, force=force)
         if outcome.backups:
             diagnostics.append(Diagnostic("VAULT_BACKUP_SAVED", outcome.message))
         status = (
