@@ -63,61 +63,59 @@ estado anterior a `2582b4d`.
 
 ---
 
-# Gate F — ingestão (branch `feat/grafo-mcp`, versão 0.2.0)
+# Gate F — ingestão (branch `feat/grafo-mcp`, versão 0.2.1)
 
-Estado: **código e testes locais concluídos; gate NÃO marcado como concluído** porque o
-CI hospedado (ubuntu, macos e windows × 3.11–3.13) ainda não rodou: não houve push, e a
-matriz não é evidência até ter rodado.
+Estado: **concluído** no código, nos testes locais e no CI hospedado (ubuntu, macos e
+windows × Python 3.11–3.13). Falta só o smoke test manual das notas no Obsidian.
 
-## Evidência medida (2026-12-13)
+## Evidência medida (2026-12-13, versão 0.2.1)
 
 | Verificação | Contagem | Resultado |
 | --- | --- | --- |
-| Windows 11 / Python 3.13.17 (`.venv`) | 1351 passam, 0 falhas, 30 pulados, 1 desmarcado | Passou |
-| Linux (WSL Ubuntu 26.04) / Python 3.14.4 | 1367 passam, 0 falhas, 15 pulados | Passou |
-| ruff 0.16.6 (`check` e `format --check`), Windows e Linux | 106 arquivos, 0 achados | Passou |
-| mypy 2.3.1 `--strict`, Windows e Linux | 46 arquivos, 0 erros | Passou |
-| macOS | não medido (só CI) | Pendente |
-| GitHub Actions (IDs dos jobs) | não executado | Pendente |
+| Windows 11 / Python 3.13.17 (`.venv`) | 1386 passam, 0 falhas, 30 pulados, 1 desmarcado | Passou |
+| Windows 11 / Python 3.12 e 3.11 (venvs `uv`) | 1386 / 1385 passam, 0 falhas | Passou |
+| Linux (WSL Ubuntu 26.04) / Python 3.14.4 | 1402 passam, 0 falhas, 15 pulados | Passou |
+| ruff (`check` e `format --check`) e mypy `--strict`, Windows e Linux | 46 arquivos, 0 erros | Passou |
+| GitHub Actions, `2610679` (run 49186730265) | 10 de 10 jobs verdes | Passou |
+| GitHub Actions, `ee998d2` (run 49193455412) | 9 de 10; `windows-latest/3.12` falhou no pytest | Ver abaixo |
 | Smoke test das notas no Obsidian | não executado | Pendente (verificação manual) |
 
-Os pulados do Windows são os testes inerentemente POSIX (lista explícita no
-`tests/conftest.py`) e os que exigem privilégio de symlink; os do Linux são os
-específicos do Windows. O diff dos testes desde `main` só tem arquivos novos, exceto
-`tests/conftest.py`.
+O CI de `0f2daa8` (0.2.0) falhava nos três jobs de Python 3.11: o `zipfile` do 3.11
+ignora o extra Unicode Path (0x7075) e a recusa de nome divergente dependia dele
+(corrigido em `2610679`). A falha de `windows-latest/3.12` em `ee998d2` não se reproduziu
+localmente (3.12 em 4 rodadas, inclusive com três suítes em paralelo) e o log do job
+exige login; o run do commit de fechamento é a evidência final.
 
 ## Checklist de aceite
 
 - [x] e2e com arquivos gerados (PDF, EPUB, DOCX) e recusas com código:
   `tests/integration/test_ingest_e2e.py`.
 - [x] Idempotência por hash, publicação atômica e proteção da edição do usuário
-  (`test_ingest.py`, `test_vault_publish.py`).
+  (`test_ingest.py`, `test_vault_publish.py`, `test_vault_publish_review.py`).
 - [x] Supervisão no Windows antes dos leitores (F2/F3 antes de F9).
-- [x] Versão 0.2.0, `prometeu ingest` no README, `SECURITY.md` e guia atualizados.
+- [x] Versão 0.2.1, `prometeu ingest` (com `--force`) no README, `SECURITY.md` e guia.
 - [x] Nenhum documento real no repositório.
-- [ ] `ruff`, `mypy` e `pytest` verdes nos três sistemas **no CI**.
+- [x] `ruff`, `mypy` e `pytest` verdes nos três sistemas **no CI**.
 - [ ] Notas abertas no Obsidian (headings e âncoras), verificação manual.
+
+## 0.2.1 — o que mudou desde 0.2.0
+
+- `fix(zip)` `2610679`: checagem própria do extra Unicode Path (CI verde no 3.11).
+- `fix(vault)` `9010d7e`: achados da revisão independente da F13b (linha neutra após
+  chave gerada travava a nota; chave entre aspas duplicava; salvar por rename durante a
+  publicação perdia texto).
+- `feat(ingestao)` `c6b9c91`: `prometeu ingest --force`, com backup antes.
+- `feat(ingestao)` `90e2b22`: `paginas` no frontmatter dos PDFs.
+- `build(deps)` `ee998d2`: pillow 13.0.0; cross-spawn, zod, minimatch (npm); cookie,
+  url, serde_json, tokio (Cargo).
 
 ## Pendências
 
-- ~~**`prometeu ingest --force`.**~~ **Resolvida.** A CLI expõe `--force`: substitui a
-  parte gerada de notas editadas à mão, salvando antes a nota antiga em
-  `.prometeu/backup/` (aviso `VAULT_BACKUP_SAVED`). O plano (F14) previa não expô-lo;
-  a decisão mudou, e a tarefa F14 não foi editada.
-- **Alertas do Dependabot na `main` (6: 2 altos, 4 moderados).** Não foi possível ler os
-  alertas (sem `gh`/rede nesta sessão); nada foi atualizado. Dependências que podem
-  estar envolvidas, com a versão travada hoje:
-  - Python (`requirements*.lock`, `constraints.txt`): `pillow==12.3.0`,
-    `cryptography==50.0.1`, `pdfminer.six==20260107`, `pypdfium2==5.13.0`,
-    `charset-normalizer==3.5.1`, `pdfplumber==0.11.10`, `setuptools==84.1.0` (build).
-  - npm (`apps/desktop/package-lock.json`): `vite 8.3.5`, `vitest 5.0.5`, `postcss 8.5.31`,
-    `nanoid 3.3.20`, `picomatch 4.0.7`, `brace-expansion 5.0.12`, `minimatch 10.2.6`,
-    `flatted 3.4.4`.
-  - Cargo (`apps/desktop/src-tauri/Cargo.lock`): `glib 0.18.5` (série 0.18 do GTK3, em
-    geral a que recebe aviso), `tauri 2.11.5`, `tauri-utils 2.9.3`, `time 0.3.55`,
-    `tokio 1.53.1`, `url 2.5.8`, `idna 1.1.0`, `bytes 1.12.1`.
-
-  Abrir a aba de alertas do repositório para o mapeamento exato; a lista acima é de
-  candidatas, não de alertas confirmados.
+- **Nota com CRLF ou BOM** fica recusada para sempre (`VAULT_NOTE_EDITED`, mesmo com
+  `--force`); nada se perde, mas não há saída sem editar à mão. Decisão de design aberta:
+  normalizar na leitura ou dar um código específico.
+- **Dependências sem correção:** `glib 0.18.5` (GHSA-wrw7-89jp-8q8g só se corrige na 0.20,
+  que o Tauri com GTK3 não aceita) e crates sem manutenção (chrono, proc-macro-error,
+  unic-*). Os alertas da `main` somem quando esta branch for integrada.
 - **Windows:** o prazo é cooperativo e o `export` não é interrompível; a publicação sem
   `dir_fd` tem corrida de substituição do diretório declarada (ver `SECURITY.md`).

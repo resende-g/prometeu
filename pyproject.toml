@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prometeu"
-version = "0.2.0"
+version = "0.2.1"
 description = "Ingestão local e conservadora de PDF, EPUB e DOCX como Markdown, e conversão de PDF textual para EPUB 3"
 readme = "README.md"
 requires-python = ">=3.11"
