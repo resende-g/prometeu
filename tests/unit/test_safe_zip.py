@@ -207,6 +207,38 @@ def test_forged_unicode_path_extra_pointing_at_an_existing_name_is_refused(tmp_p
     assert "a.txt" not in str(error) and "b.txt" not in str(error)
 
 
+def _with_unicode_path(tmp_path: Path, name: str, alias: bytes, crc_of: bytes) -> Path:
+    path = tmp_path / "v.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        info = zipfile.ZipInfo(name)
+        payload = struct.pack("<BL", 1, zlib.crc32(crc_of)) + alias
+        info.extra = struct.pack("<HH", 0x7075, len(payload)) + payload
+        archive.writestr(info, b"x")
+    return path
+
+
+@pytest.mark.parametrize("crc_of", [b"b.txt", b"outro"], ids=["crc-ok", "crc-errado"])
+def test_unicode_path_extra_with_another_name_is_refused_on_every_python(tmp_path, crc_of):
+    # o zipfile do 3.11 ignora o extra 0x7075; 7-Zip e Info-ZIP o aplicam
+    error = _refused(_with_unicode_path(tmp_path, "b.txt", b"c.txt", crc_of))
+    assert "nome divergente" in str(error)
+
+
+def test_truncated_unicode_path_extra_is_refused(tmp_path):
+    path = tmp_path / "t.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        info = zipfile.ZipInfo("b.txt")
+        info.extra = struct.pack("<HH", 0x7075, 3) + b"\x01\x00\x00"
+        archive.writestr(info, b"x")
+    _refused(path)
+
+
+def test_unicode_path_extra_matching_the_name_is_accepted(tmp_path):
+    path = _with_unicode_path(tmp_path, "b.txt", b"b.txt", b"b.txt")
+    with SafeZip(path, ZipLimits()) as archive:
+        assert archive.names() == ("b.txt",)
+
+
 @pytest.mark.parametrize(
     "name",
     [

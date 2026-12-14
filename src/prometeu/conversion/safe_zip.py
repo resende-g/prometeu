@@ -28,6 +28,8 @@ _DRIVE = re.compile(r"^[A-Za-z]:")
 _RESERVED = re.compile(
     r"^(?:con|prn|aux|nul|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])$"
 )
+_UNICODE_PATH_EXTRA = 0x7075  # Info-ZIP Unicode Path: outros extratores usam este nome
+_EXTRA_HEADER = struct.Struct("<HH")
 _RATIO_FLOOR = 4096  # abaixo disso a razão não tem relevância (e evita divisão por zero)
 
 
@@ -67,13 +69,42 @@ def _raw_names(handle: IO[bytes], archive: zipfile.ZipFile) -> list[str]:
         raw = handle.read(name_length)
         if len(raw) != name_length:
             raise _refuse("Diretório central do ZIP inconsistente.")
-        handle.seek(extra_length + comment_length, 1)
+        extra = handle.read(extra_length)
+        if len(extra) != extra_length:
+            raise _refuse("Diretório central do ZIP inconsistente.")
+        handle.seek(comment_length, 1)
         encoding = "utf-8" if flags & _UTF8_FLAG else "cp437"
         try:
-            names.append(raw.decode(encoding))
+            name = raw.decode(encoding)
         except UnicodeDecodeError:
             raise _refuse("Entrada do ZIP com nome inválido.") from None
+        _check_unicode_path(name, extra)
+        names.append(name)
     return names
+
+
+def _check_unicode_path(name: str, extra: bytes) -> None:
+    """Recusa a entrada cujo extra Unicode Path (0x7075) aponta para outro nome.
+
+    O ``zipfile`` só aplica esse extra a partir do Python 3.12; 7-Zip e Info-ZIP o
+    aplicam sempre. A checagem é própria para não depender da versão do Python.
+    """
+    offset = 0
+    while offset + _EXTRA_HEADER.size <= len(extra):
+        header_id, size = _EXTRA_HEADER.unpack_from(extra, offset)
+        offset += _EXTRA_HEADER.size
+        data = extra[offset : offset + size]
+        offset += size
+        if header_id != _UNICODE_PATH_EXTRA:
+            continue
+        if len(data) != size or size < 5:
+            raise _refuse("Entrada do ZIP com nome divergente.")
+        try:
+            alias = data[5:].decode("utf-8")
+        except UnicodeDecodeError:
+            raise _refuse("Entrada do ZIP com nome divergente.") from None
+        if alias != name:
+            raise _refuse("Entrada do ZIP com nome divergente.")
 
 
 def _check_name(name: str) -> None:

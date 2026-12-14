@@ -168,14 +168,37 @@ preservados na republicação.
 - Nota editada à mão na parte gerada (hash não confere) não é reescrita:
   `VAULT_NOTE_EDITED`. Falta de sentinela ou frontmatter também bloqueia, pois não haveria
   como preservar o texto do usuário.
+- `prometeu ingest --force` é a única forma de substituir a parte gerada de uma nota
+  editada à mão. Faz: salva a nota antiga em `.prometeu/backup/` antes de qualquer
+  escrita, regenera só a parte gerada, preserva chaves de frontmatter do usuário e tudo
+  abaixo da sentinela. Não faz: não publica sobre nota sem sentinela ou frontmatter
+  legível, não ignora conflito de identidade (`VAULT_ID_COLLISION`) nem nota bloqueada
+  (`VAULT_NOTE_LOCKED`), e não apaga backups. Sem `--force` nada muda.
 - Antes de substituir uma parte gerada alterada, a nota antiga é copiada byte a byte para
   `.prometeu/backup/<nome>.<AAAAMMDDTHHMMSSZ>.md` (aviso `VAULT_BACKUP_SAVED`).
-- A atualização prende o arquivo atual com um hardlink, confere os bytes de base, faz o
-  `os.replace` e confere de novo pelo hardlink. **Janela residual** (documentada em
-  `src/prometeu/vault/publish.py`): um editor que troque o arquivo por `rename`, sem
-  gravar nele, exatamente entre o hardlink e o `replace`; o POSIX não tem
-  compare-and-swap. Para coordenação estrita entre escritores, não ingira num vault
-  aberto em edição concorrente.
+- A atualização prende o arquivo atual com um hardlink, confere os bytes de base, confere
+  que o nome ainda aponta para o arquivo do hardlink (mesmo `st_dev`/`st_ino`; um editor
+  que salva por `rename` troca o arquivo e força nova decisão), faz o `os.replace` e
+  confere de novo pelo hardlink. **Janelas residuais** (nem POSIX nem Windows têm
+  compare-and-swap de arquivo): um `rename` do editor entre a última checagem de
+  identidade e o `replace`; uma gravação no lugar depois da releitura final pelo
+  hardlink. Em sistema de arquivos sem identidade de arquivo (`st_ino` 0) a checagem de
+  identidade não é possível e só a releitura vale. Para coordenação estrita entre
+  escritores, não ingira num vault aberto em edição concorrente.
+- Nota regravada com CRLF ou BOM (git `autocrlf`, OneDrive, outro editor) tem a parte
+  gerada (até a sentinela) lida em LF e sem BOM; a seção do usuário fica byte a byte, CRLF
+  dele inclusive. Se não há nada a atualizar, o arquivo fica intocado; se há, a nota
+  original é copiada byte a byte para `.prometeu/backup/` antes (aviso
+  `VAULT_BACKUP_SAVED`) e a parte gerada é gravada em LF. A proteção por hash vale igual: parte
+  gerada editada continua exigindo `--force`.
+- Linha em branco ou comentário `#` no frontmatter é do usuário e é preservada, mesmo
+  logo depois de uma chave gerada. Chave entre aspas vale como a mesma chave sem aspas
+  (`"tags"` é `tags`); uma chave gerada escrita entre aspas pelo usuário bloqueia a nota
+  (`VAULT_NOTE_EDITED`) em vez de gerar chave duplicada.
+- **Durabilidade no Windows.** O Windows não sincroniza entradas de diretório: o conteúdo
+  do backup e da nota recebe `fsync`, mas a entrada criada por `link`/`replace` depende do
+  journal do NTFS. Numa queda de energia logo após a publicação, a nota nova pode
+  sobreviver sem a entrada do backup; o POSIX faz `fsync` do diretório.
 - Códigos novos de entrada e vault: `INPUT_FORMAT_UNKNOWN`, `INPUT_TOO_LARGE`,
   `VAULT_PATH_OUTSIDE`, `VAULT_NOT_FOUND`, `VAULT_FS_UNSUPPORTED`, `VAULT_PATH_TOO_LONG`,
   `VAULT_NOTE_EDITED`, `VAULT_ID_COLLISION`, `VAULT_ATTACHMENT_INVALID`,

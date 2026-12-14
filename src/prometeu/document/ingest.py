@@ -96,6 +96,7 @@ class IngestRequest:
     inputs: tuple[Path, ...]
     vault: Path
     limits: ConversionLimits = ConversionLimits()
+    force: bool = False  # substitui a parte gerada editada à mão, com backup antes
 
 
 @dataclass(frozen=True, slots=True)
@@ -121,6 +122,7 @@ class IngestResult:
 class ReadResult:
     document: SemanticDocument
     diagnostics: tuple[Diagnostic, ...] = ()
+    pages: int | None = None  # só PDF: páginas físicas lidas
 
 
 @dataclass(frozen=True, slots=True)

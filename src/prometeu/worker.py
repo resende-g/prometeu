@@ -86,7 +86,7 @@ def _read_pdf(fd: int, request: dict[str, Any]) -> ReadResult:
     diagnostics.extend(reconstruction.diagnostics)
     normalization = normalize(reconstruction.document, physical)
     diagnostics.extend(normalization.diagnostics)
-    return ReadResult(normalization.document, tuple(diagnostics))
+    return ReadResult(normalization.document, tuple(diagnostics), len(physical.pages))
 
 
 def _read_epub(fd: int, request: dict[str, Any]) -> ReadResult:
@@ -132,13 +132,13 @@ def _handle(request: dict[str, Any]) -> dict[str, Any]:
     if reader is None:
         fail("input", "INPUT_FORMAT_UNKNOWN", "Formato de documento desconhecido.")
     result = reader(input_fd(request), request)
-    return {
-        "ok": True,
-        "result": {
-            "document": serialization.to_data(result.document),
-            "diagnostics": serialization.diagnostics_to_data(result.diagnostics),
-        },
+    data: dict[str, Any] = {
+        "document": serialization.to_data(result.document),
+        "diagnostics": serialization.diagnostics_to_data(result.diagnostics),
     }
+    if result.pages is not None:
+        data["pages"] = result.pages
+    return {"ok": True, "result": data}
 
 
 def _reply(request_bytes: bytes) -> dict[str, Any]:

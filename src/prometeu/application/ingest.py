@@ -215,7 +215,22 @@ def _raise_worker_error(response: dict[str, Any]) -> NoReturn:
     raise ExtractionError(code, message)
 
 
-def _document(response: dict[str, Any]) -> tuple[SemanticDocument, tuple[Diagnostic, ...]]:
+def _pages(result: dict[str, Any], kind: DocumentFormat, limits: ConversionLimits) -> int | None:
+    """Páginas físicas do worker: obrigatório (int ≥ 1, ≤ max_pages) no PDF, ausente no resto."""
+    present = "pages" in result
+    if kind is not DocumentFormat.PDF:
+        if present:
+            raise ExtractionError("WORKER_PROTOCOL", "Resposta inválida do leitor isolado.")
+        return None
+    pages = result.get("pages")
+    if type(pages) is not int or not 1 <= pages <= limits.max_pages:
+        raise ExtractionError("WORKER_PROTOCOL", "Resposta inválida do leitor isolado.")
+    return pages
+
+
+def _document(
+    response: dict[str, Any], kind: DocumentFormat, limits: ConversionLimits
+) -> tuple[SemanticDocument, tuple[Diagnostic, ...], int | None]:
     if response.get("ok") is not True:
         _raise_worker_error(response)
     result = response.get("result")
@@ -228,7 +243,8 @@ def _document(response: dict[str, Any]) -> tuple[SemanticDocument, tuple[Diagnos
     except (TypeError, ValueError, RecursionError):
         raise ExtractionError("DOCUMENT_JSON_INVALID", "Documento serializado inválido.") from None
     document = serialization.loads(encoded, MAX_IPC_BYTES)
-    return document, serialization.diagnostics_from_data(result.get("diagnostics", []))
+    pages = _pages(result, kind, limits)
+    return document, serialization.diagnostics_from_data(result.get("diagnostics", [])), pages
 
 
 @dataclass(slots=True)
@@ -289,7 +305,9 @@ class IngestPipeline:
                     "SUPERVISION_UNAVAILABLE", "Nenhum mecanismo de supervisão disponível."
                 )
         state = _RunState(layout, supervisor, run_failure)
-        outcomes = tuple(self._ingest_one(item, request.limits, state) for item in items)
+        outcomes = tuple(
+            self._ingest_one(item, request.limits, state, request.force) for item in items
+        )
         mechanisms: tuple[str, ...] = ()
         if supervisor is not None:
             try:
@@ -308,7 +326,9 @@ class IngestPipeline:
             return _error("FILESYSTEM_ERROR", "Falha de acesso ao vault.")
         return None
 
-    def _ingest_one(self, item: _Item, limits: ConversionLimits, state: _RunState) -> FileOutcome:
+    def _ingest_one(
+        self, item: _Item, limits: ConversionLimits, state: _RunState, force: bool = False
+    ) -> FileOutcome:
         name = item.path.name or str(item.path)
         diagnostics: list[Diagnostic] = []
         try:
@@ -316,7 +336,7 @@ class IngestPipeline:
                 raise item.failure
             if state.failure is not None:
                 raise state.failure
-            return self._pipeline(item.path, limits, state, diagnostics)
+            return self._pipeline(item.path, limits, state, diagnostics, force)
         except PrometeuError as error:
             diagnostics.append(Diagnostic(error.code, str(error), Severity.ERROR))
             return _failed(name, error.code, error.exit_code, diagnostics)
@@ -345,6 +365,7 @@ class IngestPipeline:
         limits: ConversionLimits,
         state: _RunState,
         diagnostics: list[Diagnostic],
+        force: bool = False,
     ) -> FileOutcome:
         started = time.monotonic()
         supervisor = state.supervisor
@@ -377,12 +398,12 @@ class IngestPipeline:
                         )
                     response = self._read(supervisor, source_path, kind, attachments, budget())
                     remaining(started, limits)
-                    document, read_diagnostics = _document(response)
+                    document, read_diagnostics, pages = _document(response, kind, limits)
                     diagnostics.extend(read_diagnostics)
                     remaining(started, limits)
                     source = _source_file(path.name, kind, digest, size)
                     note = self.exporter.export(
-                        document, source, MarkdownOptions(self.clock(), __version__)
+                        document, source, MarkdownOptions(self.clock(), __version__, pages)
                     )
                     diagnostics.extend(note.diagnostics)
                     remaining(started, limits)
@@ -390,7 +411,7 @@ class IngestPipeline:
                     remaining(started, limits)
                     # O prazo encerra aqui: depois só resta a publicação atômica.
                 state.ensure_vault()
-                outcome = publish_document(state.layout, note, attachments)
+                outcome = publish_document(state.layout, note, attachments, force=force)
         if outcome.backups:
             diagnostics.append(Diagnostic("VAULT_BACKUP_SAVED", outcome.message))
         status = (

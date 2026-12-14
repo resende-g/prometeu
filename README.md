@@ -41,6 +41,17 @@ não é sobrescrita (`VAULT_NOTE_EDITED`); o texto abaixo da linha-sentinela e a
 do frontmatter que você acrescentou são preservados. PDF digitalizado, EPUB com DRM e
 DOCX corrompido são recusados com código de erro.
 
+Para substituir mesmo assim a parte gerada de uma nota editada à mão, use `--force`:
+
+```sh
+prometeu ingest livro.epub --vault ~/brain --force
+```
+
+A nota antiga é copiada antes, byte a byte, para `.prometeu/backup/` (aviso
+`VAULT_BACKUP_SAVED` com o caminho). O texto abaixo da linha-sentinela e as chaves de
+frontmatter suas continuam preservados. Nota sem sentinela ou sem frontmatter segue
+recusada, mesmo com `--force`.
+
 No Windows, a supervisão usa Job Objects e o prazo é cooperativo entre etapas, com
 diferenças documentadas em [SECURITY.md](SECURITY.md).
 

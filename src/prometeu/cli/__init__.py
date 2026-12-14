@@ -56,9 +56,17 @@ def main(argv: list[str] | None = None) -> int:
     )
     ingest.add_argument("input", type=Path, nargs="+", help="Arquivo(s) ou pasta (não recursiva)")
     ingest.add_argument("--vault", type=Path, required=True, help="Pasta do vault (já existente)")
+    ingest.add_argument(
+        "--force",
+        action="store_true",
+        help="substitui a parte gerada de notas editadas à mão; "
+        "a nota antiga vai antes para .prometeu/backup/",
+    )
     args = parser.parse_args(argv)
     if args.command == "ingest":
-        outcome = IngestPipeline().run(IngestRequest(tuple(args.input), args.vault))
+        outcome = IngestPipeline().run(
+            IngestRequest(tuple(args.input), args.vault, force=args.force)
+        )
         _print_ingest(outcome)
         return outcome.exit_code
     result = ConversionPipeline().run(

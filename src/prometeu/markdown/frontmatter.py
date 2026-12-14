@@ -379,12 +379,19 @@ def parse_tolerant(text: str) -> Header:
         match = _USER_KEY.match(line)
         if match is None:
             raise _invalid()
-        entries.append((match.group(1), [line]))
+        key = match.group(1)
+        if key[:1] in ("'", '"'):
+            key = key[1:-1]  # "tags" e tags são a mesma chave para o YAML
+        entries.append((key, [line]))
     generated: list[str] = []
     user: list[tuple[str, tuple[str, ...]]] = []
     for key, entry in entries:
         if key in GENERATED_KEYS:
-            generated.extend(entry)
+            # linha em branco ou comentário depois de uma chave gerada é do usuário
+            neutral = tuple(line for line in entry[1:] if _NEUTRAL.fullmatch(line))
+            generated.extend(line for line in entry if not _NEUTRAL.fullmatch(line))
+            if neutral:
+                user.append(("", neutral))
         else:
             user.append((key, tuple(entry)))
     data, _ = parse(_FENCE + "\n" + "\n".join([*generated, _FENCE]) + "\n")
