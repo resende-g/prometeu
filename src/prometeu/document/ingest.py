@@ -122,6 +122,7 @@ class IngestResult:
 class ReadResult:
     document: SemanticDocument
     diagnostics: tuple[Diagnostic, ...] = ()
+    pages: int | None = None  # só PDF: páginas físicas lidas
 
 
 @dataclass(frozen=True, slots=True)

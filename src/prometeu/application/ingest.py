@@ -215,7 +215,22 @@ def _raise_worker_error(response: dict[str, Any]) -> NoReturn:
     raise ExtractionError(code, message)
 
 
-def _document(response: dict[str, Any]) -> tuple[SemanticDocument, tuple[Diagnostic, ...]]:
+def _pages(result: dict[str, Any], kind: DocumentFormat, limits: ConversionLimits) -> int | None:
+    """Páginas físicas do worker: obrigatório (int ≥ 1, ≤ max_pages) no PDF, ausente no resto."""
+    present = "pages" in result
+    if kind is not DocumentFormat.PDF:
+        if present:
+            raise ExtractionError("WORKER_PROTOCOL", "Resposta inválida do leitor isolado.")
+        return None
+    pages = result.get("pages")
+    if type(pages) is not int or not 1 <= pages <= limits.max_pages:
+        raise ExtractionError("WORKER_PROTOCOL", "Resposta inválida do leitor isolado.")
+    return pages
+
+
+def _document(
+    response: dict[str, Any], kind: DocumentFormat, limits: ConversionLimits
+) -> tuple[SemanticDocument, tuple[Diagnostic, ...], int | None]:
     if response.get("ok") is not True:
         _raise_worker_error(response)
     result = response.get("result")
@@ -228,7 +243,8 @@ def _document(response: dict[str, Any]) -> tuple[SemanticDocument, tuple[Diagnos
     except (TypeError, ValueError, RecursionError):
         raise ExtractionError("DOCUMENT_JSON_INVALID", "Documento serializado inválido.") from None
     document = serialization.loads(encoded, MAX_IPC_BYTES)
-    return document, serialization.diagnostics_from_data(result.get("diagnostics", []))
+    pages = _pages(result, kind, limits)
+    return document, serialization.diagnostics_from_data(result.get("diagnostics", [])), pages
 
 
 @dataclass(slots=True)
@@ -382,12 +398,12 @@ class IngestPipeline:
                         )
                     response = self._read(supervisor, source_path, kind, attachments, budget())
                     remaining(started, limits)
-                    document, read_diagnostics = _document(response)
+                    document, read_diagnostics, pages = _document(response, kind, limits)
                     diagnostics.extend(read_diagnostics)
                     remaining(started, limits)
                     source = _source_file(path.name, kind, digest, size)
                     note = self.exporter.export(
-                        document, source, MarkdownOptions(self.clock(), __version__)
+                        document, source, MarkdownOptions(self.clock(), __version__, pages)
                     )
                     diagnostics.extend(note.diagnostics)
                     remaining(started, limits)
