@@ -1,4 +1,4 @@
-"""G0: ``check_name`` recusa controle/formato/uso privado e Unicode de compatibilidade.
+"""G0: ``check_name`` recusa controle/formato/uso privado e formas de largura total.
 
 O nome nunca é normalizado nem renomeado: ou é aceito como veio, ou é recusado com
 ``VAULT_PATH_OUTSIDE`` e a mesma mensagem de sempre.
@@ -64,10 +64,14 @@ def test_recusa_categoria_de_controle_e_formato(caractere: str, layout: VaultLay
     "nome",
     [
         "\uff2e\uff2f\uff34\uff21\uff0e\uff4d\uff44",  # ＮＯＴＡ．ｍｄ (largura total)
-        "\ufb01m.md",  # ﬁm.md (ligadura)
-        "nota\u00b2.md",  # nota².md (sobrescrito)
         "\uff0e\uff0e",  # ．． (vira ".." em NFKC)
         "a\uff0e\uff0eb.md",  # a．．b.md
+        "nota\uff0fx.md",  # nota／x.md
+        "\uff43\uff4f\uff4e.md",  # ｃｏｎ.md
+        "nota\u3000x.md",  # espaço ideográfico
+        "nota\u3002md",  # IDEOGRAPHIC FULL STOP
+        "\uff71.md",  # katakana de meia largura
+        "\uffe0.md",  # ￠ (sinal de centavo de largura total)
     ],
 )
 def test_recusa_caracteres_de_compatibilidade(nome: str, layout: VaultLayout) -> None:
@@ -77,6 +81,35 @@ def test_recusa_caracteres_de_compatibilidade(nome: str, layout: VaultLayout) ->
     with pytest.raises(InputError) as pela_entrada:
         layout.entrada_path(nome)
     assert pela_entrada.value.code == "VAULT_PATH_OUTSIDE"
+
+
+def test_recusa_todo_o_bloco_de_formas_de_meia_e_largura_total() -> None:
+    for codigo in range(0xFF00, 0xFFF0):
+        with pytest.raises(InputError) as caught:
+            check_name(f"nota{chr(codigo)}.md")
+        assert caught.value.code == "VAULT_PATH_OUTSIDE", f"U+{codigo:04X}"
+
+
+@pytest.mark.parametrize("forma", ["NFC", "NFD"])
+@pytest.mark.parametrize(
+    "nome",
+    [
+        "Lei n\u00ba 13.709.md",
+        "Parecer n\u00ba 12.md",
+        "1\u00aa Turma.md",
+        "art. 5\u00ba.md",
+        "S\u00famula 7.md",
+        "\ufb01m.md",  # ﬁm.md (ligadura: a forma NFKC passa nas regras)
+        "nota\u00b2.md",  # nota².md
+    ],
+)
+def test_aceita_indicadores_ordinais(
+    nome: str, forma: Literal["NFC", "NFD"], layout: VaultLayout
+) -> None:
+    escrito = unicodedata.normalize(forma, nome)
+    check_name(escrito, ".md")
+    assert layout.note_path("documentos", escrito).name == escrito  # nunca renomeado
+    assert layout.entrada_path(escrito).name == escrito
 
 
 @pytest.mark.parametrize("forma", ["NFC", "NFD"])
@@ -90,7 +123,7 @@ def test_aceita_acentos_em_nfc_e_nfd(
     assert caminho.name == escrito  # nunca renomeado em silêncio
 
 
-@pytest.mark.parametrize("nome", ["nota\u200b.md", "\uff0e\uff0e", "nota\u00b2.md"])
+@pytest.mark.parametrize("nome", ["nota\u200b.md", "\uff0e\uff0e", "nota\uff0f.md"])
 def test_mensagem_e_codigo_inalterados(nome: str) -> None:
     with pytest.raises(InputError) as caught:
         check_name(nome)

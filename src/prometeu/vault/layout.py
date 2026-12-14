@@ -69,19 +69,26 @@ def _has_control_or_format_char(name: str) -> bool:
     )
 
 
+def _has_width_form_char(name: str) -> bool:
+    """Bloco "Halfwidth and Fullwidth Forms" (U+FF00–U+FFEF), U+3000 e U+3002."""
+    return any("\uff00" <= char <= "\uffef" or char in ("\u3000", "\u3002") for char in name)
+
+
 def check_name(name: str, suffix: str | None = None) -> None:
     """Recusa tudo que não seja um nome simples de arquivo (``suffix``, se dado, é obrigatório).
 
-    Também recusa caracteres de controle/formato/uso privado/não atribuídos e caracteres de
-    compatibilidade Unicode (``NFKC`` diferente de ``NFC``: largura total, ligaduras,
-    sobrescritos). Acento em NFD é aceito. O nome nunca é normalizado nem renomeado: as regras
-    valem sobre o nome como veio e sobre a sua forma NFKC (defesa em profundidade).
+    Também recusa caracteres de controle/formato/uso privado/não atribuídos e as formas de
+    largura total/meia largura (U+FF00–U+FFEF) mais U+3000 e U+3002, que falsificam espaço,
+    ponto e separadores. Acento em NFD, ``º``/``ª``, ligaduras e sobrescritos são aceitos
+    (inofensivos: a forma NFKC deles passa nas regras). O nome nunca é normalizado nem
+    renomeado: as regras valem sobre o nome como veio e sobre a sua forma NFKC (defesa em
+    profundidade).
     """
     nfkc = unicodedata.normalize("NFKC", name)
     if (
         _name_rules_violated(name, suffix)
         or _has_control_or_format_char(name)
-        or nfkc != unicodedata.normalize("NFC", name)
+        or _has_width_form_char(name)
         or _name_rules_violated(nfkc, suffix)
     ):
         raise _outside("Nome de arquivo do vault inválido.")

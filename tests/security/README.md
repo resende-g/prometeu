@@ -82,8 +82,9 @@ Os 8 achados de `test_seg_caminhos.py` (A1) apontavam `check_name`
 
 **Resolvido na tarefa G0** (commit `fix(vault): check_name recusa controle, formato e Unicode de
 compatibilidade`, na branch `feat/grafo-sinapses`; `git log --grep "check_name recusa"` dá o
-hash): `check_name` agora recusa qualquer caractere de categoria `C*` e `Zl`/`Zp`, recusa nomes em
-que `NFKC(nome) != NFC(nome)` (acento em NFD continua aceito) e aplica as regras antigas também à
+hash): `check_name` agora recusa qualquer caractere de categoria `C*` e `Zl`/`Zp`, recusa nomes com
+caracteres das formas de largura total/meia largura (U+FF00–U+FFEF) ou U+3000/U+3002 (acento em
+NFD, `º`/`ª`, ligaduras e sobrescritos continuam aceitos; tarefa G0-r1) e aplica as regras antigas também à
 forma NFKC. O nome nunca é normalizado nem renomeado; mesmo código (`VAULT_PATH_OUTSIDE`) e mesma
 mensagem. Os 8 `xfail` de achado foram removidos e os testes passam como normais; a cobertura nova
 está em `tests/unit/test_vault_nomes_unicode.py`.
