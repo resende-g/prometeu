@@ -7,6 +7,7 @@ Origin diferente → 403; Content-Type diferente de application/octet-stream no 
 from pathlib import Path
 
 import pytest
+from seg_apoio import requisitar, servidor_web
 
 
 def _import_web_api():
@@ -110,3 +111,46 @@ class TestWebUploadCSRF:
             )
         assert caught.value.status == 411
         assert caught.value.codigo == "WEB_REQUEST_INVALID"
+
+
+class TestWebCSRFEmHttp:
+    """``Origin`` de outra origem é 403 ``WEB_ORIGIN_INVALID`` (HTTP real)."""
+
+    @pytest.mark.xfail(strict=True, reason="gate I: I5/I11 Origin diferente vira 403 em HTTP")
+    @pytest.mark.parametrize(
+        "origem",
+        ["http://evil.example", "http://localhost:80", "null", "https://127.0.0.1", "file://"],
+        ids=["outro_dominio", "localhost", "null", "https", "file"],
+    )
+    def test_origin_de_outra_origem_e_403(self, tmp_path: Path, origem: str) -> None:
+        with servidor_web(tmp_path) as servidor:
+            propria = f"http://127.0.0.1:{servidor.porta}"
+            recusada = requisitar(servidor, "GET", "/api/config", cabecalhos={"Origin": origem})
+            aceita = requisitar(servidor, "GET", "/api/config", cabecalhos={"Origin": propria})
+            sem_origin = requisitar(servidor, "GET", "/api/config")
+
+        assert recusada.status == 403
+        assert recusada.json()["codigo"] == "WEB_ORIGIN_INVALID"
+        assert aceita.status == 200
+        assert sem_origin.status == 200  # cliente que não é navegador não envia Origin
+
+    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload com Content-Type errado é 415")
+    @pytest.mark.parametrize(
+        "tipo",
+        ["multipart/form-data; boundary=x", "application/x-www-form-urlencoded", "text/plain"],
+        ids=["multipart", "formulario", "texto"],
+    )
+    def test_upload_com_content_type_de_formulario_e_415_sem_ler_o_corpo(
+        self, tmp_path: Path, tipo: str
+    ) -> None:
+        with servidor_web(tmp_path) as servidor:
+            resposta = requisitar(
+                servidor,
+                "POST",
+                "/api/upload",
+                cabecalhos={"Content-Type": tipo, "X-Prometeu-Nome": "a.pdf"},
+                corpo=b"%PDF-1.4",
+            )
+
+        assert resposta.status == 415
+        assert resposta.json()["codigo"] == "WEB_REQUEST_INVALID"

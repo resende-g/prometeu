@@ -185,7 +185,7 @@ class TestIndexadorNaoSegueLinks:
         _criar_symlink(vault / "prometeu" / "documentos" / "link.md", fora / "secreta.md")
         # indexar_vault não deve seguir o link e não deve indexar a nota fora
         avisos = indexar_vault(vault)
-        codigos = [a.codigo for a in avisos]
+        codigos = [a.code for a in avisos]
         assert "INDEX_NOTE_SKIPPED" in codigos
 
     @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador varre sem seguir links")
@@ -210,7 +210,7 @@ class TestIndexadorNaoSegueLinks:
             pytest.skip("não foi possível criar a junção")
         try:
             avisos = indexar_vault(vault)
-            codigos = [a.codigo for a in avisos]
+            codigos = [a.code for a in avisos]
             assert "INDEX_NOTE_SKIPPED" in codigos
         finally:
             with suppress(OSError):
@@ -232,5 +232,5 @@ class TestIndexadorNaoSegueLinks:
         fora.mkdir()
         _criar_symlink(vault / "prometeu" / "documentos" / "link_ruim.md", fora / "inexistente.md")
         avisos = indexar_vault(vault)
-        codigos = [a.codigo for a in avisos]
+        codigos = [a.code for a in avisos]
         assert "INDEX_NOTE_SKIPPED" in codigos

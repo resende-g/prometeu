@@ -105,3 +105,69 @@ class TestMcpSomenteLeitura:
         assert not hasattr(consultas, "inserir")
         assert not hasattr(consultas, "atualizar")
         assert not hasattr(consultas, "deletar")
+
+
+class TestMcpCodigosDeDisponibilidade:
+    """``MCP_INGEST_DISABLED`` e ``MCP_UNAVAILABLE``: ``InputError`` (exit 2) com código estável."""
+
+    @pytest.mark.xfail(strict=True, reason="gate H: H7 MCP_INGEST_DISABLED sem --permitir-ingestao")
+    def test_chamar_ingerir_sem_a_opcao_e_isError_MCP_INGEST_DISABLED(self, tmp_path: Path) -> None:
+        import json
+        import subprocess
+        import sys
+
+        from seg_apoio import conversar_mcp, encerrar, vault_sintetico
+
+        vault = vault_sintetico(tmp_path)
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "prometeu", "mcp", "serve", "--vault", str(vault)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            respostas = conversar_mcp(
+                proc,
+                [
+                    ("tools/list", {}),
+                    ("tools/call", {"name": "ingerir", "arguments": {"nome": "a.pdf"}}),
+                ],
+            )
+        finally:
+            encerrar(proc)
+
+        assert "ingerir" not in {f["name"] for f in respostas[1]["result"]["tools"]}
+        resultado = respostas[2]["result"]
+        assert resultado["isError"] is True
+        assert json.loads(resultado["content"][0]["text"])["codigo"] == "MCP_INGEST_DISABLED"
+
+    @pytest.mark.xfail(strict=True, reason="gate H: H2 MCP_UNAVAILABLE sem o extra [mcp]")
+    def test_mcp_serve_sem_o_sdk_sai_com_2_e_MCP_UNAVAILABLE_no_stderr(
+        self, tmp_path: Path
+    ) -> None:
+        import subprocess
+        import sys
+        import textwrap
+
+        from seg_apoio import vault_sintetico
+
+        script = textwrap.dedent(
+            """\
+            import sys
+            sys.modules["mcp"] = None  # `import mcp` passa a falhar, como sem o extra
+            from prometeu.cli import main
+            raise SystemExit(main(["mcp", "serve", "--vault", sys.argv[1]]))
+            """
+        )
+        vault = vault_sintetico(tmp_path)
+
+        resultado = subprocess.run(
+            [sys.executable, "-c", script, str(vault)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+
+        assert resultado.returncode == 2
+        assert "MCP_UNAVAILABLE" in resultado.stderr
+        assert resultado.stdout == ""  # o stdout é do protocolo: nada sai nele

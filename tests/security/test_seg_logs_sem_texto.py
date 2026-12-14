@@ -1,18 +1,40 @@
 """Testes de segurança T17: texto de documento em log.
 
-Logs só com código, contagem, âncora; texto canário no corpus não pode aparecer.
+Logs só com código, contagem, âncora; o texto canário do corpus não pode aparecer.
+
+O canário ``CANARIO_PROMETEU_NAO_VAZA_2026_12_14`` entra num vault sintético (título e corpo
+de uma nota de documento, corpo de uma nota do usuário, alvo de um wikilink quebrado e uma
+nota que não é UTF-8) e é passado por indexador, consultas, MCP e web. Afirma-se a ausência
+dele em stdout, stderr, registros de ``logging`` (nível DEBUG) e na tabela ``diagnosticos``.
+
+No MCP, o stdout carrega o resultado das ferramentas (dado do vault, por desenho): ali só se
+exige que a resposta de **erro** não repita o texto da requisição.
 """
 
 import logging
+import sqlite3
+import subprocess
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from io import StringIO
 from pathlib import Path
 
 import pytest
+from seg_apoio import (
+    CANARIO,
+    conversar_mcp,
+    encerrar,
+    escrever_nota_usuario,
+    linhas_jsonrpc_restantes,
+    requisitar,
+    servidor_web,
+    vault_sintetico,
+)
 from tests.support.pdf import TextLine, write_pdf
 
 from prometeu.application.ingest import IngestPipeline
+from prometeu.document.contracts import InputError
 from prometeu.document.ingest import IngestRequest, IngestResult, IngestStatus
 
 
@@ -38,6 +60,26 @@ def _pdf_com_canario(pasta: Path, canario: str) -> Path:
         [[TextLine("Capítulo 1", 72, 770, 20, bold=True), TextLine(canario, 72, 730)]],
         {"Title": "Obra"},
     )
+
+
+def _vault_hostil_com_canario(tmp_path: Path) -> Path:
+    """Vault com o canário em dado válido e em situações que geram diagnósticos."""
+    vault = vault_sintetico(tmp_path, canario=True)
+    escrever_nota_usuario(vault, "Link quebrado.md", f"Veja [[Alvo inexistente {CANARIO}]].\n")
+    (vault / "Nao utf8.md").write_bytes(b"\xff\xfe# " + CANARIO.encode() + b"\n")
+    return vault
+
+
+def _textos_dos_diagnosticos(db: Path) -> tuple[set[str], str]:
+    """(códigos, texto concatenado de todas as colunas) da tabela ``diagnosticos``."""
+    conexao = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+    try:
+        linhas = conexao.execute(
+            "SELECT codigo, severidade, ancora, contagem FROM diagnosticos"
+        ).fetchall()
+    finally:
+        conexao.close()
+    return {linha[0] for linha in linhas}, " ".join(str(c) for linha in linhas for c in linha)
 
 
 class TestLogsSemTextoDocumento:
@@ -96,64 +138,142 @@ class TestLogsSemTextoDocumento:
         assert segredo not in str(caught.value)
 
 
-class TestLogsSegurosMCP:
-    """MCP (gate H): logs no stderr, sem texto de documento."""
+class TestLogsSegurosIndexadorEConsultas:
+    """Indexador e consultas (gate G): o canário passa pelo código e não sai em log."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 logs só no stderr")
-    def test_mcp_logs_apenas_stderr(self, tmp_path: Path) -> None:
-        # captura stderr
-        import sys
+    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador não loga texto de documento")
+    def test_indexador_nao_vaza_canario(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+    ) -> None:
+        from prometeu.graph.indexer import indexar_vault
 
-        from prometeu.mcp.server import ServidorMCP
+        vault = _vault_hostil_com_canario(tmp_path)
+        caplog.set_level(logging.DEBUG)
 
-        old_stderr = sys.stderr
-        sys.stderr = StringIO()
+        avisos = indexar_vault(vault)
+
+        db = vault / ".prometeu" / "indice.sqlite"
+        codigos, texto_diagnosticos = _textos_dos_diagnosticos(db)
+        assert {"LINK_TARGET_MISSING", "INDEX_NOTE_SKIPPED"} <= codigos  # o canário foi exercitado
+        conexao = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
         try:
-            servidor = ServidorMCP(vault=tmp_path / "vault")
-            servidor.inicializar()
-            sys.stderr.getvalue()
-            # não deve haver logs em stdout
-            assert True  # servidor roda em stderr
+            titulo = conexao.execute("SELECT titulo FROM nos WHERE id = 'doc-11111111'").fetchone()
         finally:
-            sys.stderr = old_stderr
+            conexao.close()
+        assert CANARIO in titulo[0]  # chegou ao índice como dado
+        saida = capfd.readouterr()
+        for texto in (caplog.text, saida.out, saida.err, texto_diagnosticos, repr(avisos)):
+            assert CANARIO not in texto
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H3/H4 ferramentas não logam texto")
-    def test_mcp_ferramentas_nao_logam_conteudo(self, tmp_path: Path) -> None:
+    @pytest.mark.xfail(strict=True, reason="gate G: G12 consultas não logam nem ecoam texto")
+    def test_consultas_nao_vazam_canario_em_log_nem_em_erro(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+    ) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-        from prometeu.graph.store import criar_esquema
-        from prometeu.mcp.tools.leitura import buscar
+        from prometeu.graph.indexer import indexar_vault
 
-        db = tmp_path / "indice.sqlite"
-        criar_esquema(db)
-        consultas = ConsultasSQLite(db)
-        consultas.inserir_nota_teste(
-            id="doc-1",
-            titulo="Título Normal",
-            trechos=("SEGREDO-NO-TRECHO",),
-        )
+        vault = _vault_hostil_com_canario(tmp_path)
+        indexar_vault(vault)
+        caplog.set_level(logging.DEBUG)
+        consultas = ConsultasSQLite(vault / ".prometeu" / "indice.sqlite")
 
-        import sys
+        encontrados = consultas.buscar(CANARIO, limite=10)
+        assert encontrados.itens  # o canário é dado legítimo na resposta de sucesso
+        consultas.ler_nota("doc-11111111")
+        consultas.vizinhanca("doc-11111111", saltos=1)
+        mensagens: list[str] = []
+        for chamada in (
+            lambda: consultas.ler_nota(f"doc-{CANARIO}"),  # id malformado
+            lambda: consultas.vizinhanca(f"x'{CANARIO}", saltos=1),
+            lambda: consultas.buscar("a", cursor=CANARIO),  # cursor ilegível
+        ):
+            with pytest.raises(InputError) as caught:
+                chamada()
+            mensagens.append(str(caught.value))
 
-        old_stderr = sys.stderr
-        sys.stderr = StringIO()
+        saida = capfd.readouterr()
+        for texto in (caplog.text, saida.out, saida.err, *mensagens):
+            assert CANARIO not in texto
+
+
+class TestLogsSegurosMCP:
+    """MCP (gate H): logs só no stderr e sem texto de documento."""
+
+    @pytest.mark.xfail(strict=True, reason="gate H: H2 MCP não loga texto de documento")
+    def test_mcp_nao_vaza_canario_em_stderr_nem_em_resposta_de_erro(self, tmp_path: Path) -> None:
+        vault = _vault_hostil_com_canario(tmp_path)
+        arquivo_stderr = tmp_path / "stderr.log"  # arquivo, não pipe: sem risco de travar cheio
+        with arquivo_stderr.open("wb") as stderr_do_filho:
+            proc = subprocess.Popen(
+                [sys.executable, "-m", "prometeu", "mcp", "serve", "--vault", str(vault)],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=stderr_do_filho,
+            )
         try:
-            buscar(consultas, consulta="SEGREDO", limite=10)
-            logs = sys.stderr.getvalue()
-            assert "SEGREDO-NO-TRECHO" not in logs
+            respostas = conversar_mcp(
+                proc,
+                [
+                    ("tools/call", {"name": "buscar", "arguments": {"consulta": CANARIO}}),
+                    ("tools/call", {"name": "ler_nota", "arguments": {"id": f"doc-{CANARIO}"}}),
+                    (
+                        "tools/call",
+                        {"name": "buscar", "arguments": {"consulta": "a", "cursor": CANARIO}},
+                    ),
+                ],
+            )
+            assert proc.stdin is not None
+            proc.stdin.close()
+            linhas_jsonrpc_restantes(proc)
         finally:
-            sys.stderr = old_stderr
+            encerrar(proc)
+        stderr = arquivo_stderr.read_bytes()
+
+        sucesso, erro_id, erro_cursor = respostas[1:]
+        assert sucesso["result"].get("isError") is not True
+        for erro in (erro_id, erro_cursor):
+            assert erro["result"]["isError"] is True
+            assert CANARIO not in str(erro)
+        assert CANARIO.encode() not in stderr
 
 
 class TestLogsSegurosWeb:
-    """Web (gate I): erros HTTP sem texto de documento."""
+    """Web (gate I): erros HTTP e log de acesso sem texto de documento."""
 
     @pytest.mark.xfail(strict=True, reason="gate I: I5 erro HTTP só com código e mensagem fixa")
-    def test_erro_http_nao_contem_texto_documento(self) -> None:
-        from prometeu.web.api import formatar_erro_http
-
-        # exceção inesperada cuja mensagem carrega texto de documento: o corpo HTTP só pode
-        # ter código estável e mensagem fixa
-        corpo = formatar_erro_http(ValueError("SEGREDO-NO-TRECHO canario"))
-        assert "SEGREDO" not in str(corpo)
-        assert "canario" not in str(corpo).lower()
-        assert "codigo" in str(corpo)
+    def test_erro_http_e_log_nao_contem_canario(
+        self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
+    ) -> None:
+        caplog.set_level(logging.DEBUG)
+        with servidor_web(tmp_path, indexar=True, canario=True) as servidor:
+            respostas = [
+                requisitar(servidor, "GET", f"/api/buscar?q={CANARIO}&cursor={CANARIO}"),
+                requisitar(servidor, "GET", f"/api/no/doc-{CANARIO}"),
+                requisitar(servidor, "GET", "/api/no/doc-deadbeef"),
+                requisitar(servidor, "GET", f"/api/anexo/{CANARIO}/{CANARIO}.png"),
+                requisitar(
+                    servidor,
+                    "GET",
+                    "/api/config",
+                    cabecalhos={"X-Prometeu-Token": CANARIO},
+                    token=False,
+                ),
+                requisitar(
+                    servidor,
+                    "POST",
+                    "/api/upload",
+                    cabecalhos={
+                        "Content-Type": "application/octet-stream",
+                        "X-Prometeu-Nome": f"{CANARIO}.pdf",
+                    },
+                    corpo=f"{CANARIO} nao e um documento".encode(),
+                ),
+            ]
+        for resposta in respostas:
+            assert 400 <= resposta.status < 500
+            corpo = resposta.json()
+            assert set(corpo) == {"codigo", "mensagem"}  # sem pilha e sem eco
+            assert CANARIO not in resposta.corpo.decode("utf-8")
+        saida = capfd.readouterr()
+        for texto in (caplog.text, saida.out, saida.err):
+            assert CANARIO not in texto

@@ -5,14 +5,24 @@ Códigos esperados: ZIP_LIMIT, XML_DTD_FORBIDDEN, XML_MALFORMED, XML_LIMIT,
 EPUB_MALFORMED, DOCX_MALFORMED.
 """
 
+import json
+import subprocess
+import sys
+import time
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
+from seg_apoio import conversar_mcp, encerrar, requisitar, servidor_web, vault_sintetico
 from tests.support import archive, docx, epub
 
+from prometeu.application.ingest import IngestPipeline
 from prometeu.conversion.safe_xml import parse_xml
 from prometeu.conversion.safe_zip import SafeZip, ZipLimits
 from prometeu.document.contracts import ExtractionError
+from prometeu.document.ingest import IngestRequest, IngestStatus
+from prometeu.vault.layout import VaultLayout
 
 
 class TestZipHostilJaValeHoje:
@@ -233,43 +243,136 @@ class TestDocxHostil:
     # tests/unit/test_docx_reader_attacks.py::test_the_macro_part_is_never_read.
 
 
+class TestPipelineRecusaZipCruEEmbrulhoHostil:
+    """O pipeline de ingestão (gate F) é o que MCP e web reutilizam: contratos que já valem."""
+
+    def test_zip_cru_nao_e_formato_aceito(self, tmp_path: Path) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        zip_limpo = archive.write_zip(tmp_path / "pacote.zip", [("a.txt", b"x")])
+
+        arquivo = IngestPipeline().run(IngestRequest((zip_limpo,), vault)).files[0]
+
+        assert arquivo.status is IngestStatus.FAILED
+        assert arquivo.code == "INPUT_FORMAT_UNKNOWN"  # recusa por formato, não por ZIP_LIMIT
+
+    @pytest.mark.parametrize(
+        ("nome", "gerar"),
+        [
+            ("bomba.epub", lambda p: epub.write_hostile_epub(p, "zip_bomb")),
+            ("bomba.docx", lambda p: docx.write_hostile_docx(p, "zip_bomb")),
+            ("dtd.epub", lambda p: epub.write_hostile_epub(p, "dtd")),
+        ],
+    )
+    def test_epub_e_docx_hostis_falham_sem_escrever_nada(
+        self, tmp_path: Path, nome: str, gerar: Callable[[Path], Path]
+    ) -> None:
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        hostil = gerar(tmp_path / nome)
+
+        arquivo = IngestPipeline().run(IngestRequest((hostil,), vault)).files[0]
+
+        assert arquivo.status is IngestStatus.FAILED
+        assert arquivo.code in {"ZIP_LIMIT", "XML_DTD_FORBIDDEN", "EPUB_MALFORMED"}
+        assert not (tmp_path / "fora.txt").exists() and not (tmp_path / "evil.txt").exists()
+        assert not list((vault / "prometeu" / "documentos").glob("*.md"))
+
+
+def _aguardar_ingestao(servidor: Any, id_: str, prazo_s: float = 30.0) -> dict[str, Any]:
+    fim = time.monotonic() + prazo_s
+    while time.monotonic() < fim:
+        resposta = requisitar(servidor, "GET", f"/api/ingestoes/{id_}")
+        estado = resposta.json()
+        if estado["estado"] in ("concluida", "falhou"):
+            return estado
+        time.sleep(0.1)
+    raise AssertionError(f"a ingestão {id_} não terminou em {prazo_s} s")
+
+
 class TestUploadHostilMCPWeb:
-    """Upload via MCP (gate H) e Web (gate I) depositam em _entrada/ e usam SafeZip/XML."""
+    """Upload via MCP (gate H) e Web (gate I): depositam em ``_entrada/`` e usam o pipeline.
+
+    ZIP hostil entra como EPUB/DOCX hostil (os geradores de ``tests/support``): um ``.zip`` cru
+    nunca é formato aceito e é recusado por formato (MCP: ``INPUT_FORMAT_UNKNOWN``; web: 415).
+    """
 
     @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir MCP usa IngestPipeline")
-    def test_mcp_ingerir_deposita_em_entrada_e_valida_zip(self, tmp_path: Path) -> None:
-        from prometeu.mcp.tools.ingestao import ingerir_arquivo
+    def test_mcp_ingerir_epub_hostil_falha_com_ZIP_LIMIT_e_nao_escreve_nota(
+        self, tmp_path: Path
+    ) -> None:
+        vault = vault_sintetico(tmp_path)
+        epub.write_hostile_epub(VaultLayout(vault).entrada_path("bomba.epub"), "zip_bomb")
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "prometeu", "mcp", "serve", "--vault", str(vault)]
+            + ["--permitir-ingestao"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            respostas = conversar_mcp(
+                proc,
+                [("tools/call", {"name": "ingerir", "arguments": {"nome": "bomba.epub"}})],
+                prazo_s=30.0,
+            )
+        finally:
+            encerrar(proc)
 
-        from prometeu.vault.layout import VaultLayout
+        corpo = json.loads(respostas[1]["result"]["content"][0]["text"])
+        assert corpo["codigo"] == "ZIP_LIMIT"
+        assert corpo.get("nota") is None
+        notas = [p.name for p in (vault / "prometeu" / "documentos").glob("*.md")]
+        assert notas == ["doc-11111111.md"]  # só a nota-sentinela do vault sintético
 
-        vault = tmp_path / "vault"
-        vault.mkdir()
-        layout = VaultLayout(vault)
-        layout.ensure()
-        # arquivo ZIP hostil em _entrada/
-        entrada = layout.entrada_path("bomba.zip")
-        entrada.parent.mkdir(parents=True, exist_ok=True)
-        archive.write_zip(entrada, [("../fora.txt", b"x")])
+    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir MCP recusa .zip cru por formato")
+    def test_mcp_ingerir_zip_cru_e_recusado_por_formato(self, tmp_path: Path) -> None:
+        vault = vault_sintetico(tmp_path)
+        archive.write_zip(VaultLayout(vault).entrada_path("pacote.zip"), [("a.txt", b"x")])
+        proc = subprocess.Popen(
+            [sys.executable, "-m", "prometeu", "mcp", "serve", "--vault", str(vault)]
+            + ["--permitir-ingestao"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            respostas = conversar_mcp(
+                proc,
+                [("tools/call", {"name": "ingerir", "arguments": {"nome": "pacote.zip"}})],
+                prazo_s=30.0,
+            )
+        finally:
+            encerrar(proc)
 
-        with pytest.raises(ExtractionError) as caught:
-            ingerir_arquivo("bomba.zip", vault)
-        assert caught.value.code == "ZIP_LIMIT"
+        corpo = json.loads(respostas[1]["result"]["content"][0]["text"])
+        assert corpo["codigo"] == "INPUT_FORMAT_UNKNOWN"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload valida formato por conteúdo")
-    def test_web_upload_recusa_zip_hostil_antes_de_ler(self, tmp_path: Path) -> None:
-        from prometeu.web.api import validar_e_processar_upload
+    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload de EPUB hostil falha com ZIP_LIMIT")
+    def test_web_upload_epub_hostil_e_aceito_para_ingestao_e_falha_com_ZIP_LIMIT(
+        self, tmp_path: Path
+    ) -> None:
+        bomba = epub.write_hostile_epub(tmp_path / "bomba.epub", "zip_bomb").read_bytes()
+        cabecalhos = {"Content-Type": "application/octet-stream", "X-Prometeu-Nome": "bomba.epub"}
 
-        vault = tmp_path / "vault"
-        vault.mkdir()
-        # cria bytes de ZIP hostil
-        import io
+        with servidor_web(tmp_path) as servidor:
+            envio = requisitar(servidor, "POST", "/api/upload", cabecalhos=cabecalhos, corpo=bomba)
+            assert envio.status == 202
+            estado = _aguardar_ingestao(servidor, envio.json()["id"])
 
-        io.BytesIO()
-        # write_zip para arquivo temporário e lê bytes
-        temp_path = tmp_path / "temp.zip"
-        archive.write_zip(temp_path, [("../fora.txt", b"x")])
-        zip_hostil = temp_path.read_bytes()
+        assert estado["estado"] == "falhou"
+        assert estado["codigo"] == "ZIP_LIMIT"
+        assert estado.get("nota") is None
 
-        with pytest.raises(ExtractionError) as caught:
-            validar_e_processar_upload(zip_hostil, "bomba.zip", vault)
-        assert caught.value.code == "ZIP_LIMIT"
+    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload recusa .zip cru com 415")
+    def test_web_upload_zip_cru_e_415_por_formato(self, tmp_path: Path) -> None:
+        zip_cru = archive.write_zip(tmp_path / "pacote.zip", [("a.txt", b"x")]).read_bytes()
+        cabecalhos = {"Content-Type": "application/octet-stream", "X-Prometeu-Nome": "pacote.zip"}
+
+        with servidor_web(tmp_path) as servidor:
+            resposta = requisitar(
+                servidor, "POST", "/api/upload", cabecalhos=cabecalhos, corpo=zip_cru
+            )
+
+        assert resposta.status == 415
+        assert resposta.json()["codigo"] == "WEB_REQUEST_INVALID"

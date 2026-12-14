@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import pytest
+from seg_apoio import escrever_nota_usuario, vault_sintetico
 
 from prometeu.document.contracts import InputError
 from prometeu.vault.layout import VaultLayout, check_name
@@ -240,3 +241,61 @@ class TestCaminhosWeb:
         with pytest.raises(InputError) as caught:
             validar_nome_anexo("doc", "CON.png")
         assert caught.value.code == "WEB_REQUEST_INVALID"
+
+
+class TestCaminhosWikilink:
+    """Wikilink é dado: só resolve contra ``arquivos`` do índice, nunca contra o disco (G)."""
+
+    @pytest.mark.xfail(strict=True, reason="gate G: G10 wikilink só resolve contra arquivos")
+    @pytest.mark.parametrize(
+        "alvo",
+        ["../../fora", "/etc/passwd", "C:\\Windows\\win.ini", "..\\..\\x", "a/../../b"],
+        ids=["relativo", "absoluto", "unidade", "barra_invertida", "meio_do_caminho"],
+    )
+    def test_wikilink_para_caminho_externo_nao_liga_e_avisa(
+        self, tmp_path: Path, alvo: str
+    ) -> None:
+        import sqlite3
+
+        from prometeu.graph.indexer import indexar_vault
+
+        vault = vault_sintetico(tmp_path)
+        escrever_nota_usuario(vault, "Origem.md", f"Texto com [[{alvo}]] e fim.\n")
+
+        avisos = indexar_vault(vault)
+
+        db = vault / ".prometeu" / "indice.sqlite"
+        conexao = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+        try:
+            ligacoes = conexao.execute("SELECT COUNT(*) FROM arestas WHERE tipo = 'linka'")
+            assert ligacoes.fetchone()[0] == 1  # só o [[Minha nota]] legítimo do vault sintético
+        finally:
+            conexao.close()
+        assert [a.code for a in avisos].count("LINK_TARGET_MISSING") >= 1
+        assert not any(
+            alvo.replace("\\", "/") in str(a.message) for a in avisos
+        )  # a mensagem não ecoa o alvo
+
+    @pytest.mark.xfail(strict=True, reason="gate G: G10 LINK_TARGET_AMBIGUOUS")
+    def test_wikilink_ambiguo_nao_liga_e_avisa_LINK_TARGET_AMBIGUOUS(self, tmp_path: Path) -> None:
+        import sqlite3
+
+        from prometeu.graph.indexer import indexar_vault
+
+        vault = tmp_path / "vault"
+        vault.mkdir()
+        VaultLayout(vault).ensure()
+        escrever_nota_usuario(vault, "A/Mesmo nome.md", "Primeira.\n")
+        escrever_nota_usuario(vault, "B/Mesmo nome.md", "Segunda.\n")
+        escrever_nota_usuario(vault, "Origem.md", "Veja [[Mesmo nome]].\n")
+
+        avisos = indexar_vault(vault)
+
+        db = vault / ".prometeu" / "indice.sqlite"
+        conexao = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+        try:
+            ligacoes = conexao.execute("SELECT COUNT(*) FROM arestas WHERE tipo = 'linka'")
+            assert ligacoes.fetchone()[0] == 0  # ambíguo não liga (como no Obsidian)
+        finally:
+            conexao.close()
+        assert [a.code for a in avisos].count("LINK_TARGET_AMBIGUOUS") == 1

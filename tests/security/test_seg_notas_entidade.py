@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
+from seg_apoio import vault_sintetico
 from tests.support.semantic import rich_document
 
 from prometeu.document.contracts import VaultConflictError
@@ -124,7 +125,7 @@ class TestNotasEntidadeIdDuplicado:
         )
 
         avisos = indexar_vault(vault)
-        codigos = [a.codigo for a in avisos]
+        codigos = [a.code for a in avisos]
         assert "INDEX_ID_DUPLICATE" in codigos
 
 
@@ -161,5 +162,37 @@ class TestNotasEntidadeEditadaNaoReescrita:
 
         # reindexa
         avisos = indexar_vault(vault)
-        codigos = [a.codigo for a in avisos]
+        codigos = [a.code for a in avisos]
         assert "INDEX_ENTITY_NOTE_EDITED" in codigos
+
+
+class TestNotasEntidadeOrfa:
+    """Nota de entidade sem citações (P8): nunca apagada, regenerada vazia e com aviso."""
+
+    @pytest.mark.xfail(strict=True, reason="gate G: G11 INDEX_ENTITY_ORPHAN nunca apaga a nota")
+    def test_entidade_sem_citacoes_nao_e_apagada_e_avisa(self, tmp_path: Path) -> None:
+        import sqlite3
+
+        from prometeu.graph.indexer import indexar_vault
+
+        vault = vault_sintetico(tmp_path)  # o documento cita o art. 7º da Lei 13.709/2018
+        indexar_vault(vault)
+        nota_entidade = vault / "prometeu" / "normas" / "lei-13709-2018-art-7.md"
+        assert nota_entidade.is_file()
+        assert "doc-11111111" in nota_entidade.read_text(encoding="utf-8")  # "Citado em"
+
+        (vault / "prometeu" / "documentos" / "doc-11111111.md").unlink()
+        avisos = indexar_vault(vault)
+
+        assert [a.code for a in avisos].count("INDEX_ENTITY_ORPHAN") == 1
+        assert nota_entidade.is_file()  # nunca apagada
+        assert "doc-11111111" not in nota_entidade.read_text(encoding="utf-8")  # sem citações
+        db = vault / ".prometeu" / "indice.sqlite"
+        conexao = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+        try:
+            nos = conexao.execute(
+                "SELECT COUNT(*) FROM nos WHERE id = 'norma-lei-13709-2018-art-7'"
+            )
+            assert nos.fetchone()[0] == 0  # o nó some do índice
+        finally:
+            conexao.close()
