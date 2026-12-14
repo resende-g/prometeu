@@ -14,11 +14,13 @@ Garantias, em ordem de importância:
   sentinela falsa (a real apagada e outra escrita adiante) nunca faz perder texto.
 * **Nada é sobrescrito às cegas.** A nota nova entra por ``os.link`` (falha se já existe). A
   atualização prende o arquivo atual com um hardlink em ``.prometeu/``, confere que são os
-  bytes que serviram de base, faz o ``os.replace`` e confere de novo, pelo hardlink (que
-  segue apontando para o arquivo antigo), que ninguém gravou nele no meio: se gravou, o texto
-  é copiado para ``.prometeu/backup/`` e o merge é refeito a partir dele. **Janela que
-  resta:** um editor que troque o arquivo por ``rename`` (e não grave nele) exatamente entre
-  o hardlink e o ``replace``; o POSIX não tem compare-and-swap.
+  bytes que serviram de base, confere (a cada tentativa) que o nome ainda é o arquivo do
+  hardlink — um editor que salva por ``rename`` força nova decisão —, faz o ``os.replace``
+  e confere de novo, pelo hardlink (que segue apontando para o arquivo antigo), que ninguém
+  gravou nele no meio: se gravou, o texto é copiado para ``.prometeu/backup/`` e o merge é
+  refeito a partir dele. **Janelas que restam** (não há compare-and-swap de arquivo): um
+  ``rename`` entre a última checagem de identidade e o ``replace``; uma gravação no lugar
+  depois da releitura final.
 * **Atômica.** O conteúdo vai para um temporário na mesma pasta, com ``fsync``, com o modo
   do arquivo antigo; o destino nunca fica pela metade. O temporário é sempre removido (uma
   falha ao removê-lo nunca esconde o erro de verdade) e os órfãos de processos mortos são
@@ -42,7 +44,7 @@ import secrets
 import stat
 import sys
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -540,12 +542,29 @@ def _publish_attachments(layout: VaultLayout, note: NotaMarkdown, staging: Path)
 # --- nota --------------------------------------------------------------------------------
 
 
-def _replace_with_retry(folder: _Pinned, temporary: str, name: str) -> None:
-    """No Windows o Obsidian pode estar com o arquivo aberto: recuo exponencial, ~2 s."""
+def _same_file(folder: _Pinned, name: str, index: _Pinned, held: str) -> bool:
+    """``name`` ainda é o arquivo que o hardlink ``held`` guarda? Um editor que salva por
+    rename troca o arquivo do nome; sem esta checagem a troca seguinte apagaria o texto.
+    Sistema de arquivos sem identidade (``st_ino`` 0) não tem como responder: segue."""
+    current, guarded = folder.lstat(name), index.lstat(held)
+    if current is None or guarded is None:
+        return False
+    if not guarded.st_ino:
+        return True
+    return (current.st_dev, current.st_ino) == (guarded.st_dev, guarded.st_ino)
+
+
+def _replace_with_retry(
+    folder: _Pinned, temporary: str, name: str, unchanged: Callable[[], bool]
+) -> bool:
+    """No Windows o Obsidian pode estar com o arquivo aberto: recuo exponencial, ~2 s.
+    ``False`` (nada trocado) se ``unchanged`` disser que o destino mudou antes da troca."""
     for attempt in range(_REPLACE_ATTEMPTS):
+        if not unchanged():
+            return False
         try:
             folder.replace(temporary, name)
-            return
+            return True
         except PermissionError as error:
             if folder.is_read_only(name):
                 raise _read_only() from error
@@ -554,6 +573,7 @@ def _replace_with_retry(folder: _Pinned, temporary: str, name: str) -> None:
                     _LOCKED, "A nota está aberta em outro programa; feche-a e tente de novo."
                 ) from error
             time.sleep(_REPLACE_DELAY * 2**attempt)
+    return False  # inalcançável: a última tentativa devolve ou levanta
 
 
 def _read_only() -> VaultConflictError:
@@ -708,7 +728,10 @@ def _commit(
         try:
             if plan.backup:
                 backups.append(_save_backup(layout, name, plan.existing))
-            _replace_with_retry(folder, temporary, name)
+            if not _replace_with_retry(
+                folder, temporary, name, lambda: _same_file(folder, name, index, held)
+            ):
+                return "redecide"
         finally:
             folder.discard(temporary)
         folder.sync()
