@@ -314,6 +314,9 @@ def test_incremental_igual_do_zero(tmp_path: Path, seed: int = 42) -> None:
 
 ### 6.2 Dump Canônico
 
+Regra única definida em `arquitetura.md` §5 ("Invariante"): chaves substitutas trocadas
+pela chave natural; `meta.atualizado_em` e `meta.geracao` fora. O que segue detalha.
+
 - Todas as tabelas **exceto**: `rid` (rowid do FTS), `id` autoincremento (`arquivos.id`), `atualizado_em` (meta).
 - Linhas ordenadas por PK (ou por todas as colunas se sem PK).
 - Serialização: JSON canônico (`sort_keys=True`, `separators=(",", ":")`, `ensure_ascii=False`).
@@ -323,7 +326,7 @@ def test_incremental_igual_do_zero(tmp_path: Path, seed: int = 42) -> None:
 | Campo | Fora? | Por Quê |
 |-------|-------|---------|
 | `rid` (FTS rowid) | Sim | Implementação interna do FTS5; não é dado do domínio. |
-| `arquivos.id` (autoincremento) | Sim | Ordem de inserção pode variar; o que importa é `caminho` + `sha256`. |
+| `arquivos.id`, `arestas.id` e FKs `arquivo_id` | Trocados pela chave natural | Ordem de inserção varia; `arquivo_id` vira o caminho do arquivo e a aresta é identificada por `(origem, destino, tipo, arquivo, ancora, inicio, fim, regra)`. |
 | `meta.atualizado_em` | Sim | Timestamp da última escrita; irrelevante para equivalência semântica. |
 | `meta.geracao` | Sim | Conta as passadas do indexador: o incremental passou várias vezes, o do zero uma. |
 
@@ -495,6 +498,8 @@ Base: 1414 passam, 15 pulados.
 | T19 — ReDoS / nota gigante | `test_seg_redos_regras.py` | ❌ `xfail(strict=True, reason="gate G: G2/G3-G8 expressões lineares + tetos")` |
 | T20 — Cursor adulterado | `test_seg_cursor.py` | ❌ `xfail(strict=True, reason="gate H/I: H3/I6 cursor base64url JSON validado campo a campo")` |
 | T21 — Log no stdout corrompe MCP | `test_seg_mcp_stdout.py` | ❌ `xfail(strict=True, reason="gate H: H2 logs só stderr + teste cliente real")` |
+| T22 — Travessia/link em `/assets` e `/api/anexo` | `test_seg_web_estaticos.py` | ❌ `xfail(strict=True, reason="gate I: I5 estáticos por tabela fixa, anexo contido")` |
+| T23 — Slowloris, conexões, `Transfer-Encoding` | `test_seg_web_conexoes.py` | ❌ `xfail(strict=True, reason="gate I: I5 prazos e limites de conexão")` |
 
 ### 10.2 Convenção de Import Tardio
 

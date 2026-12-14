@@ -148,6 +148,19 @@ O parser reaproveita `markdown.frontmatter.parse_tolerant` e a lógica de "deses
 validador. Recebe **bytes já lidos** (o indexador lê com limite) e nunca abre arquivo.
 Valida: UTF-8, tamanho, número de trechos/links (`LimitesIndice`), âncoras únicas.
 
+Valores padrão de `LimitesIndice` (proposta, parte de P9; exceder é determinístico):
+
+| Limite | Padrão | Ao exceder |
+| --- | --- | --- |
+| `max_nota_bytes` | 4 MiB (o gate F gera notas bem menores) | nota não indexada, aviso `INDEX_LIMIT` |
+| `max_trechos` por nota | 20.000 | idem |
+| `max_links` por nota | 5.000 | os primeiros 5.000 na ordem do texto; aviso `INDEX_LIMIT` |
+| `max_ocorrencias` por nota e regra | 10.000 | idem, por regra |
+| `max_titulo` (título/rótulo de nó) | 300 caracteres | cortado em limite de caractere, com `…` |
+| `max_trecho_fts` | 8.000 caracteres por trecho no FTS | cortado; o trecho completo segue no Markdown |
+| "Citado em" por nota de entidade | 500 itens | os 500 primeiros por documento+âncora e a linha "… e mais N" |
+| orçamento de tempo das regras | 2 s por nota | nota não indexada, aviso `INDEX_LIMIT` |
+
 ### 3.3 Grafo → store (`graph/modelo.py`, `graph/regras/`, `graph/store.py`)
 
 ```python
@@ -486,12 +499,17 @@ pegando e soltando a trava **por passada** para não bloquear `index` manual nem
 arquivo só é processado quando `(mtime_ns, tamanho)` fica igual em duas varreduras
 seguidas (escrita em andamento de outro programa). Ctrl+C termina a transação corrente.
 
-**Invariante "incremental == do zero".** `tests/integration/test_indice_equivalencia.py`:
+**Invariante "incremental == do zero".** `tests/integration/test_grafo_indice_equivalencia.py`:
 sequência de operações com semente fixa (criar, editar, renomear, apagar notas; criar a
 nota-alvo de um link quebrado; editar nota de entidade), aplicada a um vault temporário
 com indexação após cada passo; ao fim, um `--rebuild` num vault idêntico. Compara um
-**dump canônico** (todas as tabelas sem `rid`, `id` autoincremento e `atualizado_em`,
-ordenadas, serializadas em JSON canônico) por igualdade de bytes. Roda nos três sistemas.
+**dump canônico** por igualdade de bytes. Regra única (vale para `tdd.md` §6 e para G10):
+chaves substitutas (`arquivos.id`, `arestas.id`, `rid` do FTS, qualquer `INTEGER PRIMARY
+KEY` sem significado) são **trocadas pela chave natural** (`arquivo_id` → caminho do
+arquivo; aresta → `(origem, destino, tipo, arquivo, ancora, inicio, fim, regra)`), e
+`meta.atualizado_em` e `meta.geracao` ficam fora; tudo o mais entra, ordenado pela chave
+natural e serializado em JSON canônico. Assim, IDs diferentes com o mesmo conteúdo não
+acusam diferença, e nenhuma coluna com significado é descartada. Roda nos três sistemas.
 
 **Concorrência.**
 - `ingest` não pega a trava do índice: publica por `os.link`/`os.replace`, então o
@@ -563,6 +581,8 @@ vindo de Z0/Z2 como instrução, caminho, SQL, HTML ou sintaxe de consulta.
 | T19 | D | ReDoS ou nota gigante no parser e nas regras | nota do usuário com milhões de `[` ou `#` | Expressões sem quantificador aninhado; teto de bytes, trechos e links por nota; orçamento de tempo por nota | `test_redos_regras.py` | G |
 | T20 | T | Cursor adulterado | `cursor` no MCP/web | Base64 + JSON validado campo a campo, teto de 512 bytes, vínculo com a consulta | `test_cursor.py` | H, I |
 | T21 | D | Log no stdout corrompe o protocolo MCP | `print` acidental | Logs só em stderr; teste do cliente real falha se stdout tiver lixo | `test_mcp_stdout.py` | H |
+| T22 | I, E | Travessia ou link no que o servidor web entrega | `/assets/<caminho>` (sem token), `/api/anexo/<doc>/<nome>`, `%2e%2e`, `%2f`, `\`, link simbólico ou junção dentro de `web/static/` ou de `prometeu/anexos/` | Estáticos: tabela fixa montada no início a partir do build empacotado (nome → bytes), nada de caminho vindo da URL; anexo: `is_safe_attachment_name`, resolução contra `prometeu/anexos/<doc>/`, recusa de link (`is_link`) e conferência de contenção depois de resolver | `test_seg_web_estaticos.py` (revisão do Kimi) | I |
+| T23 | D | Esgotar o servidor web local | cabeçalhos lentos (slowloris), muitas conexões, `Transfer-Encoding` + `Content-Length`, cabeçalho gigante | Prazo de leitura desde o aceite (10 s para cabeçalhos, 30 s para corpo), no máx. 100 linhas e 16 KiB de cabeçalho, no máx. 8 conexões simultâneas, `Transfer-Encoding` recusado (411/400) e ambíguo recusado (400) | `test_seg_web_conexoes.py` (revisão do Kimi) | I |
 
 ## 7. Desempenho e limites
 
