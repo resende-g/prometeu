@@ -81,15 +81,6 @@ class TestCaminhosVaultLayout:
             "nota\x85.md",  # NEL (Cc fora de C0)
         ],
     )
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "achado: VaultLayout.note_path aceita Cf/Cc fora de C0 em nome de nota "
-            "(layout.py:33 _FORBIDDEN_CHARS só cobre \\x00-\\x1f e \\x7f); nenhum chamador "
-            "atual gera esse nome (slugify é ASCII, exporter.py:118), o risco é dos "
-            "chamadores futuros (entidades G11, ingerir H7, upload I7)"
-        ),
-    )
     def test_note_path_recusa_caracteres_cf_e_cc_no_nome(self, tmp_path: Path, name: str) -> None:
         layout = VaultLayout(tmp_path)
         layout.ensure()
@@ -97,14 +88,6 @@ class TestCaminhosVaultLayout:
             layout.note_path("documentos", name)
         assert caught.value.code == "VAULT_PATH_OUTSIDE"
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "achado: VaultLayout.entrada_path aceita Unicode de largura total em nome "
-            "(layout.py:163-164, check_name sem normalização NFKC); nenhum chamador atual "
-            "o produz, o risco é do ingerir MCP (H7) e do upload web (I7)"
-        ),
-    )
     def test_entrada_path_recusa_unicode_largura_total(self, tmp_path: Path) -> None:
         layout = VaultLayout(tmp_path)
         layout.ensure()
