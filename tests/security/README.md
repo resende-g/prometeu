@@ -21,7 +21,7 @@ do SDK `mcp`).
 | T1 — Caminho com `..`, absoluto, unidade, reservado | `test_seg_caminhos.py` | G, H, I | G2, G10, H7, I7 | 44 | 13 | 0 | 0 |
 | T2 — Link simbólico / junção Windows | `test_seg_links_simbolicos.py` | G | G10 | 5 | 3 | 0 | 5 |
 | T3 — ZIP/XML hostil (upload/MCP) | `test_seg_upload_hostil.py` | H, I | H7, I7 | 31 | 4 | 0 | 0 |
-| T4 — SQL injection no índice | `test_seg_sql_injecao.py` | G, H, I | G9, G12, H3, I6 | 22 | 15 | 0 | 0 |
+| T4 — SQL injection no índice | `test_seg_sql_injecao.py` | G, H, I | G9, G12, H3, I6 | 23 | 14 | 0 | 0 |
 | T5 — Sintaxe FTS5 no MATCH | `test_seg_fts_consulta.py` | G, H, I | G12, H3, I6 | 0 | 30 | 0 | 0 |
 | T6 — Prompt injection via documento → IA | `test_seg_mcp_injecao.py` | H, I | H3, H4, H6, H7, I9 | 0 | 7 | 0 | 0 |
 | T7 — IA escrevendo no vault (MCP) | `test_seg_mcp_somente_leitura.py` | H | H2, H6, H7 | 0 | 8 | 0 | 0 |
@@ -36,19 +36,21 @@ do SDK `mcp`).
 | T16 — Indexador sobrescreve nota usuário | `test_seg_notas_entidade.py` | G | G11 | 2 | 7 | 0 | 0 |
 | T17 — Texto de documento em log | `test_seg_logs_sem_texto.py` | G, H, I | G10, G12, H2, I5 | 3 | 4 | 0 | 0 |
 | T18 — Índice SQLite trocado por terceiro | `test_seg_indice_hostil.py` | G | G9, G10 | 1 | 15 | 0 | 0 |
-| T19 — ReDoS / nota gigante parser/regras | `test_seg_redos_regras.py` | G | G2, G3–G8, G12 | 2 | 7 | 0 | 0 |
+| T19 — ReDoS / nota gigante parser/regras | `test_seg_redos_regras.py` | G | G2, G3–G8, G12 | 6 | 3 | 0 | 0 |
 | T20 — Cursor adulterado | `test_seg_cursor.py` | G, H, I | G12, H3, I6 | 0 | 19 | 0 | 0 |
 | T21 — Log no stdout corrompe MCP | `test_seg_mcp_stdout.py` | H | H2, H3, H7, H8 | 3 | 7 | 0 | 1 |
 | T22 — Travessia/link em `/assets` e `/api/anexo` | `test_seg_web_estaticos.py` | I | I5, I7 | 1 | 34 | 0 | 0 |
 | T23 — Esgotar o servidor web local | `test_seg_web_conexoes.py` | I | I5 | 0 | 14 | 0 | 0 |
-| **Total** | 23 arquivos | | | **123** | **303** | **0** | **6** |
+| **Total** | 23 arquivos | | | **128** | **298** | **0** | **6** |
 
 Os 6 pulados: 5 de `test_seg_links_simbolicos.py` (só no Windows sem privilégio de symlink:
 `os.symlink` falha → `skip` com motivo; no Linux eles rodam e passam, e as junções, que são do
 Windows, só rodam no Windows) e 1 de `test_seg_mcp_stdout.py` (`pytest.importorskip("mcp")`: o SDK
 externo não está instalado; sem ele o teste do `ClientSession` real é pulado). Total em
-`tests/security` no Windows: 123 passam, 6 pulados, 303 xfailed (todos de gate), 0 xpassed,
-0 falhas (os 8 achados viraram testes normais na G0).
+`tests/security` no Windows: 128 passam, 6 pulados, 298 xfailed (todos de gate), 0 xpassed,
+0 falhas (os 8 achados viraram testes normais na G0). A G2 liberou 5 xfail:
+4 do parser em `test_seg_redos_regras.py` e a varredura AST de `test_seg_sql_injecao.py`, que passa
+porque o pacote `graph` existe e ainda não tem `execute` (continua valendo para a G9 em diante).
 
 ### T14 no navegador: Playwright (gate I, I12)
 

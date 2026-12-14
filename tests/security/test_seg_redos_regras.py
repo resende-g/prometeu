@@ -88,7 +88,6 @@ _SCRIPT_PARSER = textwrap.dedent(
 class TestRedosParser:
     """Parser de Markdown (gate G): sem ReDoS, medido em subprocesso com prazo."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G2 parser sem ReDoS (subprocesso com prazo)")
     def test_parser_termina_no_prazo_com_entradas_patologicas(self) -> None:
         linhas = _rodar_filho(_SCRIPT_PARSER)
 
@@ -97,7 +96,6 @@ class TestRedosParser:
             assert float(segundos) < 1.0, f"{nome}: {segundos} s"
             assert resultado in {"ok", "INDEX_LIMIT"}, f"{nome}: {resultado}"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G2 parser teto bytes por nota")
     def test_parser_recusa_nota_acima_do_teto_bytes(self) -> None:
         from prometeu.graph.modelo import LimitesIndice
         from prometeu.graph.parser import LeitorMarkdown
@@ -110,7 +108,6 @@ class TestRedosParser:
             )
         assert caught.value.code == "INDEX_LIMIT"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G2 parser teto trechos por nota")
     def test_parser_limita_numero_trechos(self) -> None:
         from prometeu.graph.modelo import LimitesIndice
         from prometeu.graph.parser import LeitorMarkdown
@@ -122,7 +119,6 @@ class TestRedosParser:
             LeitorMarkdown().ler("muitos_trechos.md", nota.encode(), LimitesIndice(max_trechos=100))
         assert caught.value.code == "INDEX_LIMIT"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G2 parser teto links por nota")
     def test_parser_mantem_os_primeiros_links_e_avisa_index_limit(self) -> None:
         from prometeu.graph.modelo import LimitesIndice
         from prometeu.graph.parser import LeitorMarkdown
