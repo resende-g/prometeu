@@ -634,6 +634,11 @@ Seguem o padrão de `document/codes.py`; nada é registrado antes da aprovação
 
 ## 9. Propostas para aprovação do Gabriel
 
+> **Decisão do Gabriel (2026-12-14):** P1–P12 **aprovadas** como escritas abaixo e o achado
+> A1 (`check_name` aceita `Cc`/`Cf` e Unicode de compatibilidade) aprovado para correção na
+> tarefa G0. P13–P15, Q1–Q7, dependências novas (SDK `mcp`, npm) e o kit Figma seguem
+> pendentes. Onde o texto diz "proposta", leia "decidido" para P1–P12.
+
 Nada desta seção está decidido.
 
 **P1 — Peso e tabela `sinapses`.** Design (seção 8): `arestas` sem peso nem agregado.
