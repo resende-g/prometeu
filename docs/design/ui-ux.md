@@ -148,7 +148,7 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 - Copiar link do nó (botão no painel → copia `#/conhecimento?no=<id>`).
 
 **Dados**:
-- Grafo: `GET /api/grafo?tipo_no=…&tipo_aresta=…&tag=…&intensidade_min=…&limite_nos=…&cursor=…`
+- Grafo: `GET /api/grafo?tipos=…&tipos_aresta=…&tag=…&intensidade_min=…&limite_nos=…`
 - Nó/nota: `GET /api/no/<id>` (retorna Markdown + metadados).
 - Busca: `GET /api/buscar?q=…&tipo=…&tag=…&limite=20&cursor=…`
 - Estatísticas: `GET /api/estatisticas` (para contadores no rodapé da legenda).
@@ -715,7 +715,7 @@ html.reduced-transparency .glass {
 | ID | Critério | Como verificar |
 | --- | --- | --- |
 | **UX-01** | App abre em `127.0.0.1:porta/#t=…` e **não faz nenhuma requisição fora de 127.0.0.1**. | Playwright: `page.on('request', r => expect(r.url()).toMatch(/^https?:\/\/127\.0\.0\.1/))`. |
-| **UX-02** | Token não aparece na URL após carga inicial (limpo via `history.replaceState`). | Playwright: navega → `page.url()` não contém `token=`. |
+| **UX-02** | Token não aparece na URL após carga inicial (limpo via `history.replaceState`). | Playwright: navega → `page.url()` não contém `#t=` nem o valor do token. |
 | **UX-03** | Tela de erro `WEB_TOKEN_INVALID`/`WEB_HOST_INVALID`/`WEB_ORIGIN_INVALID` mostra mensagem curta e botão "Fechar janela", sem vazar token. | Vitest + Testing Library: render `/#/erro` → `getByText(/sessão inválida/i)` + `getByRole('button', {name: /fechar/i})`. |
 | **UX-04** | Navegação por menu (Início, Conhecimento, Upload, Conectar com IA, Configurações, Termos) funciona sem recarregar (SPA). | Playwright: clica cada item → `page.url()` contém hash correto → sem `load` event. |
 | **UX-05** | Página Conhecimento renderiza grafo com sigma.js; hover no nó destaca vizinhos (opacidade 1.0) e esmaece demais (0.15). | Vitest: render grafo → hover nó → checar atributos de renderização dos reducers (opacidade 1.0 vizinhos, 0.15 demais). |
