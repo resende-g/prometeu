@@ -24,8 +24,11 @@ def main() -> None:
         while True:
             pass
     if mode == "sleep":  # prende o worker e informa o pid
-        with open(request["pid_file"], "w", encoding="ascii") as stream:
+        # escrita atômica: quem espera o arquivo nunca lê um pid vazio
+        partial = request["pid_file"] + ".parcial"
+        with open(partial, "w", encoding="ascii") as stream:
             stream.write(str(os.getpid()))
+        os.replace(partial, request["pid_file"])
         time.sleep(120)
     if mode == "flood":  # resposta além do teto de IPC
         chunk = b"x" * (1024 * 1024)
