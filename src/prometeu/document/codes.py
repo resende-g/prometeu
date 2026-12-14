@@ -74,5 +74,9 @@ NEW_WARNING_CODES: frozenset[str] = frozenset(
         "LINK_DROPPED",
         "IMAGE_UNSUPPORTED",
         "VAULT_BACKUP_SAVED",
+        # parser de nota do grafo (gate G, G2): o `LeitorNota` os levanta como `ExtractionError`
+        # quando a nota inteira fica de fora, e os devolve como `Diagnostic` quando só parte.
+        "INDEX_LIMIT",
+        "INDEX_NOTE_SKIPPED",
     }
 )

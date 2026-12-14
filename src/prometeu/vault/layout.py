@@ -10,6 +10,7 @@ import os
 import re
 import stat
 import time
+import unicodedata
 from contextlib import suppress
 from pathlib import Path
 
@@ -45,9 +46,8 @@ def _outside(message: str = "Caminho fora do vault ou não permitido.") -> Input
     return InputError(_OUTSIDE, message)
 
 
-def check_name(name: str, suffix: str | None = None) -> None:
-    """Recusa tudo que não seja um nome simples de arquivo (``suffix``, se dado, é obrigatório)."""
-    if (
+def _name_rules_violated(name: str, suffix: str | None) -> bool:
+    return bool(
         not name
         or len(name) > MAX_NAME_LENGTH
         or name in (".", "..")
@@ -58,6 +58,38 @@ def check_name(name: str, suffix: str | None = None) -> None:
         or name.split(".", 1)[0].rstrip(" ").upper() in _RESERVED
         or (suffix is not None and not name.endswith(suffix))
         or (suffix is not None and name == suffix)
+    )
+
+
+def _has_control_or_format_char(name: str) -> bool:
+    """``Cc``, ``Cf``, ``Cs``, ``Co``, ``Cn`` (qualquer ``C*``) e os separadores ``Zl``/``Zp``."""
+    return any(
+        (category := unicodedata.category(char)).startswith("C") or category in ("Zl", "Zp")
+        for char in name
+    )
+
+
+def _has_width_form_char(name: str) -> bool:
+    """Bloco "Halfwidth and Fullwidth Forms" (U+FF00–U+FFEF), U+3000 e U+3002."""
+    return any("\uff00" <= char <= "\uffef" or char in ("\u3000", "\u3002") for char in name)
+
+
+def check_name(name: str, suffix: str | None = None) -> None:
+    """Recusa tudo que não seja um nome simples de arquivo (``suffix``, se dado, é obrigatório).
+
+    Também recusa caracteres de controle/formato/uso privado/não atribuídos e as formas de
+    largura total/meia largura (U+FF00–U+FFEF) mais U+3000 e U+3002, que falsificam espaço,
+    ponto e separadores. Acento em NFD, ``º``/``ª``, ligaduras e sobrescritos são aceitos
+    (inofensivos: a forma NFKC deles passa nas regras). O nome nunca é normalizado nem
+    renomeado: as regras valem sobre o nome como veio e sobre a sua forma NFKC (defesa em
+    profundidade).
+    """
+    nfkc = unicodedata.normalize("NFKC", name)
+    if (
+        _name_rules_violated(name, suffix)
+        or _has_control_or_format_char(name)
+        or _has_width_form_char(name)
+        or _name_rules_violated(nfkc, suffix)
     ):
         raise _outside("Nome de arquivo do vault inválido.")
 

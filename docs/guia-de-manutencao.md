@@ -312,7 +312,7 @@ Códigos novos da ingestão (`NEW_ERROR_CODES` e `NEW_WARNING_CODES` em
 - Avisos (não falham a ingestão): `LINK_TARGET_MISSING`, `TABLE_AS_HTML`,
   `INDEX_SCHEMA_REBUILT`, `DOCX_MACROS_IGNORED`, `DOCX_TRACKED_CHANGES`,
   `INPUT_EXTENSION_MISMATCH`, `LINK_DROPPED`, `IMAGE_UNSUPPORTED`,
-  `VAULT_BACKUP_SAVED`.
+  `VAULT_BACKUP_SAVED`, `INDEX_LIMIT`, `INDEX_NOTE_SKIPPED`.
 
 Códigos de diagnóstico são **estáveis** (testes e a UI dependem deles). Para um
 erro novo: escolha a exceção pela categoria, crie um código em `MAIÚSCULAS`, uma

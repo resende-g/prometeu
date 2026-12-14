@@ -133,7 +133,6 @@ class TestVerificadorEstatico:
 class TestSqlInjecaoAST:
     """Análise estática do pacote ``prometeu.graph`` inteiro (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 todo execute do pacote graph é literal")
     def test_todos_os_modulos_do_grafo_so_executam_sql_literal(self) -> None:
         arquivos = sorted(_RAIZ_GRAFO.rglob("*.py"))
         assert arquivos, f"o pacote {_RAIZ_GRAFO} ainda não existe"
@@ -244,6 +243,7 @@ class TestSqlInjecaoDinamica:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: str
     ) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
+
         from prometeu.graph.modelo import TipoNo
 
         db = tmp_path / "indice.sqlite"

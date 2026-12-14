@@ -18,10 +18,10 @@ do SDK `mcp`).
 
 | Ameaça | Arquivo | Gate | Tarefa(s) | Passam | xfail gate | xfail achado | Pulados |
 |--------|---------|------|-----------|-------:|-----------:|-------------:|--------:|
-| T1 — Caminho com `..`, absoluto, unidade, reservado | `test_seg_caminhos.py` | G, H, I | G2, G10, H7, I7 | 36 | 13 | 8 | 0 |
+| T1 — Caminho com `..`, absoluto, unidade, reservado | `test_seg_caminhos.py` | G, H, I | G2, G10, H7, I7 | 44 | 13 | 0 | 0 |
 | T2 — Link simbólico / junção Windows | `test_seg_links_simbolicos.py` | G | G10 | 5 | 3 | 0 | 5 |
 | T3 — ZIP/XML hostil (upload/MCP) | `test_seg_upload_hostil.py` | H, I | H7, I7 | 31 | 4 | 0 | 0 |
-| T4 — SQL injection no índice | `test_seg_sql_injecao.py` | G, H, I | G9, G12, H3, I6 | 22 | 15 | 0 | 0 |
+| T4 — SQL injection no índice | `test_seg_sql_injecao.py` | G, H, I | G9, G12, H3, I6 | 23 | 14 | 0 | 0 |
 | T5 — Sintaxe FTS5 no MATCH | `test_seg_fts_consulta.py` | G, H, I | G12, H3, I6 | 0 | 30 | 0 | 0 |
 | T6 — Prompt injection via documento → IA | `test_seg_mcp_injecao.py` | H, I | H3, H4, H6, H7, I9 | 0 | 7 | 0 | 0 |
 | T7 — IA escrevendo no vault (MCP) | `test_seg_mcp_somente_leitura.py` | H | H2, H6, H7 | 0 | 8 | 0 | 0 |
@@ -36,19 +36,21 @@ do SDK `mcp`).
 | T16 — Indexador sobrescreve nota usuário | `test_seg_notas_entidade.py` | G | G11 | 2 | 7 | 0 | 0 |
 | T17 — Texto de documento em log | `test_seg_logs_sem_texto.py` | G, H, I | G10, G12, H2, I5 | 3 | 4 | 0 | 0 |
 | T18 — Índice SQLite trocado por terceiro | `test_seg_indice_hostil.py` | G | G9, G10 | 1 | 15 | 0 | 0 |
-| T19 — ReDoS / nota gigante parser/regras | `test_seg_redos_regras.py` | G | G2, G3–G8, G12 | 2 | 7 | 0 | 0 |
+| T19 — ReDoS / nota gigante parser/regras | `test_seg_redos_regras.py` | G | G2, G3–G8, G12 | 6 | 3 | 0 | 0 |
 | T20 — Cursor adulterado | `test_seg_cursor.py` | G, H, I | G12, H3, I6 | 0 | 19 | 0 | 0 |
 | T21 — Log no stdout corrompe MCP | `test_seg_mcp_stdout.py` | H | H2, H3, H7, H8 | 3 | 7 | 0 | 1 |
 | T22 — Travessia/link em `/assets` e `/api/anexo` | `test_seg_web_estaticos.py` | I | I5, I7 | 1 | 34 | 0 | 0 |
 | T23 — Esgotar o servidor web local | `test_seg_web_conexoes.py` | I | I5 | 0 | 14 | 0 | 0 |
-| **Total** | 23 arquivos | | | **115** | **303** | **8** | **6** |
+| **Total** | 23 arquivos | | | **128** | **298** | **0** | **6** |
 
 Os 6 pulados: 5 de `test_seg_links_simbolicos.py` (só no Windows sem privilégio de symlink:
 `os.symlink` falha → `skip` com motivo; no Linux eles rodam e passam, e as junções, que são do
 Windows, só rodam no Windows) e 1 de `test_seg_mcp_stdout.py` (`pytest.importorskip("mcp")`: o SDK
 externo não está instalado; sem ele o teste do `ClientSession` real é pulado). Total em
-`tests/security` no Windows: 115 passam, 6 pulados, 311 xfailed (303 de gate + 8 achados),
-0 xpassed, 0 falhas.
+`tests/security` no Windows: 128 passam, 6 pulados, 298 xfailed (todos de gate), 0 xpassed,
+0 falhas (os 8 achados viraram testes normais na G0). A G2 liberou 5 xfail:
+4 do parser em `test_seg_redos_regras.py` e a varredura AST de `test_seg_sql_injecao.py`, que passa
+porque o pacote `graph` existe e ainda não tem `execute` (continua valendo para a G9 em diante).
 
 ### T14 no navegador: Playwright (gate I, I12)
 
@@ -71,20 +73,23 @@ o lado Python: ingestão, indexador, consultas, MCP e servidor web **sem tentati
 - O worker de ingestão (filho supervisionado do gate F) não é coberto por `sem_rede()`; ele não tem
   nenhum módulo de rede, e a ingestão confere `tentativas == []` no processo do teste.
 
-### Achados reais (código atual, `src/` intocado)
+### Achados reais (resolvidos na G0)
 
-Todos em `test_seg_caminhos.py`, sobre `check_name` (`src/prometeu/vault/layout.py:33`, só
-`\x00-\x1f` e `\x7f` são proibidos) e seus chamadores reais `VaultLayout.note_path` (`:155`) e
-`entrada_path` (`:163`):
+Os 8 achados de `test_seg_caminhos.py` (A1) apontavam `check_name`
+(`src/prometeu/vault/layout.py`) e seus chamadores reais `VaultLayout.note_path` e `entrada_path`:
 
-- `note_path` aceita `Cf`/`Cc` fora de C0 no nome da nota (U+200B, U+200E, U+200F, U+FEFF, U+00AD,
-  U+202E, U+0085): 7 casos.
-- `entrada_path` aceita Unicode de largura total: 1 caso.
+- `note_path` aceitava `Cf`/`Cc` fora de C0 no nome da nota (U+200B, U+200E, U+200F, U+FEFF,
+  U+00AD, U+202E, U+0085): 7 casos.
+- `entrada_path` aceitava Unicode de largura total: 1 caso.
 
-Nenhum chamador atual produz esses nomes (o nome da nota vem de `slugify`, ASCII,
-`src/prometeu/markdown/exporter.py:118`); o risco é dos chamadores futuros (notas de entidade G11,
-`ingerir` H7, upload I7). Decisão do Gabriel: endurecer `check_name` (rejeitar `Cc`/`Cf` e
-normalizar NFKC) ou aceitar o risco.
+**Resolvido na tarefa G0** (commit `fix(vault): check_name recusa controle, formato e Unicode de
+compatibilidade`, na branch `feat/grafo-sinapses`; `git log --grep "check_name recusa"` dá o
+hash): `check_name` agora recusa qualquer caractere de categoria `C*` e `Zl`/`Zp`, recusa nomes com
+caracteres das formas de largura total/meia largura (U+FF00–U+FFEF) ou U+3000/U+3002 (acento em
+NFD, `º`/`ª`, ligaduras e sobrescritos continuam aceitos; tarefa G0-r1) e aplica as regras antigas também à
+forma NFKC. O nome nunca é normalizado nem renomeado; mesmo código (`VAULT_PATH_OUTSIDE`) e mesma
+mensagem. Os 8 `xfail` de achado foram removidos e os testes passam como normais; a cobertura nova
+está em `tests/unit/test_vault_nomes_unicode.py`.
 
 ## Regra do `xfail`
 
@@ -121,7 +126,7 @@ normalizar NFKC) ou aceitar o risco.
   - Para conferir que um xfail falha **pelo motivo certo** (e não por erro de digitação do teste),
     rode `pytest tests/security --runxfail --tb=line`: as falhas devem ser `ModuleNotFoundError`
     de `prometeu.graph|mcp|web`, "servidor fechou o stdout (EOF)" (subprocesso MCP sem o comando) ou
-    os 8 achados.
+    (os 8 achados da G0 já foram resolvidos e não aparecem mais).
 
 - **Achados reais de segurança**: se um teste "já vale hoje" **falhar** contra o código atual,
   **NÃO corrija `src/`**. Confirme antes que o erro não é do teste (assinatura certa de
@@ -219,15 +224,15 @@ wsl -d Ubuntu -- bash -lc "rsync -a --delete --exclude .git --exclude '.venv*' -
   && .venv/bin/python -m pytest -q tests/security && .venv/bin/python -m pytest -q"
 ```
 
-### Contagens da suíte inteira (após a tarefa B1.5-r1)
-- Windows: 1513 passam, 36 pulados, 311 xfailed (303 de gate + 8 achados), 0 xpassed, 0 falhas
-  (base sem `tests/security`: 1398 passam, 30 pulados; a suíte inteira leva ~7 s a mais que na
-  linha de base).
-- Linux (WSL): 1531 passam, 21 pulados, 309 xfailed, 0 xpassed, 0 falhas (base: 1414, 15).
-  Os 2 xfailed a menos que no Windows são as duas junções (`test_seg_links_simbolicos.py` e
+### Contagens da suíte inteira (após a tarefa G0)
+- Windows: 1558 passam, 36 pulados, 303 xfailed (todos de gate), 0 xpassed, 0 falhas
+  (antes da G0: 1513 passam e 311 xfailed, 8 deles achados; a G0 somou 37 testes novos em
+  `tests/unit/test_vault_nomes_unicode.py` e converteu os 8 achados em testes normais).
+- Linux (WSL): 1576 passam, 21 pulados, 301 xfailed, 0 xpassed, 0 falhas (antes da G0: 1531, 21,
+  309). Os 2 xfailed a menos que no Windows são as duas junções (`test_seg_links_simbolicos.py` e
   `test_seg_web_estaticos.py`), que só rodam no Windows.
-- `tests/security` sozinho: Windows 115 passam, 6 pulados, 311 xfailed; Linux 117 passam,
-  6 pulados (4 junções do T2, 1 do T22, 1 do SDK `mcp`), 309 xfailed.
+- `tests/security` sozinho: Windows 123 passam, 6 pulados, 303 xfailed; Linux 125 passam,
+  6 pulados (4 junções do T2, 1 do T22, 1 do SDK `mcp`), 301 xfailed.
 
 Os testes que sobem `python -m prometeu mcp serve`, o indexador ou o servidor web em subprocesso
 hoje falham (o `--runxfail` mostra) por "servidor fechou o stdout (EOF)" ou `ModuleNotFoundError` no
