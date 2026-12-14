@@ -9,7 +9,10 @@ Base: `docs/design/arquitetura.md`, `docs/design/grafo-mcp.md`, `docs/plans/2026
 
 ### 1.1 Ciclo Obrigatório (RED–GREEN–REFACTOR)
 
-1. **Teste primeiro** — escreva o teste que falha *pelo motivo certo* (ex.: `AssertionError` no campo exato, não `ImportError` nem `AttributeError`).
+1. **Teste primeiro** — escreva o teste que falha *pelo motivo certo* (ex.: `AssertionError` no
+   campo exato ou o código de erro esperado). `ModuleNotFoundError` só é aceitável no primeiro
+   teste de um módulo que ainda não existe; a partir do segundo teste, a falha tem de ser a
+   asserção ou o código esperado, nunca `ImportError`/`AttributeError`.
 2. **Ver falhar** — rode só o teste novo; confira a mensagem de erro.
 3. **Mínimo para passar** — implemente o menor código que faz o teste passar.
 4. **Veja passar** — rode o teste novo de novo.
@@ -21,10 +24,10 @@ Base: `docs/design/arquitetura.md`, `docs/design/grafo-mcp.md`, `docs/plans/2026
 O corpo da mensagem de commit **deve** conter uma linha `Test-Failure:` descrevendo o que o teste afirmava e por que falhou *antes* do código:
 
 ```
-docs(design): estratégia de TDD dos gates G, H e I
+feat(grafo): parser de nota com trechos e posições
 
-Test-Failure: tests/unit/graph/test_parser.py::test_parser_extrai_trechos_com_posicao
-  assert nota.trechos[0].inicio == 0  # falhou: parser não existia (ModuleNotFoundError)
+Test-Failure: tests/unit/test_grafo_parser.py::test_parser_extrai_trechos_com_posicao
+  assert nota.trechos[0].inicio == 0  # falhou: inicio vinha 1 (contava o BOM)
 
 Co-Authored-By: Nemotron Ultra 550B <noreply@nvidia.com>
 ```
@@ -34,7 +37,7 @@ Co-Authored-By: Nemotron Ultra 550B <noreply@nvidia.com>
 | Regra | Descrição |
 |-------|-----------|
 | **130 testes originais** | Nunca editados. Se um teste antigo falhar, o *refactor* está errado. |
-| **Testes novos em arquivos novos** | Um arquivo por unidade lógica; nomes **únicos em todo `tests/`** (não há `__init__.py` em `tests/unit` nem `tests/integration`). Ex.: `test_graph_parser.py`, `test_graph_rules_normas.py`. |
+| **Testes novos em arquivos novos** | Um arquivo por unidade lógica; nomes **únicos em todo `tests/`** (não há `__init__.py` em `tests/unit` nem `tests/integration`). `tests/unit` e `tests/integration` continuam **planos** (sem subpastas novas), com prefixo por camada: `test_grafo_*`, `test_mcp_*`, `test_web_*`, `test_cli_*`. Exceções: `tests/security/` (`test_seg_*`) e `tests/desempenho/` (`test_desempenho_*`). |
 | **`xfail(strict=True, reason="gate G/H/I: <tarefa>")`** | Para especificação executável de código futuro. Quem remove o `xfail` é quem implementa a tarefa citada. O `reason` **deve** citar a tarefa (ex.: `gate G: G4 regra de normas`). |
 | **Import tardio** | Em testes de segurança e MCP/web: `from prometeu.mcp.tools... import ...` **dentro** do teste (não no topo do módulo), para que a coleta não quebre se o módulo não existe ainda. |
 | **Sem rede, sem pickle, LF sempre** | Fixtures sintéticas, `tmp_path`, `monkeypatch`. |
@@ -45,15 +48,15 @@ Co-Authored-By: Nemotron Ultra 550B <noreply@nvidia.com>
 
 | Camada | Tipo | Diretório / Arquivo Sugerido | Dublês | Real | Proibido |
 |--------|------|------------------------------|--------|------|----------|
-| **Parser de nota** (`graph/parser.py`) | Unitário | `tests/unit/graph/test_parser.py` | `NotaLida` esperada construída à mão; bytes de Markdown sintético | `markdown.frontmatter.parse_tolerant` (reuso de F) | Abrir arquivo; rede; `sleep` |
-| **Regras do grafo** (cada uma) | Unitário | `tests/unit/graph/test_rules_<nome>.py` | `NotaLida` fixa por teste; `Extracao` esperada | Código da regra pura (sem E/S) | Estado entre notas; E/S; `random` sem semente |
-| **Store / Esquema SQLite** (`graph/store.py`) | Unitário + Integração | `tests/unit/graph/test_store.py`, `tests/integration/graph/test_store_integracao.py` | Conexão `:memory:` para unitário; arquivo temp para integração | `sqlite3` stdlib; PRAGMA WAL, `query_only` | Rede; arquivos fora de `tmp_path`; ordem dependente |
-| **Indexador Incremental** (`graph/indexer.py`) | Integração | `tests/integration/graph/test_indexer_incremental.py` | Vault temporário com `tmp_path`; gerador determinístico | `os.scandir`, `hashlib`, trava de arquivo real | `sleep` longo; rede; documento real |
-| **Notas de Entidade** (`graph/entidades.py`) | Unitário + Integração | `tests/unit/graph/test_entidades.py`, `tests/integration/graph/test_entidades_integracao.py` | `VaultLayout` real em `tmp_path`; notas esperadas em string | `publish_document` (reuso de F) | Escrita fora de `prometeu/{normas,julgados,orgaos,obras,pessoas}/` |
-| **Consultas** (`graph/consultas.py`) | Unitário + Integração | `tests/unit/graph/test_consultas.py`, `tests/integration/graph/test_consultas_integracao.py` | Banco pré-povoado (fixture `banco_com_grafo`) | `ConsultasSQLite` real; `progress_handler` | `OFFSET`; cursores não opacos; `LIMIT` > teto |
-| **MCP — Unidade** | Unitário | `tests/unit/mcp/test_tools_*.py` | `ConsultasGrafo` mock (Protocol); `FastMCP` não instanciado | Lógica de paginação, validação, códigos de erro | `stdio` real; SDK `mcp` importado no topo |
-| **MCP — Cliente Real (stdio)** | Integração | `tests/integration/mcp/test_mcp_stdio.py` | Vault + índice real em `tmp_path` | Processo filho `prometeu mcp serve`; `ClientSession` do SDK | Rede; `print` no stdout (testa `T21`) |
-| **Servidor Web (Python)** | Unitário + Integração | `tests/unit/web/test_server.py`, `tests/integration/web/test_api.py` | `ConsultasGrafo` mock; `http.server` em thread | `http.server`, `hmac`, `secrets` | Bind fora de `127.0.0.1`; CORS; CDN |
+| **Parser de nota** (`graph/parser.py`) | Unitário | `tests/unit/test_grafo_parser.py` | `NotaLida` esperada construída à mão; bytes de Markdown sintético | `markdown.frontmatter.parse_tolerant` (reuso de F) | Abrir arquivo; rede; `sleep` |
+| **Regras do grafo** (cada uma) | Unitário | `tests/unit/test_grafo_rules_<nome>.py` | `NotaLida` fixa por teste; `Extracao` esperada | Código da regra pura (sem E/S) | Estado entre notas; E/S; `random` sem semente |
+| **Store / Esquema SQLite** (`graph/store.py`) | Unitário + Integração | `tests/unit/test_grafo_store.py`, `tests/integration/test_grafo_store_integracao.py` | Conexão `:memory:` para unitário; arquivo temp para integração | `sqlite3` stdlib; PRAGMA WAL, `query_only` | Rede; arquivos fora de `tmp_path`; ordem dependente |
+| **Indexador Incremental** (`graph/indexer.py`) | Integração | `tests/integration/test_grafo_indexer_incremental.py` | Vault temporário com `tmp_path`; gerador determinístico | `os.scandir`, `hashlib`, trava de arquivo real | `sleep` longo; rede; documento real |
+| **Notas de Entidade** (`graph/entidades.py`) | Unitário + Integração | `tests/unit/test_grafo_entidades.py`, `tests/integration/test_grafo_entidades_integracao.py` | `VaultLayout` real em `tmp_path`; notas esperadas em string | `publish_document` (reuso de F) | Escrita fora de `prometeu/{normas,julgados,orgaos,obras,pessoas}/` |
+| **Consultas** (`graph/consultas.py`) | Unitário + Integração | `tests/unit/test_grafo_consultas.py`, `tests/integration/test_grafo_consultas_integracao.py` | Banco pré-povoado (fixture `banco_com_grafo`) | `ConsultasSQLite` real; `progress_handler` | `OFFSET`; cursores não opacos; `LIMIT` > teto |
+| **MCP — Unidade** (`pytest.importorskip("mcp")` quando precisar do SDK: sem o extra `[mcp]` o teste é pulado, nunca falha) | Unitário | `tests/unit/test_mcp_tools_*.py` | `ConsultasGrafo` mock (Protocol); `FastMCP` não instanciado | Lógica de paginação, validação, códigos de erro | `stdio` real; SDK `mcp` importado no topo |
+| **MCP — Cliente Real (stdio)** | Integração | `tests/integration/test_mcp_stdio.py` | Vault + índice real em `tmp_path` | Processo filho `prometeu mcp serve`; `ClientSession` do SDK | Rede; `print` no stdout (testa `T21`) |
+| **Servidor Web (Python)** | Unitário + Integração | `tests/unit/test_web_server.py`, `tests/integration/test_web_api.py` | `ConsultasGrafo` mock; `http.server` em thread | `http.server`, `hmac`, `secrets` | Bind fora de `127.0.0.1`; CORS; CDN |
 | **Front (Vitest + Testing Library)** | Unitário (JS) | `web/frontend/src/**/*.test.tsx` | MSW para API; `graphology`/`sigma.js` mockados | React, Vite, Testing Library | Requisição fora de `127.0.0.1`; `fetch` real no teste unitário |
 | **E2E (Playwright — só dev)** | E2E | `web/frontend/e2e/**/*.spec.ts` | Servidor real em `127.0.0.1:porta`; vault temp | Navegador real; upload real | Rede externa (falha se houver); CI **não roda** |
 | **Desempenho** | Benchmark | `tests/desempenho/test_grafo_perf.py` (marcado `@pytest.mark.desempenho`) | Vault sintético 10⁴/10⁵ nós gerado na hora | Indexador, consultas reais | Flakiness: tolerância relativa, não absoluta |
@@ -70,54 +73,54 @@ Co-Authored-By: Nemotron Ultra 550B <noreply@nvidia.com>
 
 | Tarefa | Teste(s) que Falham Primeiro | Critério de Aceite |
 |--------|------------------------------|-------------------|
-| **G1** Corpus anotado + medidor | `tests/support/grafo_medidor.py::test_baseline_existe`<br>`tests/unit/graph/test_grafo_medidor.py::test_precisao_nao_cai` | Arquivo `tests/fixtures/grafo/baseline.json` versionado; `precisao_atual >= precisao_baseline` por regra (falha CI se cair); metas ≥ 98% precisão por regra, ≥ 90% cobertura normas/julgados. |
-| **G2** Parser de nota | `tests/unit/graph/test_parser.py::test_parser_extrai_trechos_com_posicao`<br>`tests/unit/graph/test_parser.py::test_parser_valida_limites` | `NotaLida` com `trechos` (âncora, bloco, texto plano, seção, linha), `links` (alvo cru, ancora_alvo, trecho, inicio, fim, forma), `secoes`, `diagnosticos`; falha se `inicio >= fim` ou `fim > len(texto)`; `LimitesIndice` respeitado (código `INDEX_LIMIT`). |
-| **G3** Regras: estrutura, links, tags, URLs | `tests/unit/graph/test_rules_estrutura.py::test_estrutura_gera_contem`<br>`tests/unit/graph/test_rules_links.py::test_linka_alvo_cru`<br>`tests/unit/graph/test_rules_tags.py::test_marcado_com_so_frontmatter`<br>`tests/unit/graph/test_rules_urls.py::test_url_nunca_acessada` | `contem` hierárquico (documento→seção→trecho); `linka` com alvo **cru** (resolução depois); `marcado_com` só de `tags` do frontmatter; `url` nó criado, nunca acessada (testa `T14`). |
-| **G4** Regra de normas | `tests/unit/graph/test_rules_normas.py::test_artigo_so_mesma_frase`<br>`tests/unit/graph/test_rules_normas.py::test_sigla_tabela_fechada` | Artigo só liga à norma citada **na mesma frase**; "desta Lei" sozinho não liga; siglas pela tabela fechada (LGPD, CF/88, CDC, CLT, CPC, CC, Marco Civil…). `cite` + `parte_de` agregados em sinapse (depende de P1). |
-| **G5** Regra de julgados | `tests/unit/graph/test_rules_julgados.py::test_tribunal_por_classe_inequivoco`<br>`tests/unit/graph/test_rules_julgados.py::test_sumula_sem_tribunal_nao_liga` | Tribunal pela classe só se inequívoco (REsp→STJ, ADI→STF); súmula sem tribunal explícito não liga. `cite` + `julgado_por` agregados (depende de P1). |
-| **G6** Regra de órgãos | `tests/unit/graph/test_rules_orgaos.py::test_sigla_ambigua_ignorada` | Lista fechada; sigla ambígua sozinha (ex.: TRF sem região) é ignorada. `emitida_por` agregado (depende de P1). |
-| **G7** Regra de obras | `tests/unit/graph/test_rules_obras.py::test_abnt_apenas_secoes_referencias`<br>`tests/unit/graph/test_rules_obras.py::test_isbn_digito_verificador` | Só em seções Referências/Bibliografia/Obras citadas; ISBN com dígito verificador válido. `cite` + `exemplar_de` agregados (depende de P1). |
-| **G8** Regra de pessoas | `tests/unit/graph/test_rules_pessoas.py::test_sem_fusao_homonimos` | Autores do frontmatter e referências; homônimos **não** fundidos sem ISBN/obra em comum. `autor_de` agregado (depende de P1). |
-| **G9** Esquema SQLite + FTS5 | `tests/unit/graph/test_store.py::test_esquema_completo`<br>`tests/unit/graph/test_store.py::test_fts5_existe_ou_erro` | Tabelas `meta`, `arquivos`, `nos`, `arestas`, `trechos_fts`, `diagnosticos`, `sinapses` (P1), `links`; índices; `PRAGMA` WAL, `query_only`, `trusted_schema=OFF`; checagem FTS5 na abertura → `INDEX_FTS5_MISSING` (exit 8). |
-| **G10** Indexação incremental + equivalência | `tests/integration/graph/test_indexer_incremental.py::test_incremental_igual_do_zero`<br>`tests/integration/graph/test_indexer_incremental.py::test_rebuild_muda_geracao` | Trava SO (`fcntl.flock`/`msvcrt.locking`); `mtime`+`tamanho`→hash; transação por arquivo; recálculo sinapses afetadas; `--rebuild` troca arquivo inteiro; **dump canônico idêntico** (JSON canônico, ordenado, sem `rid`, `id` auto, `atualizado_em`). |
-| **G11** Notas de entidade | `tests/integration/graph/test_entidades_integracao.py::test_entidade_nao_sobrescreve_editada`<br>`tests/integration/graph/test_entidades_integracao.py::test_citado_em_ordenado` | Proteção por hash (reuso `publish_document`); seção "Citado em" ordenada por documento+âncora; teto de itens; aviso `INDEX_ENTITY_NOTE_EDITED` se editada à mão; pasta correta por tipo. |
-| **G12** Consultas | `tests/integration/graph/test_consultas_integracao.py::test_buscar_bm25_snippet`<br>`tests/integration/graph/test_consultas_integracao.py::test_vizinhanca_cte_3_saltos`<br>`tests/integration/graph/test_consultas_integracao.py::test_caminho_bfs_bidirecional_6`<br>`tests/integration/graph/test_consultas_integracao.py::test_relacionados_jaccard` | `buscar`: BM25 + `snippet`, filtros tipo/tag, paginação keyset (cursor opaco base64url JSON ≤ 512 B); `vizinhanca`: CTE recursiva 3 saltos, limite nós; `caminho`: BFS bidirecional 6 saltos, origem de cada aresta; `relacionados`: Jaccard 4 casas, desempate id, candidatos ≤ 1000. Tetos de `limites.py` (QUERY_TIMEOUT, QUERY_INVALID, QUERY_CURSOR_*). |
-| **G13** CLI `prometeu index` | `tests/integration/cli/test_index_cli.py::test_index_watch_varredura_2s`<br>`tests/integration/cli/test_index_cli.py::test_index_rebuild_forca` | `--vault`, `--watch` (varredura 2 s configurável 1–60, trava por passada), `--rebuild`; índice em `.prometeu/indice.sqlite` fora do git; exit 0 com avisos, 8 em falha. |
-| **G14** Fechamento E2E | `tests/integration/graph/test_grafo_e2e.py::test_ingestao_indice_consultas` | Ingestão (gate F) → índice → consultas sobre arquivos gerados; CI nos 3 sistemas (WAL + trava Windows); `docs/execution-status.md` atualizado. |
+| **G1** Corpus anotado + medidor | `tests/unit/test_grafo_medidor.py::test_medidor_conta_tp_fp_fn`<br>`tests/unit/test_grafo_medidor.py::test_precisao_nao_cai` | Arquivo `tests/fixtures/grafo/baseline.json` versionado; `precisao_atual >= precisao_baseline` por regra (falha CI se cair); metas ≥ 98% precisão por regra, ≥ 90% cobertura normas/julgados. O medidor fica em `tests/support/grafo_medidor.py` (não é arquivo de teste). |
+| **G2** Parser de nota | `tests/unit/test_grafo_parser.py::test_parser_extrai_trechos_com_posicao`<br>`tests/unit/test_grafo_parser.py::test_parser_valida_limites` | `NotaLida` com `trechos` (âncora, bloco, texto plano, seção, linha), `links` (alvo cru, ancora_alvo, trecho, inicio, fim, forma), `secoes`, `diagnosticos`; falha se `inicio >= fim` ou `fim > len(texto)`; `LimitesIndice` respeitado (código `INDEX_LIMIT`). |
+| **G3** Regras: estrutura, links, tags, URLs | `tests/unit/test_grafo_rules_estrutura.py::test_estrutura_gera_contem`<br>`tests/unit/test_grafo_rules_links.py::test_linka_alvo_cru`<br>`tests/unit/test_grafo_rules_tags.py::test_marcado_com_so_frontmatter`<br>`tests/unit/test_grafo_rules_urls.py::test_url_nunca_acessada` | `contem` hierárquico (documento→seção→trecho); `linka` com alvo **cru** (resolução depois); `marcado_com` só de `tags` do frontmatter; `url` nó criado, nunca acessada (testa `T14`). |
+| **G4** Regra de normas | `tests/unit/test_grafo_rules_normas.py::test_artigo_so_mesma_frase`<br>`tests/unit/test_grafo_rules_normas.py::test_sigla_tabela_fechada` | Artigo só liga à norma citada **na mesma frase**; "desta Lei" sozinho não liga; siglas pela tabela fechada (LGPD, CF/88, CDC, CLT, CPC, CC, Marco Civil…). `cite` + `parte_de` agregados em sinapse (depende de P1). |
+| **G5** Regra de julgados | `tests/unit/test_grafo_rules_julgados.py::test_tribunal_por_classe_inequivoco`<br>`tests/unit/test_grafo_rules_julgados.py::test_sumula_sem_tribunal_nao_liga` | Tribunal pela classe só se inequívoco (REsp→STJ, ADI→STF); súmula sem tribunal explícito não liga. `cite` + `julgado_por` agregados (depende de P1). |
+| **G6** Regra de órgãos | `tests/unit/test_grafo_rules_orgaos.py::test_sigla_ambigua_ignorada` | Lista fechada; sigla ambígua sozinha (ex.: TRF sem região) é ignorada. `emitida_por` agregado (depende de P1). |
+| **G7** Regra de obras | `tests/unit/test_grafo_rules_obras.py::test_abnt_apenas_secoes_referencias`<br>`tests/unit/test_grafo_rules_obras.py::test_isbn_digito_verificador` | Só em seções Referências/Bibliografia/Obras citadas; ISBN com dígito verificador válido. `cite` + `exemplar_de` agregados (depende de P1). |
+| **G8** Regra de pessoas | `tests/unit/test_grafo_rules_pessoas.py::test_sem_fusao_homonimos` | Autores do frontmatter e referências; homônimos **não** fundidos sem ISBN/obra em comum. `autor_de` agregado (depende de P1). |
+| **G9** Esquema SQLite + FTS5 | `tests/unit/test_grafo_store.py::test_esquema_completo`<br>`tests/unit/test_grafo_store.py::test_fts5_existe_ou_erro` | Tabelas `meta`, `arquivos`, `nos`, `arestas`, `trechos_fts`, `diagnosticos`, `sinapses` (P1), `links`; índices; `PRAGMA` WAL, `query_only`, `trusted_schema=OFF`; checagem FTS5 na abertura → `INDEX_FTS5_MISSING` (exit 8). |
+| **G10** Indexação incremental + equivalência | `tests/integration/test_grafo_indexer_incremental.py::test_incremental_igual_do_zero`<br>`tests/integration/test_grafo_indexer_incremental.py::test_rebuild_muda_geracao` | Trava SO (`fcntl.flock`/`msvcrt.locking`); `mtime`+`tamanho`→hash; transação por arquivo; recálculo sinapses afetadas; `--rebuild` troca arquivo inteiro; **dump canônico idêntico** (JSON canônico, ordenado, sem `rid`, `id` auto, `atualizado_em`). |
+| **G11** Notas de entidade | `tests/integration/test_grafo_entidades_integracao.py::test_entidade_nao_sobrescreve_editada`<br>`tests/integration/test_grafo_entidades_integracao.py::test_citado_em_ordenado` | Proteção por hash (reuso `publish_document`); seção "Citado em" ordenada por documento+âncora; teto de itens; aviso `INDEX_ENTITY_NOTE_EDITED` se editada à mão; pasta correta por tipo. |
+| **G12** Consultas | `tests/integration/test_grafo_consultas_integracao.py::test_buscar_bm25_snippet`<br>`tests/integration/test_grafo_consultas_integracao.py::test_vizinhanca_cte_3_saltos`<br>`tests/integration/test_grafo_consultas_integracao.py::test_caminho_bfs_bidirecional_6`<br>`tests/integration/test_grafo_consultas_integracao.py::test_relacionados_jaccard` | `buscar`: BM25 + `snippet`, filtros tipo/tag, paginação keyset (cursor opaco base64url JSON ≤ 512 B); `vizinhanca`: CTE recursiva 3 saltos, limite nós; `caminho`: BFS bidirecional 6 saltos, origem de cada aresta; `relacionados`: Jaccard 4 casas, desempate id, candidatos ≤ 1000. Tetos de `limites.py` (QUERY_TIMEOUT, QUERY_INVALID, QUERY_CURSOR_*). |
+| **G13** CLI `prometeu index` | `tests/integration/test_cli_index.py::test_index_watch_varredura_2s`<br>`tests/integration/test_cli_index.py::test_index_rebuild_forca` | `--vault`, `--watch` (varredura 2 s configurável 1–60, trava por passada), `--rebuild`; índice em `.prometeu/indice.sqlite` fora do git; exit 0 com avisos, 8 em falha. |
+| **G14** Fechamento E2E | `tests/integration/test_grafo_e2e.py::test_ingestao_indice_consultas` | Ingestão (gate F) → índice → consultas sobre arquivos gerados; CI nos 3 sistemas (WAL + trava Windows); `docs/execution-status.md` atualizado. |
 
 ### Gate H — MCP
 
 | Tarefa | Teste(s) que Falham Primeiro | Critério de Aceite |
 |--------|------------------------------|-------------------|
-| **H1** Extra `[mcp]` travado por hash | `tests/unit/mcp/test_extra_mcp.py::test_requirements_mcp_lock_existe` | `requirements-mcp.lock` gerado como locks atuais; instalação opcional no CI; `import prometeu` sem extra funciona. |
-| **H2** Servidor FastMCP stdio | `tests/integration/mcp/test_mcp_stdio.py::test_servidor_inicia_indexa_le`<br>`tests/unit/mcp/test_server.py::test_logs_so_stderr` | `stdio`; logs **só stderr**; indexação incremental ao iniciar; depois só leitura (`mode=ro`); ferramenta `estatisticas`. |
-| **H3** `buscar` + `ler_nota` | `tests/integration/mcp/test_mcp_stdio.py::test_buscar_paginado_20_50`<br>`tests/integration/mcp/test_mcp_stdio.py::test_ler_nota_4000_cursor` | `buscar`: 20/página (máx. 50), trecho ≤ 200 chars; `ler_nota`: 4000 chars/página, cursor; `proxima_pagina` uniforme; JSON compacto. |
-| **H4** `vizinhanca` + `caminho` | `tests/integration/mcp/test_mcp_stdio.py::test_vizinhanca_3_saltos_100`<br>`tests/integration/mcp/test_mcp_stdio.py::test_caminho_6_saltos` | `vizinhanca`: ≤ 3 saltos, ≤ 100 nós; `caminho`: ≤ 6 saltos; tetos de `limites.py`. |
-| **H5** `listar_entidades` + `listar_tags` | `tests/integration/mcp/test_mcp_stdio.py::test_listar_entidades_paginado`<br>`tests/integration/mcp/test_mcp_stdio.py::test_listar_tags_paginado` | Paginadas (cursor), ordem `peso` ou `nome`, limite 50 (máx. 100). |
-| **H6** Limites fixos + `readOnlyHint` | `tests/unit/mcp/test_paginas.py::test_teto_resposta_32kib`<br>`tests/unit/mcp/test_tools_leitura.py::test_readonly_hint_todas` | Resposta ≤ 32 KiB serializados (P9); todas `readOnlyHint: true` (exceto `ingerir`); `proxima_pagina` sempre presente (`null` se fim). |
-| **H7** `ingerir` só com `--permitir-ingestao` | `tests/integration/mcp/test_mcp_stdio.py::test_ingerir_so_com_flag`<br>`tests/unit/mcp/test_tools_ingestao.py::test_validar_nome_recusa_barra_pontos` | `--permitir-ingestao` habilita; aceita **um nome** em `_entrada/`; barra/`..` → `MCP_INGEST_NAME_INVALID`; desligado → `MCP_INGEST_DISABLED`; reaproveita `IngestPipeline`. |
-| **H8** Teste com cliente real SDK stdio | `tests/integration/mcp/test_mcp_stdio.py::test_cliente_real_lista_ferramentas`<br>`tests/integration/mcp/test_mcp_stdio.py::test_cliente_real_chama_cada_uma` | Processo filho `prometeu mcp serve`; `ClientSession` lista ferramentas, chama cada uma, confere tetos, paginação, recusa fora de `_entrada/`. |
-| **H9** README 4 clientes | `tests/unit/mcp/test_readme.py::test_readme_tem_config_claude_code`<br>`tests/unit/mcp/test_readme.py::test_readme_tem_config_claude_desktop`<br>`tests/unit/mcp/test_readme.py::test_readme_tem_config_codex`<br>`tests/unit/mcp/test_readme.py::test_readme_tem_config_hermes` | Sintaxe de cada cliente verificada na doc oficial no momento do gate; testada na prática onde possível. |
-| **H10** Fechamento | `tests/integration/mcp/test_mcp_e2e.py::test_ci_tres_sistemas_com_extra` | CI com job `[mcp]` nos 3 sistemas; `docs/`, `execution-status.md`. |
+| **H1** Extra `[mcp]` travado por hash | `tests/unit/test_mcp_extra_mcp.py::test_requirements_mcp_lock_existe` | `requirements-mcp.lock` gerado como locks atuais; instalação opcional no CI; `import prometeu` sem extra funciona. |
+| **H2** Servidor FastMCP stdio | `tests/integration/test_mcp_stdio.py::test_servidor_inicia_indexa_le`<br>`tests/unit/test_mcp_server.py::test_logs_so_stderr` | `stdio`; logs **só stderr**; indexação incremental ao iniciar; depois só leitura (`mode=ro`); ferramenta `estatisticas`. |
+| **H3** `buscar` + `ler_nota` | `tests/integration/test_mcp_stdio.py::test_buscar_paginado_20_50`<br>`tests/integration/test_mcp_stdio.py::test_ler_nota_4000_cursor` | `buscar`: 20/página (máx. 50), trecho ≤ 200 chars; `ler_nota`: 4000 chars/página, cursor; `proxima_pagina` uniforme; JSON compacto. |
+| **H4** `vizinhanca` + `caminho` | `tests/integration/test_mcp_stdio.py::test_vizinhanca_3_saltos_100`<br>`tests/integration/test_mcp_stdio.py::test_caminho_6_saltos` | `vizinhanca`: ≤ 3 saltos, ≤ 100 nós; `caminho`: ≤ 6 saltos; tetos de `limites.py`. |
+| **H5** `listar_entidades` + `listar_tags` | `tests/integration/test_mcp_stdio.py::test_listar_entidades_paginado`<br>`tests/integration/test_mcp_stdio.py::test_listar_tags_paginado` | Paginadas (cursor), ordem `peso` ou `nome`, limite 50 (máx. 100). |
+| **H6** Limites fixos + `readOnlyHint` | `tests/unit/test_mcp_paginas.py::test_teto_resposta_32kib`<br>`tests/unit/test_mcp_tools_leitura.py::test_readonly_hint_todas` | Resposta ≤ 32 KiB serializados (P9); todas `readOnlyHint: true` (exceto `ingerir`); `proxima_pagina` sempre presente (`null` se fim). |
+| **H7** `ingerir` só com `--permitir-ingestao` | `tests/integration/test_mcp_stdio.py::test_ingerir_so_com_flag`<br>`tests/unit/test_mcp_tools_ingestao.py::test_validar_nome_recusa_barra_pontos` | `--permitir-ingestao` habilita; aceita **um nome** em `_entrada/`; barra/`..` → `MCP_INGEST_NAME_INVALID`; desligado → `MCP_INGEST_DISABLED`; reaproveita `IngestPipeline`. |
+| **H8** Teste com cliente real SDK stdio | `tests/integration/test_mcp_stdio.py::test_cliente_real_lista_ferramentas`<br>`tests/integration/test_mcp_stdio.py::test_cliente_real_chama_cada_uma` | Processo filho `prometeu mcp serve`; `ClientSession` lista ferramentas, chama cada uma, confere tetos, paginação, recusa fora de `_entrada/`. |
+| **H9** README 4 clientes | `tests/unit/test_mcp_readme.py::test_readme_tem_config_claude_code`<br>`tests/unit/test_mcp_readme.py::test_readme_tem_config_claude_desktop`<br>`tests/unit/test_mcp_readme.py::test_readme_tem_config_codex`<br>`tests/unit/test_mcp_readme.py::test_readme_tem_config_hermes` | Sintaxe de cada cliente verificada na doc oficial no momento do gate; testada na prática onde possível. |
+| **H10** Fechamento | `tests/integration/test_mcp_e2e.py::test_ci_tres_sistemas_com_extra` | CI com job `[mcp]` nos 3 sistemas; `docs/`, `execution-status.md`. |
 
 ### Gate I — Interface
 
 | Tarefa | Teste(s) que Falham Primeiro | Critério de Aceite |
 |--------|------------------------------|-------------------|
-| **I1** Licença Figma + atribuição | `tests/unit/web/test_assets.py::test_notice_tem_atribuicao_figma` | Licença conferida (provável CC BY 4.0); atribuição em `NOTICE` **antes** de exportar ativos; URL portfólio e ícone Gabriel confirmados. |
-| **I2** Ícones SVG exportados | `tests/unit/web/test_assets.py::test_icones_svg_em_assets` | Ícones do frame `Icons` (nó `2:587`): `Document add`, `Layers`, `Link`, `Settings`, `Lock check`, `Search`, `Filter`, `Eye`/`Hide`, `Expand`, `Danger`, `Loading`, `Check`; logo GitHub oficial. |
+| **I1** Licença Figma + atribuição | `tests/unit/test_web_assets.py::test_notice_tem_atribuicao_figma` | Licença conferida (provável CC BY 4.0); atribuição em `NOTICE` **antes** de exportar ativos; URL portfólio e ícone Gabriel confirmados. |
+| **I2** Ícones SVG exportados | `tests/unit/test_web_assets.py::test_icones_svg_em_assets` | Ícones do frame `Icons` (nó `2:587`): `Document add`, `Layers`, `Link`, `Settings`, `Lock check`, `Search`, `Filter`, `Eye`/`Hide`, `Expand`, `Danger`, `Loading`, `Check`; logo GitHub oficial. |
 | **I3** Projeto frontend (React + Vite + TS) | `web/frontend/` — `npm run lint`, `typecheck`, `test` verdes | Estrutura, tokens do kit (verdes) + glassmorphism (branco translúcido, desfoque, borda clara, sombra); `prefers-reduced-transparency` → painéis sólidos; contraste WCAG AA. |
 | **I4** Grafo sigma.js + graphology | `web/frontend/src/components/Grafo.test.tsx` (Vitest) | ForceAtlas2 em worker; hover destaca vizinhos; filtros tipo/tag; busca. |
-| **I5** Servidor `http.server` | `tests/integration/web/test_server.py::test_bind_127_0_0_1_token`<br>`tests/integration/web/test_server.py::test_csp_estrita` | Só `127.0.0.1`, porta livre; token 32 bytes no fragmento `#t=`; cabeçalho `X-Prometeu-Token` + `hmac.compare_digest`; checagem `Host`; sem CORS; CSP estrita (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'none'`). |
-| **I6** API de leitura | `tests/integration/web/test_api.py::test_api_grafo_filtros`<br>`tests/integration/web/test_api.py::test_api_no_id`<br>`tests/integration/web/test_api.py::test_api_buscar`<br>`tests/integration/web/test_api.py::test_api_estatisticas_config` | Rotas `/api/grafo`, `/api/no/<id>`, `/api/buscar`, `/api/estatisticas`, `/api/config`; tetos: `limite_nos` padrão 2000 (máx. 10000), resposta ≤ 8 MiB, prazo 5 s (`QUERY_TIMEOUT`). |
-| **I7** Upload `POST /api/upload` | `tests/integration/web/test_upload.py::test_upload_50mib_formato_conteudo`<br>`tests/integration/web/test_upload.py::test_upload_deposita_entrada_ingestao` | ≤ 50 MiB; formato por **conteúdo** (`%PDF-`; ZIP `mimetype` EPUB; ZIP `word/document.xml`); grava em `_entrada/`; ingestão supervisionada; `/api/ingestoes/<id>` status. Códigos: 400, 401, 403, 404, 405, 411, 413 (antes de ler), 415, 421, 429, 503, 504. |
+| **I5** Servidor `http.server` | `tests/integration/test_web_servidor.py::test_bind_127_0_0_1_token`<br>`tests/integration/test_web_servidor.py::test_csp_estrita` | Só `127.0.0.1`, porta livre; token 32 bytes no fragmento `#t=`; cabeçalho `X-Prometeu-Token` + `hmac.compare_digest`; checagem `Host`; sem CORS; CSP estrita (`default-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`, `base-uri 'none'`, `form-action 'none'`). |
+| **I6** API de leitura | `tests/integration/test_web_api.py::test_api_grafo_filtros`<br>`tests/integration/test_web_api.py::test_api_no_id`<br>`tests/integration/test_web_api.py::test_api_buscar`<br>`tests/integration/test_web_api.py::test_api_estatisticas_config` | Rotas `/api/grafo`, `/api/no/<id>`, `/api/buscar`, `/api/estatisticas`, `/api/config`; tetos: `limite_nos` padrão 2000 (máx. 10000), resposta ≤ 8 MiB, prazo 5 s (`QUERY_TIMEOUT`). |
+| **I7** Upload `POST /api/upload` | `tests/integration/test_web_upload.py::test_upload_50mib_formato_conteudo`<br>`tests/integration/test_web_upload.py::test_upload_deposita_entrada_ingestao` | ≤ 50 MiB; formato por **conteúdo** (`%PDF-`; ZIP `mimetype` EPUB; ZIP `word/document.xml`); grava em `_entrada/`; ingestão supervisionada; `/api/ingestoes/<id>` status. Códigos: 400, 401, 403, 404, 405, 411, 413 (antes de ler), 415, 421, 429, 503, 504. |
 | **I8** Páginas (wireframe) | `web/frontend/src/pages/*.test.tsx` (Vitest) | Início, Conhecimento, Conectar com IA (trechos do README H), Configurações (vault exibição, `--watch`, limite upload, reduzir transparência), Termos (local, sem conta/telemetria/cookies; LGPD; sem ISO). |
 | **I9** Painel lateral Markdown + XSS | `web/frontend/src/components/PainelMarkdown.test.tsx` (Vitest + corpus `tests/fixtures/xss/`) | **HTML bruto desligado + sanitização**; links externos `target="_blank" rel="noopener noreferrer"`; corpus XSS testado. |
-| **I10** Empacotar build no pacote Python | `tests/unit/web/test_packaging.py::test_wheel_contem_assets` | `package-data` em `pyproject.toml`; `npm ci` + lock; build reprodutível; wheel contém `web/static/`. |
-| **I11** Testes Python servidor (segurança) | `tests/integration/web/test_seguranca.py::test_token_host_csrf_csp_upload` | Token, `Host`, CSRF (cabeçalho próprio força preflight, sem CORS), CSP, upload hostil (T3, T11, T12). |
+| **I10** Empacotar build no pacote Python | `tests/unit/test_web_packaging.py::test_wheel_contem_assets` | `package-data` em `pyproject.toml`; `npm ci` + lock; build reprodutível; wheel contém `web/static/`. |
+| **I11** Testes Python servidor (segurança) | `tests/integration/test_web_seguranca.py::test_token_host_csrf_csp_upload` | Token, `Host`, CSRF (cabeçalho próprio força preflight, sem CORS), CSP, upload hostil (T3, T11, T12). |
 | **I12** Vitest + Testing Library + Playwright (dev) | `web/frontend/e2e/*.spec.ts` (Playwright) | **Falha com qualquer requisição fora de `127.0.0.1`**; `npm test` roda Vitest; Playwright só em dev (não no CI). |
-| **I13** Desempenho 10 mil nós | `tests/desempenho/test_frontend_perf.py::test_10k_nos_paineis_abertos` | Orçamento de quadros definido no início do gate; painéis abertos, grafo fluido. |
-| **I14** Fechamento | `tests/integration/web/test_web_e2e.py::test_ci_npm_lint_typecheck_test_build` | CI: `npm` lint, typecheck, test, build (job Node); `docs/`, `execution-status.md`, atribuição `NOTICE`. |
+| **I13** Desempenho 10 mil nós | `web/frontend/perf/fps.mjs` (Playwright, só em dev; `npm run perf:10k`) | Orçamento de quadros fixado no início do gate I (questão Q7 da arquitetura); proposta do `ui-ux.md` §9.1: ≥ 30 fps com 10⁴ nós e painéis abertos. |
+| **I14** Fechamento | `tests/integration/test_web_e2e.py::test_ci_npm_lint_typecheck_test_build` | CI: `npm` lint, typecheck, test, build (job Node); `docs/`, `execution-status.md`, atribuição `NOTICE`. |
 
 ---
 
@@ -161,7 +164,7 @@ Co-Authored-By: Nemotron Ultra 550B <noreply@nvidia.com>
       {"regra": "normas", "trecho": "art. 7º da Lei 13.709/2018", "alvo": "norma-lei-13709-2018-art-7", "tipo": "cita"}
     ],
     "julgados": [],
-    "orgaos": [{"regra": "orgaos", "alvo": "orgao-congresso-nacional", "tipo": "emitida_por"}],
+    "orgaos": [],
     "obras": [],
     "pessoas": [],
     "urls": [],
@@ -169,6 +172,9 @@ Co-Authored-By: Nemotron Ultra 550B <noreply@nvidia.com>
   }
 }
 ```
+
+A anotação só marca o que está **no texto** do trecho, nada inferido (o exemplo não liga a
+norma ao Congresso porque o órgão não aparece no trecho).
 
 **Textos de atos oficiais sem proteção autoral (Lei 9.610/1998, art. 8º, IV):**
 - Constituição Federal de 1988 (textos oficiais)
@@ -196,7 +202,8 @@ Testes Vitest/Playwright confirmam que **não executam** no painel lateral (sani
 Gerados **na hora** por `tests/support/grafo_grande.py` (seed fixa):
 - 10⁴ nós ≈ 150 documentos, 10⁵ nós ≈ 1.500 documentos
 - Distribuição realista de tipos (documentos, normas, julgados, etc.)
-- **Nunca versionados** (`.gitignore` em `tests/fixtures/grafo_grande/`)
+- **Nunca versionados**: gerados em `tmp_path` (ou `tmp_path_factory`, escopo de sessão), nunca
+  dentro do repositório
 
 ### 4.5 Texto "Canário"
 
@@ -204,7 +211,7 @@ Gerados **na hora** por `tests/support/grafo_grande.py` (seed fixa):
 CANARIO = "CANARIO_PROMETEU_NAO_VAZA_2026_12_14"
 ```
 
-Injetado em trechos de notas sintéticas. Testes `tests/security/test_logs_sem_texto.py` (T17) buscam `CANARIO` em `stderr`, `stdout`, logs HTTP/MCP, `diagnosticos` — **não deve aparecer**.
+Injetado em trechos de notas sintéticas. Testes `tests/security/test_seg_logs_sem_texto.py` (T17) buscam `CANARIO` em `stderr`, `stdout`, logs HTTP/MCP, `diagnosticos` — **não deve aparecer**.
 
 ---
 
@@ -220,11 +227,13 @@ Injetado em trechos de notas sintéticas. Testes `tests/security/test_logs_sem_t
 
 ### 5.2 Baseline Versionado
 
-Arquivo: `tests/fixtures/grafo/baseline.json`
+Arquivo: `tests/fixtures/grafo/baseline.json`. **Os números abaixo são ilustrativos** (só o
+formato): o baseline real nasce da primeira medição na tarefa G1 e só muda por commit
+explícito, com a medição no corpo.
 
 ```json
 {
-  "versao_prometeu": "0.2.0",
+  "versao_prometeu": "<versão que mediu>",
   "regras": {
     "normas": {"precisao": 0.985, "cobertura": 0.912, "tp": 197, "fp": 3, "fn": 19},
     "julgados": {"precisao": 0.981, "cobertura": 0.905, "tp": 154, "fp": 3, "fn": 16},
@@ -241,7 +250,7 @@ Arquivo: `tests/fixtures/grafo/baseline.json`
 
 ### 5.3 Regra "Precisão Não Cai"
 
-Teste: `tests/unit/graph/test_grafo_medidor.py::test_precisao_nao_cai`
+Teste: `tests/unit/test_grafo_medidor.py::test_precisao_nao_cai`
 
 ```python
 def test_precisao_nao_cai(baseline: Baseline, atual: MedidaAtual) -> None:
@@ -254,14 +263,16 @@ def test_precisao_nao_cai(baseline: Baseline, atual: MedidaAtual) -> None:
 
 ### 5.4 Metas
 
-| Regra | Precisão Mínima | Cobertura Mínima |
+Metas do design (seção 7): **precisão ≥ 98% em toda regra** e **cobertura ≥ 90% para normas e
+julgados**. Nas demais regras o design não fixa cobertura; o medidor registra o valor e a regra
+"não cai" vale do mesmo jeito.
+
+| Regra | Precisão mínima | Cobertura mínima |
 |-------|-----------------|------------------|
 | Normas | **≥ 98%** | **≥ 90%** |
 | Julgados | **≥ 98%** | **≥ 90%** |
-| Órgãos | ≥ 98% | ≥ 90% |
-| Obras | ≥ 95% | ≥ 85% |
-| Pessoas | ≥ 95% | ≥ 80% |
-| URLs, Tags, Estrutura, Links | ≥ 99% | ≥ 95% |
+| Órgãos, obras, pessoas | **≥ 98%** | não cai em relação ao baseline |
+| URLs, tags, estrutura, links | **≥ 98%** (esperado 100%: regras sintáticas) | não cai |
 
 ---
 
@@ -269,7 +280,7 @@ def test_precisao_nao_cai(baseline: Baseline, atual: MedidaAtual) -> None:
 
 ### 6.1 Como o Teste Funciona
 
-Arquivo: `tests/integration/graph/test_indice_equivalencia.py`
+Arquivo: `tests/integration/test_grafo_indice_equivalencia.py`
 
 ```python
 def test_incremental_igual_do_zero(tmp_path: Path, seed: int = 42) -> None:
@@ -314,7 +325,7 @@ def test_incremental_igual_do_zero(tmp_path: Path, seed: int = 42) -> None:
 | `rid` (FTS rowid) | Sim | Implementação interna do FTS5; não é dado do domínio. |
 | `arquivos.id` (autoincremento) | Sim | Ordem de inserção pode variar; o que importa é `caminho` + `sha256`. |
 | `meta.atualizado_em` | Sim | Timestamp da última escrita; irrelevante para equivalência semântica. |
-| `geracao` (meta) | **Não** | Deve ser igual: incrementa a cada commit do indexador. |
+| `meta.geracao` | Sim | Conta as passadas do indexador: o incremental passou várias vezes, o do zero uma. |
 
 ---
 
@@ -358,7 +369,7 @@ Verificação por script/AST (`tests/support/cobertura_verificavel.py`):
 | `caminho` 6 saltos (p95; teto 2 s) | < 300 ms | < 1,5 s |
 | `/api/grafo` completo | ≤ 2,5 MiB, < 1 s | Parcial: `limite_nos` 10.000, ≤ 4 MiB, < 2 s |
 | Tamanho do banco | < 50 MiB | < 500 MiB |
-| Front: 10 mil nós + painéis (I13) | 60 fps (orçamento definido no gate) | — |
+| Front: 10 mil nós + painéis (I13) | ≥ 30 fps (proposta do `ui-ux.md`; fixar no gate I) | ≥ 20 fps, grafo parcial |
 
 ### 8.2 Como Medir Sem Flakiness
 
@@ -380,13 +391,18 @@ def test_buscar_p95_10k(banco_10k: str) -> None:
 ```
 
 **Execução:**
-- **Local**: `pytest -m desempenho` (roda completo, tolerância absoluta).
-- **CI**: `pytest -m desempenho --desempenho-baseline=baseline.json` — compara com baseline da versão anterior; **falha só se regressão > 15%** (tolerância relativa). Baseline versionado em `tests/desempenho/baseline.json`.
+- **Suíte padrão** (`pytest -q`, local e CI): os testes de desempenho ficam **fora** para não
+  ficarem frágeis por hardware. Sem mexer em `pyproject.toml`: pulam (skip com motivo) se
+  `PROMETEU_DESEMPENHO=1` não estiver definida. Registrar o marcador no `pyproject.toml` é P14.
+- **Local, sob demanda**: `PROMETEU_DESEMPENHO=1 pytest -q tests/desempenho` mede de verdade
+  (30 repetições, p95) e compara com as metas absolutas da tabela 8.1.
+- **CI (proposta P14)**: job separado e não bloqueante que mede e compara com
+  `tests/desempenho/baseline.json`, acusando regressão > 15%. O CI sempre mede.
 
 **Justificativa:**
 - Hardware de CI varia; tempo absoluto é frágil.
 - Regressão relativa detecta degradação real sem falsos positivos por ruído.
-- Mantém o teste rápido no CI (só compara, não mede do zero toda vez).
+- A suíte padrão continua rápida porque não mede desempenho.
 - Baseline atualizado manualmente pelo desenvolvedor quando a mudança é intencional (ex.: nova regra que torna consulta mais cara).
 
 ---
@@ -444,11 +460,11 @@ Base: 1414 passam, 15 pulados.
 
 ### 9.3 CI (GitHub Actions)
 
-- Jobs: `ubuntu-latest`, `windows-latest`, `macos-latest` (matriz).
-- `windows-latest` roda só a partir do marco F15 (gate F fechado).
-- `macos-latest` roda nos marcos F15, G14, H10, I14.
-- Cache de `~/.cache/pip` e `node_modules` por `hash` do lockfile.
-- Artefatos: `execution-status.md`, relatórios de teste, baseline de desempenho.
+- Hoje (`.github/workflows/ci.yml`): matriz `ubuntu-latest`, `macos-latest`, `windows-latest` ×
+  Python 3.11–3.13 em todo push e PR, mais um job macOS próprio. Isso continua.
+- O gate H acrescenta um job com o extra `[mcp]` nos três sistemas (H10); o gate I acrescenta o
+  job Node (lint, typecheck, test, build — I14).
+- Cache e artefatos novos no CI são mudança de infraestrutura: só como proposta.
 
 ---
 
