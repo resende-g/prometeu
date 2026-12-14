@@ -1,8 +1,8 @@
 # Prometeu — especificação de UX e UI do app de grafo
 
-Data: 2026-12-14. Status: **rascunho para revisão**.  
-Branch: `plan/arquitetura-tdd`.  
-Este documento **não altera** decisões de `docs/design/grafo-mcp.md`.  
+Data: 2026-12-14. Status: **rascunho para revisão**.
+Branch: `plan/arquitetura-tdd`.
+Este documento **não altera** decisões de `docs/design/grafo-mcp.md`.
 Se houver proposta de mudança, ela aparece na seção final "Propostas de mudança (não aprovadas)".
 
 ---
@@ -11,7 +11,7 @@ Se houver proposta de mudança, ela aparece na seção final "Propostas de mudan
 
 | Princípio | O que significa para o usuário |
 | --- | --- |
-| **Local-first visível** | Nada sai da máquina. A URL é `127.0.0.1:porta/?token=…`. O token aparece só na primeira carga; depois fica em memória da aba. Não há login, conta, telemetria, cookies nem chamadas de rede. |
+| **Local-first visível** | Nada sai da máquina. A URL inicial é `127.0.0.1:porta/#t=<token>`. O token aparece só no fragmento da primeira carga; depois fica em memória da aba. Não há login, conta, telemetria, cookies nem chamadas de rede. |
 | **Conservador** | Se algo pode falhar, a UI recusa com mensagem curta e código estável (ex.: `INPUT_TOO_LARGE`, `INDEX_LOCKED`). Nada é perdido em silêncio. |
 | **Proveniência** | Cada nó e aresta mostra a origem (trecho, regra, versão). O painel lateral exibe o Markdown bruto (somente leitura, HTML desligado). |
 | **Determinismo** | Mesmo vault, mesmo grafo. Reindexar não muda resultado. |
@@ -46,7 +46,7 @@ flowchart TD
     CFG -->|menu/Escape| INI
     TER -->|menu/Escape| INI
 
-    CON -.->|token inválido/ausente| ERR[Erro de autenticação /#/erro?code=AUTH_INVALID]
+    CON -.->|token inválido/ausente| ERR[Erro de autenticação /#/erro]
     UPL -.->|token inválido/ausente| ERR
     IA -.->|token inválido/ausente| ERR
     CFG -.->|token inválido/ausente| ERR
@@ -57,20 +57,20 @@ flowchart TD
 
 | Rota | Página | Token ausente / inválido |
 | --- | --- | --- |
-| `/#/` | Início | Redireciona para `/#/erro?code=AUTH_MISSING` (tela própria, sem vazar token na UI nem em log). |
-| `/#/conhecimento` | Grafo em tela cheia | Igual acima (`AUTH_MISSING` ou `AUTH_INVALID`). |
+| `/#/` | Início | Redireciona para `/#/erro` (tela própria, sem vazar token na UI nem em log). |
+| `/#/conhecimento` | Grafo em tela cheia | Igual acima. |
 | `/#/upload` | Upload supervisionado | Igual acima. |
 | `/#/conectar-ia` | Tutoriais MCP | Igual acima. |
 | `/#/configuracoes` | Configurações | Igual acima. |
 | `/#/termos` | Termos de uso | Igual acima (pode ser lido sem token se servido estaticamente, mas a navegação do menu exige app autenticado). |
 
-**Tela de erro de autenticação** (`/#/erro?code=…`): mensagem "Sessão inválida ou expirada. Reabra o app pelo comando `prometeu graph serve`." Botão "Fechar" fecha a aba (`window.close()`). Sem link para recarregar (o token é de uso único por sessão).
+**Tela de erro de autenticação** (`/#/erro`): mensagem "Sessão inválida ou expirada. Reabra o app pelo comando `prometeu graph serve`." Botão "Fechar" fecha a aba (`window.close()`). Sem link para recarregar (o token é de uso único por sessão). O código de erro (`WEB_TOKEN_INVALID`, `WEB_HOST_INVALID`, `WEB_ORIGIN_INVALID`) fica em memória, não na URL.
 
 ---
 
 ## 3. Telas
 
-Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do design §11), ícone do kit (tabela §11 do grafo-mcp), wireframe em texto (ASCII).
+Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do design §11; arquitetura §3.6), ícone do kit (tabela §11 do grafo-mcp), wireframe em texto (ASCII).
 
 ### 3.1 Início (`/#/`)
 
@@ -85,14 +85,14 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 **Conteúdo**:
 - Menu: Upload (`Document add`), Conhecimento (`Layers`), Conectar com IA (`Link`), Configurações (`Settings`), Termos (`Lock check`).
 - Balão no hover de "Upload": "Formatos aceitos: PDF textual, EPUB reflowable, DOCX — até 50 MiB".
-- Grafo ao fundo: nós das últimas ingestões (até 200 nós para performance), arestas com peso ≥ 0.3.
+- Grafo ao fundo: nós das últimas ingestões (até 200 nós para performance), arestas com intensidade ≥ 0.3.
 
 **Ações**:
 - Clique no item → navega (SPA, history pushState).
 - Hover no item → destaca ícone e mostra tooltip.
 - Clique no rodapé → abre em nova aba (`target="_blank" rel="noopener"`).
 
-**Dados**: `GET /api/grafo?limite=200&peso_min=0.3` (mesma rota da página Conhecimento, parâmetros default).
+**Dados**: `GET /api/grafo?limite_nos=200&intensidade_min=0.3` (mesma rota da página Conhecimento, parâmetros default).
 
 **Ícone**: `Layers` (conforme kit).
 
@@ -104,7 +104,7 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 |                                                               |
 |  +-------------------+    Grafo ao fundo (canvas)             |
 |  | MENU (vidro)      |    • nós · arestas                     |
-|  |  ▸ Upload         |      pesos ≥ 0.3                       |
+|  |  ▸ Upload         |      intensidade ≥ 0.3                 |
 |  |  ▸ Conhecimento   |      zoom/pan desligado                |
 |  |  ▸ Conectar com IA|                                        |
 |  |  ▸ Configurações  |                                        |
@@ -123,21 +123,21 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 
 **Componentes**:
 - Canvas sigma.js (100% viewport).
-- Barra superior (vidro): busca FTS (`/` foca), filtros (tipo nó, tipo aresta, tag, peso mínimo), botões `Eye`/`Hide` (legenda), `Expand` (tela cheia — já está, mas alterna UI chrome).
+- Barra superior (vidro): busca FTS (`/` foca), filtros (tipo nó, tipo aresta, tag, intensidade mínima), botões `Eye`/`Hide` (legenda), `Expand` (tela cheia — já está, mas alterna UI chrome).
 - Painel lateral direito (vidro, 360 px, recolhível): Markdown do nó em foco (somente leitura, HTML desligado, sanitizado). Cabeçalho: tipo + título + metadados (id, tags, arquivo de origem).
-- Legenda flutuante (vidro, canto inferior esquerdo): cores por tipo de nó, formas/ícones, espessura = peso.
+- Legenda flutuante (vidro, canto inferior esquerdo): cores por tipo de nó, formas/ícones, espessura = intensidade.
 - Teclado: Tab entre nós visíveis, Enter abre painel, Esc fecha painel, `/` foca busca, setas movem foco no grafo.
 
 **Conteúdo**:
 - Nós: todos os tipos (documento, secao, trecho, norma, julgado, orgao, obra, pessoa, tag, url).
 - Arestas: todas tipadas (contem, cita, parte_de, linka, autor_de, marcado_com, julgado_por, emitida_por, menciona, exemplar_de).
-- Peso → espessura (1–4 px) e opacidade (0.3–1.0) linear.
+- Intensidade (0–1) → espessura (1–4 px) e opacidade (0.3–1.0) linear.
 - Pulsar suave (2 s, ease-in-out, opacidade 0.6→1.0) nas arestas da vizinhança do nó em foco (1 salto). Respeita `prefers-reduced-motion: reduce` → sem pulsar.
 - Hover no nó: destaca vizinhos (opacidade 1.0), esmaece demais (opacidade 0.15), mostra tooltip com título + tipo + tags.
 - Clique no nó: abre painel lateral com Markdown (rolável).
-- Duplo clique: expande vizinhança (carrega +1 salto via `vizinhanca` API, até limite).
+- Duplo clique: expande vizinhança (carrega +1 salto via `GET /api/grafo?foco=<id>&saltos=1`, até limite).
 - Busca FTS: realce do nó resultado no grafo (borda amarela 3 px, pulso único).
-- Filtros combinados (AND): tipo de nó (multi-select), tipo de aresta (multi-select), tag (multi-select), peso mínimo (slider 0–1).
+- Filtros combinados (AND): tipo de nó (multi-select), tipo de aresta (multi-select), tag (multi-select), intensidade mínima (slider 0–1).
 - "Mostrar/ocultar" (`Eye`/`Hide`): alterna legenda e filtros.
 
 **Ações**:
@@ -148,7 +148,7 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 - Copiar link do nó (botão no painel → copia `#/conhecimento?no=<id>`).
 
 **Dados**:
-- Grafo: `GET /api/grafo?tipo_no=…&tipo_aresta=…&tag=…&peso_min=…&limite=…&cursor=…`
+- Grafo: `GET /api/grafo?tipo_no=…&tipo_aresta=…&tag=…&intensidade_min=…&limite_nos=…&cursor=…`
 - Nó/nota: `GET /api/no/<id>` (retorna Markdown + metadados).
 - Busca: `GET /api/buscar?q=…&tipo=…&tag=…&limite=20&cursor=…`
 - Estatísticas: `GET /api/estatisticas` (para contadores no rodapé da legenda).
@@ -175,7 +175,7 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 |  +----------------------------------------------------------+   |
 |                                                                  |
 |  +-------------------+  Legenda (canto inf. esq., vidro)        |
-|  | ● documento  ████ |  ████ peso 1.0  ███ peso 0.5             |
+|  | ● documento  ████ |  ████ intensidade 1.0  ███ intensidade 0.5|
 |  | ▲ norma    ███    |  ● documento  ▲ norma  ■ secao …       |
 |  | ■ secao    ██     |  [Eye] Mostrar/Ocultar                   |
 |  +-------------------+                                          |
@@ -212,8 +212,8 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 
 **Conteúdo**:
 - Checagem local **antes** do envio: tamanho ≤ 50 MiB, extensão/pdf/epub/docx, assinatura mágica (`%PDF-`, `mimetype` EPUB, `word/document.xml`).
-- Envio: `POST /api/upload` (multipart, um por vez ou lote; API aceita lote).
-- Polling: `GET /api/ingestoes/<id>` a cada 2 s até status final (`SUCESSO`, `FALHA`, `PARCIAL`).
+- Envio: **um arquivo por requisição**, `POST /api/upload` com corpo cru `application/octet-stream`, cabeçalho `X-Prometeu-Nome` (só o nome) e `Content-Length`; resposta 202 `{id}`. **Não é multipart.** Vários arquivos = várias requisições em série (a API responde 429 se já houver ingestão em andamento: a UI enfileira localmente).
+- Polling: `GET /api/ingestoes/<id>` a cada 2 s até status final (`concluida`, `falhou`). Status intermediários: `na_fila`, `processando`.
 - Recusa: mostra código estável (ex.: `INPUT_TOO_LARGE`, `INPUT_FORMAT_UNKNOWN`, `EPUB_DRM`, `WORKER_TIMEOUT`, `VAULT_NOTE_EDITED`).
 - **NUNCA** mostra: caminho absoluto do arquivo, texto do documento em notificação, token, vault path.
 
@@ -224,8 +224,8 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 - "Abrir no Obsidian" → `navigator.clipboard.writeText('prometeu/documentos/…')`.
 
 **Dados**:
-- Upload: `POST /api/upload` (retorna `{ingestoes: [{id, arquivo}]}`).
-- Status: `GET /api/ingestoes/<id>` (retorna `{status, codigo?, nota?, avisos[]}`).
+- Upload: `POST /api/upload` (corpo cru, `X-Prometeu-Nome`, `Content-Length`) → 202 `{id}`.
+- Status: `GET /api/ingestoes/<id>` (retorna `{estado: na_fila|processando|concluida|falhou, codigo?, nota?}`).
 - Configuração de limite: `GET /api/config` (campo `upload_max_mib`).
 
 **Ícone**: `Document add`.
@@ -313,20 +313,21 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 
 ### 3.5 Configurações (`/#/configuracoes`)
 
-**Objetivo**: Ajustes locais do app (persistidos no `localStorage` do navegador).
+**Objetivo**: Ajustes locais do app (persistidos no `localStorage` do navegador). O servidor **não** aceita `PATCH /api/config` (arquitetura 3.6: só `GET`). Vault, `--watch` e limite de upload são **exibidos** (vêm de `GET /api/config`, definidos pela CLI); a única preferência editável é "reduzir transparência" (e, se quiser, "reduzir movimento"), guardada em `localStorage`. Mostrar o caminho do vault **só** nesta tela é previsto pelo design ("Vault (só exibição)"): nunca em mensagens, toasts ou erros.
 
 **Componentes**:
-- Vault (somente exibição): caminho lido de `GET /api/config` (campo `vault_path`). Não editável pela UI.
-- `--watch` (toggle): ativa/desativa reindexação automática. Envia `PATCH /api/config {watch: boolean}`.
-- Limite de upload (number, MiB, 1–200, default 50). `PATCH /api/config {upload_max_mib: number}`.
+- Vault (somente exibição): caminho lido de `GET /api/config` (campo `vault`). Não editável pela UI.
+- `--watch` (somente exibição): estado lido de `GET /api/config` (campo `watch`). Não editável pela UI.
+- Limite de upload (somente exibição, number, MiB): lido de `GET /api/config` (campo `limite_upload_bytes`). Não editável pela UI.
 - Reduzir transparência (toggle): painéis sólidos em vez de vidro. Guarda no `localStorage` (`reducedTransparency: true`). Aplica classe no `<html>` imediatamente.
+- Reduzir movimento (toggle, opcional): desliga transições e animações. Guarda no `localStorage` (`reducedMotion: true`).
 - Botão "Restaurar padrões" → limpa `localStorage` e recarrega.
 
 **Conteúdo**: Formulário simples, labels associados, validação nativa.
 
-**Ações**: Salvar (auto-save no change), Restaurar padrões.
+**Ações**: Toggle de transparência/movimento (auto-save no change), Restaurar padrões.
 
-**Dados**: `GET /api/config`, `PATCH /api/config`.
+**Dados**: `GET /api/config` (somente leitura).
 
 **Ícone**: `Settings`.
 
@@ -341,11 +342,14 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 |  | C:\Users\Atlas\Documents\brain                        |   |
 |  +-------------------------------------------------------+   |
 |                                                               |
-|  [☑] Reindexar automaticamente (--watch)                    |
+|  Reindexar automática (--watch)  [☑]  (somente leitura)     |
 |                                                               |
-|  Limite de upload (MiB)  [ 50 ]  (1–200)                    |
+|  Limite de upload (MiB)  [ 50 ]  (somente leitura)          |
 |                                                               |
 |  [☑] Reduzir transparência (painéis sólidos)                |
+|       ↑ guarda no localStorage, aplica agora                |
+|                                                               |
+|  [☐] Reduzir movimento (desliga animações)                  |
 |       ↑ guarda no localStorage, aplica agora                |
 |                                                               |
 |  [Restaurar padrões]                                        |
@@ -406,7 +410,7 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 
 ---
 
-### 3.7 Erro de autenticação (`/#/erro?code=…`)
+### 3.7 Erro de autenticação (`/#/erro`)
 
 **Objetivo**: Tela própria para token ausente/inválido/expirado, sem vazar token.
 
@@ -435,11 +439,11 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 
 | Tela | Vazio | Carregando | Erro (códigos) | Parcial | Sucesso |
 | --- | --- | --- | --- | --- | --- |
-| **Início** | Vault sem notas: grafo vazio, mensagem "Nenhum documento ingerido ainda. Use Upload." | Spinner no canvas | `AUTH_MISSING`, `AUTH_INVALID` → redireciona para `/#/erro` | — | Grafo com nós recentes |
+| **Início** | Vault sem notas: grafo vazio, mensagem "Nenhum documento ingerido ainda. Use Upload." | Spinner no canvas | `WEB_TOKEN_INVALID`, `WEB_HOST_INVALID`, `WEB_ORIGIN_INVALID` → redireciona para `/#/erro` | — | Grafo com nós recentes |
 | **Conhecimento** | "Nenhum nó corresponde aos filtros." | Spinner central + `Loading` | `INDEX_LOCKED` → "Índice ocupado, tente novamente."<br>`INDEX_FTS5_MISSING` → "Busca indisponível (FTS5 ausente)."<br>`INDEX_CORRUPT` → "Índice corrompido. Rode `prometeu index --rebuild`." | Aviso "Grafo parcial: mostrando N de M nós (limite da API). Filtros reduzem o conjunto." | Grafo completo, painel lateral funcional |
-| **Upload** | Dropzone vazia, "Nenhum arquivo selecionado." | Por arquivo: `Loading` "Enviando…" / "Processando…" | `INPUT_TOO_LARGE` → "Arquivo > 50 MiB."<br>`INPUT_FORMAT_UNKNOWN` → "Formato não aceito (PDF textual, EPUB reflowable, DOCX)."<br>`EPUB_DRM` → "EPUB com DRM não suportado."<br>`WORKER_TIMEOUT` → "Tempo de processamento excedido."<br>`VAULT_NOTE_EDITED` → "Nota editada à mão; não sobrescrita."<br>Código genérico da ingestão → "Falha: <código>." | Status `PARCIAL` → "Alguns arquivos falharam. Veja detalhes." | Cada arquivo: `Check` "Publicado" + link "Abrir no Obsidian" |
+| **Upload** | Dropzone vazia, "Nenhum arquivo selecionado." | Por arquivo: `Loading` "Enviando…" / "Processando…" | `INPUT_TOO_LARGE` → "Arquivo > 50 MiB."<br>`INPUT_FORMAT_UNKNOWN` → "Formato não aceito (PDF textual, EPUB reflowable, DOCX)."<br>`EPUB_DRM` → "EPUB com DRM não suportado."<br>`WORKER_TIMEOUT` → "Tempo de processamento excedido."<br>`VAULT_NOTE_EDITED` → "Nota editada à mão; não sobrescrita."<br>Código genérico da ingestão → "Falha: <código>." | Estado `falhou` na fila → "Alguns arquivos falharam. Veja detalhes." | Cada arquivo: `Check` "Publicado" + link "Abrir no Obsidian" |
 | **Conectar com IA** | — | — | — | — | Blocos visíveis |
-| **Configurações** | — | Spinner ao salvar | `PATCH /api/config` falha → "Não foi possível salvar. Tente novamente." | — | Toast "Salvo" |
+| **Configurações** | — | Spinner ao carregar config | Falha ao carregar → "Não foi possível carregar configurações." | — | Valores exibidos |
 | **Termos** | — | — | — | — | Texto renderizado |
 
 **Regras de mensagens**:
@@ -457,38 +461,38 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 | --- | --- |
 | **Hover no nó** | Vizinhos (1 salto) → opacidade 1.0, arestas pulsam (ver §5.3). Demais → opacidade 0.15. Tooltip: título + tipo + tags (até 3). |
 | **Clique no nó** | Abre painel lateral com Markdown (somente leitura, HTML desligado, sanitizado). Nó ganha borda amarela 3 px. Foco programático no painel (Tab sai do grafo). |
-| **Duplo clique no nó** | Expande vizinhança: `GET /api/vizinhanca?no=<id>&saltos=1&limite=100` → adiciona nós/arestas ao grafo atual. |
+| **Duplo clique no nó** | Expande vizinhança: `GET /api/grafo?foco=<id>&saltos=1&limite_nos=100` → adiciona nós/arestas ao grafo atual. |
 | **Zoom** | Wheel: zoom centrado no cursor (min 0.1×, max 5×). Pinch em touch. |
 | **Pan** | Drag vazio ou botão direito (ou Shift+drag). |
 | **Teclado** | `Tab`: move foco entre nós visíveis (ordem por grau). `Enter`: abre painel (equivale a clique). `Esc`: fecha painel, remove foco do nó. `/`: foca campo de busca. Setas: movem foco no grafo (vizinho mais próximo na direção). |
 | **Busca (FTS)** | Digita no campo → debounce 300 ms → `GET /api/buscar`. Resultados: lista clicável + realce no grafo (borda amarela 3 px + pulso único 800 ms). |
-| **Filtros** | Multi-select: tipo de nó (10), tipo de aresta (10), tag (todas existentes), peso mínimo (slider 0–1, step 0.05). Aplicação imediata (debounce 150 ms) → `GET /api/grafo?…`. |
-| **Legenda** | Cores por tipo de nó + forma/ícone (não só cor). Espessura = peso. Botões `Eye` (mostra), `Hide` (oculta). |
+| **Filtros** | Multi-select: tipo de nó (10), tipo de aresta (10), tag (todas existentes), intensidade mínima (slider 0–1, step 0.05). Aplicação imediata (debounce 150 ms) → `GET /api/grafo?…`. |
+| **Legenda** | Cores por tipo de nó + forma/ícone (não só cor). Espessura = intensidade. Botões `Eye` (mostra), `Hide` (oculta). |
 | **Tela cheia** | `Expand` alterna chrome do navegador (Fullscreen API). Já é tela cheia por padrão; botão serve para sair/entrar em modo kiosk. |
 
-### 5.2 Peso → visual
+### 5.2 Intensidade → visual
 
-| Peso (0–1) | Espessura (px) | Opacidade |
+| Intensidade (0–1) | Espessura (px) | Opacidade |
 | --- | --- | --- |
 | 0.0–0.25 | 1 | 0.3 |
 | 0.25–0.5 | 2 | 0.55 |
 | 0.5–0.75 | 3 | 0.75 |
 | 0.75–1.0 | 4 | 1.0 |
 
-Interpolação linear entre pontos. Arestas com peso < `peso_min` (filtro) não são renderizadas.
+Interpolação linear entre pontos. Arestas com intensidade < `intensidade_min` (filtro) não são renderizadas. O campo da API é `intensidade`; `ocorrencias` é o peso inteiro, mostrado no tooltip da aresta.
 
-### 5.3 Pulsar (vizinhânca do nó em foco)
+### 5.3 Pulsar (vizinhança do nó em foco)
 
 - **Gatilho**: nó recebe foco (hover ou clique/teclado).
 - **Alvo**: arestas incidentes no nó + arestas entre seus vizinhos (1 salto).
-- **Animação**: `opacity` 0.6 → 1.0 → 0.6, duração 2 s, `ease-in-out`, loop infinito enquanto foco mantido.
-- **Reduced motion**: `@media (prefers-reduced-motion: reduce)` → `animation: none`; opacidade fixa em 1.0 para arestas da vizinhança, 0.15 para demais.
-- **Performance**: máx. 200 arestas pulsando simultâneas (limite da vizinhança). CSS `will-change: opacity` só nas pulsantes.
+- **Implementação**: atributo de renderização no sigma.js (reducers do graphology + `requestAnimationFrame`, ciclo de 2 s, `ease-in-out`, loop infinito enquanto foco mantido). **Não** usa CSS `animation` nem classes `.sigma-edge` no DOM (WebGL).
+- **Reduced motion**: `matchMedia('(prefers-reduced-motion: reduce)')` → desliga pulsar; opacidade fixa em 1.0 para arestas da vizinhança, 0.15 para demais.
+- **Performance**: máx. 200 arestas pulsando simultâneas (limite da vizinhança).
 
 ### 5.4 Alternativa acessível (lista/tabela)
 
 - Botão `Eye`/`Hide` na legenda alterna painel inferior (ou modal) com **tabela navegável** dos nós visíveis no grafo atual (após filtros).
-- Colunas: Tipo (ícone + texto), Título, Tags, Grau (arestas), Peso médio das arestas.
+- Colunas: Tipo (ícone + texto), Título, Tags, Grau (arestas), Intensidade média das arestas.
 - Linha clicável → foca nó no grafo + abre painel.
 - Mesmos filtros do grafo aplicados. Ordenação por coluna.
 - Leitor de tela: `role="table"`, `aria-label="Nós do grafo filtrados"`, `aria-sort` nas colunas.
@@ -512,18 +516,16 @@ sequenceDiagram
         UI-->>U: Erro imediato (INPUT_TOO_LARGE, INPUT_FORMAT_UNKNOWN)
     else Válido
         U->>UI: Clica "Enviar"
-        UI->>API: POST /api/upload (multipart)
-        API-->>UI: {ingestoes: [{id, arquivo}]}
+        UI->>API: POST /api/upload (corpo cru, X-Prometeu-Nome, Content-Length)
+        API-->>UI: 202 {id}
         loop Polling a cada 2s
             UI->>API: GET /api/ingestoes/<id>
-            API-->>UI: {status, codigo?, nota?, avisos[]}
+            API-->>UI: {estado, codigo?, nota?}
         end
-        alt SUCESSO
+        alt concluida
             UI-->>U: Check + "Publicado" + botão "Abrir no Obsidian"
-        else FALHA
+        else falhou
             UI-->>U: Danger + código + mensagem curta
-        else PARCIAL
-            UI-->>U: Aviso + lista de falhas por arquivo
         end
     end
 ```
@@ -540,8 +542,8 @@ sequenceDiagram
 | --- | --- |
 | Caminho absoluto do arquivo (ex.: `C:\Users\…\Downloads\…`) | Privacidade; vazamento de estrutura do FS do usuário. |
 | Texto do documento em toast/notificação | Proveniência: o texto fica no Markdown do vault, não na UI. |
-| Token na URL após carga inicial | Token fica em `sessionStorage` da aba; URL limpa via `history.replaceState`. |
-| Vault path completo em mensagens | Apenas "seu Harness Brain" ou caminho relativo `prometeu/…`. |
+| Token na URL após carga inicial | Token chega no fragmento (`#t=`), é lido, removido com `history.replaceState`, guardado só em memória (variável do módulo). |
+| Vault path completo em mensagens | Apenas "seu Harness Brain" ou caminho relativo `prometeu/…`. **Só na tela Configurações**. |
 | Stack trace ou logs brutos | Apenas código de erro estável + mensagem curta. |
 
 ---
@@ -567,40 +569,46 @@ sequenceDiagram
 
 ### 8.1 Tokens de cor (placeholders — **confirmar no kit Figma**)
 
+O design (§11) define: fundo claro, verde de destaque, degradê suave nos verdes do kit, painéis de vidro **branco translúcido** com borda clara e sombra do kit.
+
 | Token | Hex (placeholder) | Uso |
 | --- | --- | --- |
-| `--bg` | `#0a0f0c` | Fundo base (canvas, páginas) |
-| `--bg-elevated` | `#111814` | Painéis sólidos (reduzida transparência) |
-| `--glass-bg` | `rgba(255,255,255,0.08)` | Vidro (painéis, menu, legenda) |
-| `--glass-border` | `rgba(255,255,255,0.18)` | Borda do vidro |
+| `--bg` | `#f5f7f6` | Fundo base (canvas, páginas) |
+| `--bg-elevated` | `#ffffff` | Painéis sólidos (reduzida transparência) |
+| `--glass-bg` | `rgba(255,255,255,0.7)` | Vidro (painéis, menu, legenda) |
+| `--glass-border` | `rgba(0,0,0,0.1)` | Borda do vidro |
 | `--glass-blur` | `blur(16px)` | Desfoque do vidro |
-| `--text` | `#e8efe9` | Texto principal |
-| `--text-muted` | `#8a9a90` | Texto secundário |
-| `--accent` | `#2fd07a` | Verde principal (botões, links, foco) |
-| `--accent-hover` | `#4fe092` | Hover de botões |
-| `--focus-ring` | `#2fd07a` | Outline de foco |
-| `--danger` | `#ef4444` | Erros, recusas |
-| `--warning` | `#f59e0b` | Avisos, parcial |
-| `--success` | `#22c55e` | Sucesso, publicado |
-| `--node-doc` | `#2fd07a` | Nó documento |
-| `--node-norma` | `#60a5fa` | Nó norma |
-| `--node-secao` | `#f472b6` | Nó seção |
-| `--node-trecho` | `#a78bfa` | Nó trecho |
-| `--node-julgado` | `#fb923c` | Nó julgado |
-| `--node-orgao` | `#34d399` | Nó órgão |
-| `--node-obra` | `#fbbf24` | Nó obra |
-| `--node-pessoa` | `#f87171` | Nó pessoa |
-| `--node-tag` | `#22d3ee` | Nó tag |
-| `--node-url` | `#94a3b8` | Nó URL |
+| `--text` | `#1a1d1b` | Texto principal |
+| `--text-muted` | `#5a645d` | Texto secundário |
+| `--accent` | `#1e7a4a` | Verde principal (botões, links, foco) |
+| `--accent-hover` | `#2aa85e` | Hover de botões |
+| `--focus-ring` | `#1e7a4a` | Outline de foco |
+| `--danger` | `#c0392b` | Erros, recusas |
+| `--warning` | `#b8860b` | Avisos, parcial |
+| `--success` | `#1e7a4a` | Sucesso, publicado |
+| `--node-doc` | `#1e7a4a` | Nó documento |
+| `--node-norma` | `#2980b9` | Nó norma |
+| `--node-secao` | `#c0392b` | Nó seção |
+| `--node-trecho` | `#8e44ad` | Nó trecho |
+| `--node-julgado` | `#d35400` | Nó julgado |
+| `--node-orgao` | `#16a085` | Nó órgão |
+| `--node-obra` | `#f39c12` | Nó obra |
+| `--node-pessoa` | `#e74c3c` | Nó pessoa |
+| `--node-tag` | `#1abc9c` | Nó tag |
+| `--node-url` | `#7f8c8d` | Nó URL |
 
 > **Nota**: Hex acima são **placeholders**. Valores definitivos vêm do kit Figma "Minimal Landing Page Design" (file key `hScNkSPlkrYjCS1liyyJcl`). Antes de exportar ícones, confirmar licença (provável CC BY 4.0) e registrar atribuição em `NOTICE`.
 
+**Contraste AA** (4.5:1 texto, 3:1 componentes): os placeholders propostos cumprem AA sobre `--bg` (`#f5f7f6`) e sobre `--glass-bg` (`rgba(255,255,255,0.7)`). Validar no build com `check-contrast.mjs`.
+
 ### 8.2 Tipografia
+
+O design proíbe CDN e fonte externa. Pilhas de fontes do sistema:
 
 | Token | Valor |
 | --- | --- |
-| `--font-sans` | `"Inter Variable", system-ui, sans-serif` (kit Figma usa Inter) |
-| `--font-mono` | `"JetBrains Mono Variable", ui-monospace, monospace` |
+| `--font-sans` | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
+| `--font-mono` | `ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace` |
 | `--fs-base` | `1rem` (16 px) |
 | `--fs-sm` | `0.875rem` |
 | `--fs-lg` | `1.125rem` |
@@ -609,6 +617,8 @@ sequenceDiagram
 | `--lh-tight` | `1.3` |
 
 Escala fluida: `clamp(0.875rem, 0.85rem + 0.25vw, 1rem)` para base.
+
+> **Proposta** (não decidida): embutir uma fonte no pacote (licença e tamanho a confirmar).
 
 ### 8.3 Espaçamento, raio, sombra
 
@@ -623,9 +633,11 @@ Escala fluida: `clamp(0.875rem, 0.85rem + 0.25vw, 1rem)` para base.
 | `--radius-sm` | `0.375rem` (6 px) |
 | `--radius-md` | `0.5rem` (8 px) |
 | `--radius-lg` | `0.75rem` (12 px) |
-| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.3)` |
-| `--shadow-md` | `0 4px 12px rgba(0,0,0,0.4)` |
-| `--shadow-lg` | `0 12px 32px rgba(0,0,0,0.5)` |
+| `--shadow-sm` | `0 1px 2px rgba(0,0,0,0.08)` |
+| `--shadow-md` | `0 4px 12px rgba(0,0,0,0.12)` |
+| `--shadow-lg` | `0 12px 32px rgba(0,0,0,0.16)` |
+
+Sombras ajustadas para tema claro (não `rgba(0,0,0,.5)` pesado).
 
 ### 8.4 Glassmorphism
 
@@ -644,10 +656,15 @@ Escala fluida: `clamp(0.875rem, 0.85rem + 0.25vw, 1rem)` para base.
 
 - **Ativação**: `prefers-reduced-transparency: reduce` **OU** toggle em Configurações (guarda `localStorage.reducedTransparency = true`).
 - **Efeito**: classe `.reduced-transparency` no `<html>` → painéis usam `--bg-elevated` + `backdrop-filter: none` + borda `--glass-border`.
-- **CSS**:
+- **CSS** (duas regras separadas, não `@media` dentro de lista de seletores):
 
 ```css
-html.reduced-transparency .glass,
+html.reduced-transparency .glass {
+  background: var(--bg-elevated);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
 @media (prefers-reduced-transparency: reduce) {
   .glass {
     background: var(--bg-elevated);
@@ -666,7 +683,7 @@ html.reduced-transparency .glass,
 | Cenário | Meta |
 | --- | --- |
 | **10⁴ nós**, painéis abertos | ≥ 30 fps interação (zoom, pan, hover, clique). Frame budget: 33 ms. |
-| **10⁵ nós** | Degradação declarada: <br>• Rótulos só a partir de zoom ≥ 0.8×.<br>• Arestas com peso < 0.2 ocultas.<br>• API retorna `grafo_parcial: true` + `total_nos` + `exibidos`.<br>• Aviso fixo no topo: "Grafo parcial: mostrando N de M nós. Aplique filtros ou aumente o zoom."<br>• Target: ≥ 20 fps. |
+| **10⁵ nós** | Degradação declarada: <br>• Rótulos só a partir de zoom ≥ 0.8×.<br>• Arestas com intensidade < 0.2 ocultas.<br>• API retorna `parcial: true` + `total_nos` + `exibidos`.<br>• Aviso fixo no topo: "Grafo parcial: mostrando N de M nós. Aplique filtros ou aumente o zoom."<br>• Target: ≥ 20 fps. |
 
 ### 9.2 Estratégias técnicas
 
@@ -675,7 +692,7 @@ html.reduced-transparency .glass,
 | **ForceAtlas2 em Web Worker** | Layout roda off-main-thread. `graphology` + `graphology-layout-forceatlas2/worker`. Atualizações parciais (incremental) quando vizinhança expande. |
 | **Desfoque limitado** | Máx. **3 painéis** com `backdrop-filter` simultâneos (menu, painel lateral, legenda). Fechar um libera slot. CSS `contain: layout paint` nos painéis. |
 | **Canvas sigma.js** | WebGL renderer. `nodeReducer` / `edgeReducer` para ocultar rótulos/arestas abaixo de zoom. `cameraRatio` controla LOD. |
-| **Virtualização da tabela alternativa** | `react-window` ou `tanstack-virtual` (só linhas visíveis). |
+| **Virtualização da tabela alternativa** | `react-window` ou `tanstack-virtual` (só linhas visíveis) — **proposta de dependência** (ver seção 12). Fallback: tabela paginada sem virtualização. |
 | **Debounce/throttle** | Busca 300 ms, filtros 150 ms, hover tooltip 100 ms, polling upload 2 s. |
 | **Code splitting** | Rotas lazy-loaded (`React.lazy` + `Suspense`). Sigma.js carregado só em `/conhecimento` e `/` (fundo). |
 
@@ -697,23 +714,23 @@ html.reduced-transparency .glass,
 
 | ID | Critério | Como verificar |
 | --- | --- | --- |
-| **UX-01** | App abre em `127.0.0.1:porta/?token=…` e **não faz nenhuma requisição fora de 127.0.0.1**. | Playwright: `page.on('request', r => expect(r.url()).toMatch(/^https?:\/\/127\.0\.0\.1/))`. |
+| **UX-01** | App abre em `127.0.0.1:porta/#t=…` e **não faz nenhuma requisição fora de 127.0.0.1**. | Playwright: `page.on('request', r => expect(r.url()).toMatch(/^https?:\/\/127\.0\.0\.1/))`. |
 | **UX-02** | Token não aparece na URL após carga inicial (limpo via `history.replaceState`). | Playwright: navega → `page.url()` não contém `token=`. |
-| **UX-03** | Tela de erro `AUTH_MISSING`/`AUTH_INVALID` mostra mensagem curta e botão "Fechar janela", sem vazar token. | Vitest + Testing Library: render `/#/erro?code=AUTH_INVALID` → `getByText(/sessão inválida/i)` + `getByRole('button', {name: /fechar/i})`. |
+| **UX-03** | Tela de erro `WEB_TOKEN_INVALID`/`WEB_HOST_INVALID`/`WEB_ORIGIN_INVALID` mostra mensagem curta e botão "Fechar janela", sem vazar token. | Vitest + Testing Library: render `/#/erro` → `getByText(/sessão inválida/i)` + `getByRole('button', {name: /fechar/i})`. |
 | **UX-04** | Navegação por menu (Início, Conhecimento, Upload, Conectar com IA, Configurações, Termos) funciona sem recarregar (SPA). | Playwright: clica cada item → `page.url()` contém hash correto → sem `load` event. |
-| **UX-05** | Página Conhecimento renderiza grafo com sigma.js; hover no nó destaca vizinhos (opacidade 1.0) e esmaece demais (0.15). | Playwright: hover em nó → `page.evaluate(() => document.querySelectorAll('.sigma-edge').length)` + checar estilos computados. |
+| **UX-05** | Página Conhecimento renderiza grafo com sigma.js; hover no nó destaca vizinhos (opacidade 1.0) e esmaece demais (0.15). | Vitest: render grafo → hover nó → checar atributos de renderização dos reducers (opacidade 1.0 vizinhos, 0.15 demais). |
 | **UX-06** | Clique no nó abre painel lateral com Markdown (somente leitura, HTML desligado). | Playwright: clique → `getByRole('region', {name: /painel lateral/i})` visível → `getByText(/^# /)` (heading) → `<script>` não executado (CSP). |
-| **UX-07** | Duplo clique expande vizinhança (chama `GET /api/vizinhanca` e adiciona nós). | Playwright: duplo clique → `page.waitForResponse(/vizinhanca/)` → contagem de nós aumenta. |
+| **UX-07** | Duplo clique expande vizinhança (chama `GET /api/grafo?foco=<id>&saltos=1` e adiciona nós). | Playwright: duplo clique → `page.waitForResponse(/grafo\?.*foco.*saltos/)` → contagem de nós aumenta. |
 | **UX-08** | Busca FTS (`/`) retorna resultados, realça nó no grafo (borda amarela 3 px + pulso único). | Vitest: mock `GET /api/buscar` → digita no input → `getByRole('listbox')` com resultados → clica → nó tem `outline: 3px solid var(--focus-ring)`. |
-| **UX-09** | Filtros combinados (tipo nó, tipo aresta, tag, peso mínimo) aplicam AND e atualizam grafo via API. | Playwright: seleciona 2 tipos de nó + tag + slider → `page.waitForResponse(/grafo\?.*tipo_no.*tag.*peso_min/)` → grafo atualizado. |
+| **UX-09** | Filtros combinados (tipo nó, tipo aresta, tag, intensidade mínima) aplicam AND e atualizam grafo via API. | Playwright: seleciona 2 tipos de nó + tag + slider → `page.waitForResponse(/grafo\?.*tipo_no.*tag.*intensidade_min/)` → grafo atualizado. |
 | **UX-10** | Legenda mostra cores + formas/ícones por tipo de nó; botão `Eye`/`Hide` alterna visibilidade. | Vitest: render legenda → `getByRole('img', {name: /documento/i})` + `getByRole('button', {name: /mostrar/i})` → clica → legenda some/aparece. |
-| **UX-11** | Pulsar nas arestas da vizinhança do nó em foco (2 s, ease-in-out); desliga com `prefers-reduced-motion: reduce`. | Playwright: `page.emulateMedia({reducedMotion: 'reduce'})` → hover → `getComputedStyle(edge).animationName === 'none'`. |
-| **UX-12** | Peso → espessura/opacidade conforme tabela (§5.2). | Vitest: render edge com peso 0.1, 0.5, 0.9 → checar `stroke-width` e `opacity` via props do sigma. |
+| **UX-11** | Pulsar nas arestas da vizinhança do nó em foco (2 s, ease-in-out); desliga com `prefers-reduced-motion: reduce`. | Vitest: `page.emulateMedia({reducedMotion: 'reduce'})` → hover → atributo de pulsar do reducer é `null`/desligado. |
+| **UX-12** | Intensidade → espessura/opacidade conforme tabela (§5.2). | Vitest: render edge com intensidade 0.1, 0.5, 0.9 → checar `stroke-width` e `opacity` via props do sigma (reducers). |
 | **UX-13** | Alternativa tabular acessível (`role="table"`) com mesmos filtros, navegável por teclado, foca nó no grafo ao clicar linha. | Playwright: `getByRole('button', {name: /mostrar tabela/i})` → `getByRole('table')` → `Tab` navega linhas → `Enter` → grafo foca nó correspondente. |
 | **UX-14** | Upload: checagem local de tamanho (≤ 50 MiB) e magic bytes antes do POST. | Vitest: `File` > 50 MiB → drop → toast `INPUT_TOO_LARGE` sem `fetch`. `File` PDF válido → `fetch` chamado. |
-| **UX-15** | Upload: polling `GET /api/ingestoes/<id>` a cada 2 s; mostra status `Loading` → `SUCESSO`/`FALHA`/`PARCIAL` com código. | Playwright: mock upload → `page.waitForResponse(/ingestoes/)` repetido → UI mostra transições de status. |
-| **UX-16** | Upload **nunca** mostra caminho absoluto, texto do documento, token ou vault path absoluto. | Playwright: upload → `page.on('console', ...)` + DOM scan → `expect(page.locator('body')).not.toMatch(/C:\\|\\/home\\/|\\/Users\\/|token=|sha256=/)`. |
-| **UX-17** | Configurações: toggle `--watch`, limite upload, reduzir transparência persistem no `localStorage` e aplicam imediatamente. | Vitest: `fireEvent.click(toggle)` → `localStorage.getItem('reducedTransparency') === 'true'` → `document.documentElement.classList.contains('reduced-transparency')`. |
+| **UX-15** | Upload: polling `GET /api/ingestoes/<id>` a cada 2 s; mostra status `na_fila` → `processando` → `concluida`/`falhou` com código. | Playwright: mock upload → `page.waitForResponse(/ingestoes/)` repetido → UI mostra transições de status. |
+| **UX-16** | Upload **nunca** mostra caminho absoluto, texto do documento, token ou vault path absoluto. | Playwright: upload → `page.on('console', ...)` + DOM scan → `expect(page.locator('body')).not.toMatch(/C:\\\\|\\/home\\/|\\/Users\\/|token=|sha256=/)`. |
+| **UX-17** | Configurações: toggle reduzir transparência (e reduzir movimento) persistem no `localStorage` e aplicam imediatamente; vault, `--watch`, limite upload são somente leitura (vêm de `GET /api/config`). | Vitest: `fireEvent.click(toggle)` → `localStorage.getItem('reducedTransparency') === 'true'` → `document.documentElement.classList.contains('reduced-transparency')`. |
 | **UX-18** | Contraste mínimo 4.5:1 (texto) e 3:1 (componentes/foco) validado em build (script `check-contrast.mjs` passa). | `npm run check:contrast` → exit code 0. |
 | **UX-19** | Foco visível em todos os elementos interativos (outline 2 px, offset 2 px, cor `--focus-ring`). | Playwright + axe: `await expect(page).toHaveNoViolations(['focus-visible'])` (custom rule). |
 | **UX-20** | Alvo de clique ≥ 24×24 px; espaçamento ≥ 8 px entre alvos adjacentes. | Playwright: `page.locator('button, a, [role="tab"], input[type="checkbox"]').evaluateAll(els => els.every(el => el.getBoundingClientRect().width >= 24 && el.getBoundingClientRect().height >= 24))`. |
@@ -721,11 +738,11 @@ html.reduced-transparency .glass,
 | **UX-22** | `prefers-reduced-motion` desliga pulsar, transições de painel (0 s), animações de entrada. | Playwright: `page.emulateMedia({reducedMotion: 'reduce'})` → `getComputedStyle(panel).transitionDuration === '0s'`. |
 | **UX-23** | `prefers-reduced-transparency` OU toggle Configurações → painéis sólidos, sem `backdrop-filter`. | Playwright: `page.emulateMedia({reducedTransparency: 'reduce'})` → `.glass` tem `backdrop-filter: none`. |
 | **UX-24** | Desempenho 10⁴ nós: ≥ 30 fps em interação padrão (script `perf/fps.mjs` passa). | `npm run perf:10k` → relatório JSON com `avgFps >= 30`. |
-| **UX-25** | Desempenho 10⁵ nós: aviso "grafo parcial" visível, rótulos só no zoom ≥ 0.8×, arestas peso < 0.2 ocultas. | Playwright com fixture 100k → `getByText(/grafo parcial/i)` visível → zoom 0.5× → rótulos ausentes → zoom 1× → rótulos presentes. |
+| **UX-25** | Desempenho 10⁵ nós: aviso "grafo parcial" visível, rótulos só no zoom ≥ 0.8×, arestas intensidade < 0.2 ocultas. | Playwright com fixture 100k → `getByText(/grafo parcial/i)` visível → zoom 0.5× → rótulos ausentes → zoom 1× → rótulos presentes. |
 | **UX-26** | Termos: texto inclui "Tudo local", "Sem conta nem telemetria", "LGPD — controlador é você", "Sem certificação ISO". | Vitest: render termos → `getByText(/tudo local/i)`, `getByText(/sem conta/i)`, `getByText(/controlador é você/i)`, `getByText(/sem certificação iso/i)`. |
 | **UX-27** | Rodapé Início: links GitHub e portfólio abrem em nova aba (`target="_blank" rel="noopener"`). | Playwright: clica → `page.waitForEvent('popup')` → URL correta. |
 | **UX-28** | Conectar com IA: 4 cards (Claude Code, Claude Desktop, Codex, Hermes) com blocos copiáveis; botão "Copiar" funciona. | Vitest: render → 4 cards → `fireEvent.click(copyBtn)` → `navigator.clipboard.readText()` contém `prometeu mcp serve`. |
-| **UX-29** | Mensagens de erro usam códigos estáveis (ex.: `INDEX_LOCKED`, `INPUT_TOO_LARGE`) e texto curto em português. | Vitest: cada tela de erro → `getByText(/INDEX_LOCKED|INPUT_TOO_LARGE|…/)` + `getByText(/tente novamente|rode prometeu index/i)`. |
+| **UX-29** | Mensagens de erro usam códigos estáveis (ex.: `INDEX_LOCKED`, `INPUT_TOO_LARGE`, `WEB_TOKEN_INVALID`) e texto curto em português. | Vitest: cada tela de erro → `getByText(/INDEX_LOCKED|INPUT_TOO_LARGE|WEB_TOKEN_INVALID|…/)` + `getByText(/tente novamente|rode prometeu index/i)`. |
 | **UX-30** | Teclado no grafo: Tab entre nós, Enter abre painel, Esc fecha, `/` foca busca, setas movem foco. | Playwright: `page.keyboard.press('Tab')` × N → foco em nó → `Enter` → painel aberto → `Escape` → painel fechado → `/` → busca focada. |
 
 ---
@@ -741,13 +758,21 @@ html.reduced-transparency .glass,
 7. **Limite de nós no grafo de fundo (Início)** — hoje 200 nós (placeholder). Confirmar número ou regra (ex.: "últimas 5 ingestões").
 8. **Comportamento do botão Expand (tela cheia)** — já é full-screen por padrão; confirmar se alterna `Fullscreen API` (kiosk) ou só esconde chrome do app (header/legenda).
 9. **Idioma da UI** — só `pt-BR` por ora? Prever i18n futuro (chaves em JSON)?
-10. **Tema escuro/claro** — design cita só modo escuro (verde sobre preto). Confirmar se haverá light mode (kit Figma tem?).
 
 ---
 
 ## 12. Propostas de mudança (não aprovadas)
 
 > Nenhuma até o momento. Se durante a revisão surgir algo que contrarie `docs/design/grafo-mcp.md`, registrar aqui com motivo.
+
+### Propostas de dependência (exigem aprovação do Gabriel)
+
+- `@axe-core/playwright` — testes de acessibilidade no CI (só `devDependencies`).
+- `react-window` ou `tanstack-virtual` — virtualização da tabela alternativa (runtime). Fallback no texto principal: tabela paginada sem virtualização.
+- Script `check-contrast.mjs` — validação de contraste no build (só desenvolvimento).
+- Script `perf/fps.mjs` — medição de FPS (só desenvolvimento).
+- Embutir uma fonte no pacote (em vez de pilha do sistema) — licença e tamanho a confirmar.
+- "Abrir no Obsidian" (`obsidian://`) — abre programa externo e revela o nome do vault; tirar do fluxo padrão, registrar como proposta. No sucesso, mostrar o caminho **relativo** da nota (`prometeu/documentos/<nome>.md`).
 
 ---
 
