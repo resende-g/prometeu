@@ -278,7 +278,7 @@ não exigem token: não contêm dados do vault.
 | Rota | Parâmetros | Resposta 200/202 (resumo) |
 | --- | --- | --- |
 | `GET /api/config` | — | `{vault,watch,limite_upload_bytes,versao}` |
-| `GET /api/grafo` | `tipos`, `tag`, `foco`, `saltos≤3`, `limite_nos≤10000 (2000)` | `{nos:[{id,tipo,titulo,grau,peso}],arestas:[{origem,destino,tipo,ocorrencias,intensidade}],parcial,total_nos,total_arestas,geracao}` |
+| `GET /api/grafo` | `tipos`, `tipos_aresta`, `tag`, `intensidade_min` (0–1, passo 0,05), `foco`, `saltos≤3`, `limite_nos≤10000 (2000)` | `{nos:[{id,tipo,titulo,grau,peso}],arestas:[{origem,destino,tipo,ocorrencias,intensidade}],parcial,total_nos,total_arestas,geracao}` |
 | `GET /api/no/<id>` | `cursor` | `{no,atributos,texto≤4000,proxima_pagina,evidencias≤50,relacionados≤10}` |
 | `GET /api/buscar` | `q`, `tipos`, `tag`, `limite≤50`, `cursor` | igual a `buscar` do MCP |
 | `GET /api/estatisticas` | — | igual a `estatisticas` |
