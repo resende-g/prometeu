@@ -4,7 +4,7 @@
 - **Repositório:** `resende-g/prometeu`
 - **Branch de referência:** `main` em `917544d` (merge do PR #16, logo depois do PR #15 em `d7342ca`, que trouxe as regras G4–G8, o indexador e as consultas)
 - **Versão do pacote:** 0.2.1 (`pyproject.toml`)
-- **Estado geral:** conversão PDF → EPUB e ingestão PDF/EPUB/DOCX → Markdown funcionam e estão testadas; o grafo está sendo construído; MCP e interface web são planejados.
+- **Estado geral:** conversão PDF → EPUB e ingestão PDF/EPUB/DOCX → Markdown funcionam e estão testadas; o grafo (gate G) está concluído nesta branch e aguarda o merge do PR #18; MCP e interface web são planejados.
 - **Limite desta revisão:** lê o repositório, o `git log` da `main` e o CI hospedado pelo GitHub. Não reexecuta a suíte de testes nem o smoke test manual no Obsidian. Os detalhes e as contagens de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md), que continuam sendo os registros detalhados.
 
 ## 1. Estado por componente
@@ -15,8 +15,8 @@
 | `prometeu ingest` (PDF, EPUB, DOCX → Markdown no vault) | Funciona; gate F fechado | Versão 0.2.1; `--force` com backup em `.prometeu/backup/`; testes e2e em `tests/integration/test_ingest_e2e.py` ([execution-status.md](docs/execution-status.md), seção do gate F) |
 | Supervisão do worker | Funciona em Linux, macOS e Windows | Limites POSIX no Linux/macOS; Job Objects no Windows, com prazo cooperativo entre etapas e diferenças descritas em [SECURITY.md](SECURITY.md) |
 | Smoke test das notas no Obsidian | Pendente | Verificação manual de headings e âncoras ainda não feita |
-| Grafo: parser, corpus, todas as regras, store SQLite + FTS5, indexador incremental e consultas | Na `main`, como biblioteca | Tarefas G0–G10 e G12 do [plano](docs/plans/2026-12-14-gates-g-h-i.md), mergeadas pelos PRs #13, #14 e #15 (G4–G8, G10 e G12 de `ccbb8e6` a `83a3177`) |
-| Grafo: notas de entidade, comando `prometeu index`, fechamento E2E | Pendente | Tarefas G11, G13 e G14. **`prometeu index` ainda não existe** |
+| Grafo: parser, corpus, regras, store SQLite + FTS5, indexador incremental, consultas e notas de entidade (tarefas G0–G12) | Concluído nesta branch; aguarda merge do PR #18 | G0–G10 e G12 já estavam na `main` (PRs #13, #14 e #15); G11 em `aed3889`. Testes locais do commit `5cca560` (G14-r1): Windows 2687 passam, 43 pulados, 192 xfailed, 0 falhas; Linux 2711 passam, 21 pulados, 191 xfailed, 0 falhas. Nenhum `xfail` do gate G em `tests/security` |
+| Comando `prometeu index` (`--watch`, `--rebuild`) e fechamento E2E (tarefas G13 e G14) | Concluído nesta branch; aguarda merge do PR #18 | G13 `2b7ecc1` e G14 `5319b07` (e2e `tests/integration/test_grafo_e2e.py`, 2 de 2 passam no Windows e no Linux); correções de segurança `5d260a7`. CI: checks do [PR #18](https://github.com/resende-g/prometeu/pull/18). Pendente: CI nos três sistemas neste PR e smoke test manual das notas de entidade no Obsidian |
 | Servidor MCP somente leitura | Planejado (gate H) | Começa depois do gate G; dependência do SDK `mcp` já aprovada ([arquitetura §10](docs/design/arquitetura.md)). Nenhum código |
 | Interface web local | Planejada (gate I) | Design aprovado em [`docs/design/ui-ux.md`](docs/design/ui-ux.md). Nenhum código |
 | Desktop (`apps/desktop`) | Alpha experimental | Tauri + React; testado em macOS arm64; só o caminho `convert` ([apps/desktop/README.md](apps/desktop/README.md)) |

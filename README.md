@@ -17,7 +17,7 @@
 O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
 > [!NOTE]
-> **Estado atual (2026-12-15):** a versão **0.2.1** na `main` converte PDF textual em EPUB (`prometeu convert`) e ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), com CI verde em Linux, macOS e Windows. O **grafo** (gate G) está em construção: parser, store SQLite + FTS5, todas as regras (estrutura, links, tags, URLs, normas, julgados, órgãos, obras e pessoas), o indexador incremental e as consultas já estão na `main` como biblioteca; ainda faltam as notas de entidade, o comando `prometeu index` e o fechamento do gate, então o grafo ainda não se usa pela linha de comando. O **servidor MCP** (gate H) e a **interface web** (gate I) são planejados e ainda não têm código. Detalhes em [STATUS.md](STATUS.md).
+> **Estado atual (2026-12-15):** a versão **0.2.1** na `main` converte PDF textual em EPUB (`prometeu convert`) e ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), com CI verde em Linux, macOS e Windows. O **grafo** (gate G) está concluído nesta branch e aguarda o merge do PR #18: parser, store SQLite + FTS5, todas as regras (estrutura, links, tags, URLs, normas, julgados, órgãos, obras e pessoas), o indexador incremental, as consultas, as notas de entidade e o comando `prometeu index` (com `--watch` e `--rebuild`). A verificação dos checks do PR no CI e o smoke test manual das notas no Obsidian ainda estão pendentes. O **servidor MCP** (gate H) e a **interface web** (gate I) são planejados e ainda não têm código. Detalhes em [STATUS.md](STATUS.md).
 
 ## Arquitetura
 
@@ -44,8 +44,8 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | `prometeu convert` | PDF textual simples, em uma coluna → EPUB 3 reflowable validado | Funciona (gates A–E, `v0.1.0`) |
 | `prometeu ingest` | PDF, EPUB e DOCX → nota Markdown com proveniência no vault | Funciona (gate F, 0.2.1) |
 | Worker supervisionado | Lê documentos hostis em subprocesso, sem rede e com limites | Funciona (Linux, macOS; Windows com Job Objects) |
-| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, consultas | Em construção (gate G): biblioteca na `main`, sem comando ainda |
-| `prometeu index` | Comando para indexar o vault | Planejado (tarefa G13) |
+| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, notas de entidade, consultas | Concluído no gate G, nesta branch; aguarda merge do PR #18 |
+| `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (G13, PR #18, aguarda merge) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Planejado (gate H) |
 | Interface web | Grafo navegável em `127.0.0.1` | Planejada (gate I) |
 | Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
@@ -118,6 +118,15 @@ prometeu ingest livro.epub --vault ~/brain --force
 A nota antiga é copiada antes, byte a byte, para `.prometeu/backup/` (aviso `VAULT_BACKUP_SAVED` com o caminho). O texto abaixo da linha-sentinela e as chaves de frontmatter suas continuam preservados. Nota sem sentinela ou sem frontmatter segue recusada, mesmo com `--force`.
 
 No Windows, a supervisão usa Job Objects e o prazo é cooperativo entre etapas, com diferenças documentadas em [SECURITY.md](SECURITY.md).
+
+### Indexar o grafo
+
+`prometeu index` indexa as notas do vault em `.prometeu/indice.sqlite` e gera as notas de entidade. O vault precisa existir. Sem `--watch`, faz uma passada e termina. Com `--watch`, fica observando e reindexa o que mudar, a cada 2 segundos por padrão (`--intervalo` vai de 1 a 60); Ctrl+C para parar. `--rebuild` refaz o índice do zero, inclusive quando ele está corrompido.
+
+```sh
+prometeu index --vault ~/brain
+prometeu index --vault ~/brain --watch --intervalo 5
+```
 
 ### Converter PDF em EPUB
 
