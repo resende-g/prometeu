@@ -17,7 +17,7 @@
 O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
 > [!NOTE]
-> **Estado atual (2026-12-15):** a versão **0.2.1** na `main` converte PDF textual em EPUB (`prometeu convert`) e ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), com CI verde em Linux, macOS e Windows. O **grafo** (gate G) está em construção: parser, store SQLite + FTS5 e as primeiras regras já estão na `main`; as demais regras, o indexador e as consultas estão na branch `feat/grafo-sinapses`; o comando `prometeu index` e as notas de entidade ainda não existem. O **servidor MCP** (gate H) e a **interface web** (gate I) são planejados e ainda não têm código. Detalhes em [STATUS.md](STATUS.md).
+> **Estado atual (2026-12-15):** a versão **0.2.1** na `main` converte PDF textual em EPUB (`prometeu convert`) e ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), com CI verde em Linux, macOS e Windows. O **grafo** (gate G) está em construção: parser, store SQLite + FTS5, todas as regras (estrutura, links, tags, URLs, normas, julgados, órgãos, obras e pessoas), o indexador incremental e as consultas já estão na `main` como biblioteca; ainda faltam as notas de entidade, o comando `prometeu index` e o fechamento do gate, então o grafo ainda não se usa pela linha de comando. O **servidor MCP** (gate H) e a **interface web** (gate I) são planejados e ainda não têm código. Detalhes em [STATUS.md](STATUS.md).
 
 ## Arquitetura
 
@@ -44,7 +44,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | `prometeu convert` | PDF textual simples, em uma coluna → EPUB 3 reflowable validado | Funciona (gates A–E, `v0.1.0`) |
 | `prometeu ingest` | PDF, EPUB e DOCX → nota Markdown com proveniência no vault | Funciona (gate F, 0.2.1) |
 | Worker supervisionado | Lê documentos hostis em subprocesso, sem rede e com limites | Funciona (Linux, macOS; Windows com Job Objects) |
-| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, consultas | Em construção (gate G) |
+| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, consultas | Em construção (gate G): biblioteca na `main`, sem comando ainda |
 | `prometeu index` | Comando para indexar o vault | Planejado (tarefa G13) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Planejado (gate H) |
 | Interface web | Grafo navegável em `127.0.0.1` | Planejada (gate I) |
@@ -71,12 +71,30 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 
 ## Início
 
-Python 3.11 ou mais novo. Instalação a partir do clone, com as dependências fixadas:
+Python 3.11 ou mais novo. Instalação a partir do clone, com as dependências fixadas.
+
+Linux e macOS:
 
 ```sh
 python3.11 -m venv .venv
 . .venv/bin/activate
 python -m pip install -c constraints.txt -e '.[dev]'
+prometeu --help
+```
+
+Windows (PowerShell), sem precisar ativar o venv:
+
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install -c constraints.txt -e ".[dev]"
+.venv\Scripts\prometeu.exe --help
+```
+
+`py -3` usa o Python 3 mais novo instalado; `py -0` lista as versões, e `py -3.11` escolhe uma específica, se estiver instalada. Para ativar o venv e chamar só `python` e `prometeu`, libere scripts apenas na janela atual (o PowerShell bloqueia `Activate.ps1` com a política padrão):
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.venv\Scripts\Activate.ps1
 prometeu --help
 ```
 
@@ -130,6 +148,18 @@ python -m build
 prometeu --help
 prometeu convert --help
 prometeu ingest --help
+```
+
+No Windows (PowerShell), com o venv criado como em [Início](#início):
+
+```powershell
+.venv\Scripts\python.exe -m ruff check .
+.venv\Scripts\python.exe -m ruff format --check .
+.venv\Scripts\python.exe -m mypy src/prometeu
+.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m build
+.venv\Scripts\prometeu.exe convert --help
+.venv\Scripts\prometeu.exe ingest --help
 ```
 
 Consulte [contratos](docs/architecture.md), [dependências](docs/dependencies.md), [segurança](SECURITY.md) e [contribuição](CONTRIBUTING.md). Os documentos PDF preexistentes não são fixtures autorizadas para redistribuição.
