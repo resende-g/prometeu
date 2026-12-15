@@ -41,6 +41,8 @@ Esta documentação registra a direção visual adotada em 2026-12-15. Ela vale 
 
 Até 2026-12-15 o topo do README mostrava um logotipo enviado como anexo do GitHub (`https://github.com/user-attachments/assets/3e0734cd-9a5d-4431-abf5-ba3413eea5d3`, 640 × 640). Ele nunca esteve no repositório e não foi apagado: só saiu do README. Fica registrado aqui como a referência visual anterior, substituída pela capa desenhada por código.
 
+O desktop alpha (`apps/desktop`) tem identidade própria desde 2026-09-13 (`09e29bc`): tema claro e o logotipo [`apps/desktop/src/assets/prometeu-logo.png`](../../apps/desktop/src/assets/prometeu-logo.png) (640 × 640), uma figura que ergue uma tocha. Na chama da tocha há uma foice e martelo, símbolo político que estas diretrizes vedam para a marca nova (CHARACTER_SPECIFICATION §1 e §7). Este trabalho só mexeu em documentação: o desktop não foi alterado. Trocar ou não o logotipo e o tema do desktop é decisão do mantenedor.
+
 ## Licença
 
 O gerador e os SVGs seguem a licença do repositório (Apache-2.0). A licença não concede direitos sobre o nome Prometeu, o logotipo, a marca da balança nem o herói como identificação do projeto (Apache-2.0, §6).
