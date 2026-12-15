@@ -4,8 +4,9 @@ O índice (``.prometeu/indice.sqlite``) é **derivado** do Markdown: pode ser re
 nunca é apagado em silêncio. Este módulo só oferece:
 
 - ``criar_esquema`` / ``abrir_escrita``: a conexão do único escritor (o indexador), com os
-  PRAGMAs da arquitetura, ``quick_check`` e conferência do esquema esperado;
-- ``abrir_leitura``: a conexão dos leitores (``file:...?mode=ro``, ``query_only``);
+  PRAGMAs da arquitetura, conferência do esquema esperado e ``quick_check``;
+- ``abrir_leitura``: a conexão dos leitores (``file:...?mode=ro``, ``query_only``, mesma
+  conferência do esquema e ``quick_check`` da escrita);
 - as operações de escrita mínimas do indexador, em ``IndiceEscrita``.
 
 **Só SQL literal com parâmetros ``?``.** Nenhum texto de documento, id ou filtro entra na
@@ -116,17 +117,6 @@ CREATE TABLE diagnosticos (
   contagem INTEGER NOT NULL);
 """
 
-# Tabelas de apoio que o próprio FTS5 cria; o SQL delas depende da versão do SQLite e por
-# isso não entra na conferência do esquema.
-_TABELAS_DE_APOIO_FTS: Final = frozenset(
-    {
-        "trechos_fts_data",
-        "trechos_fts_idx",
-        "trechos_fts_content",
-        "trechos_fts_docsize",
-        "trechos_fts_config",
-    }
-)
 _ERROS_DE_ARQUIVO_INVALIDO: Final = frozenset({sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB})
 _MASCARA_CODIGO_PRIMARIO: Final = 0xFF
 
@@ -206,15 +196,16 @@ def verificar_fts5_disponivel() -> None:
 
 
 def _assinatura(conexao: sqlite3.Connection) -> frozenset[tuple[str, str, str, str | None]]:
-    """(tipo, nome, tabela, SQL) de todo objeto do esquema, menos os internos do SQLite."""
+    """(tipo, nome, tabela, SQL) de todo objeto do esquema, menos os internos do SQLite.
+
+    Inclui as tabelas de apoio do FTS5 (``trechos_fts_content``, ``_data``...): o SQL delas
+    depende da versão do SQLite, então a esperada não é um texto fixo; ``_assinatura_esperada``
+    a lê de uma conexão em memória com a mesma DDL, criada pelo SQLite que está rodando.
+    """
     linhas = conexao.execute(
         "SELECT type, name, tbl_name, sql FROM sqlite_master WHERE substr(name, 1, 7) <> 'sqlite_'"
     ).fetchall()
-    return frozenset(
-        (tipo, nome, tabela, sql)
-        for tipo, nome, tabela, sql in linhas
-        if not (tipo == "table" and nome in _TABELAS_DE_APOIO_FTS)
-    )
+    return frozenset((tipo, nome, tabela, sql) for tipo, nome, tabela, sql in linhas)
 
 
 @cache
@@ -226,6 +217,16 @@ def _assinatura_esperada() -> frozenset[tuple[str, str, str, str | None]]:
         return _assinatura(conexao)
     finally:
         conexao.close()
+
+
+def _conferir_assinatura(conexao: sqlite3.Connection) -> None:
+    if _assinatura(conexao) != _assinatura_esperada():
+        raise _corrompido()
+
+
+def _conferir_integridade(conexao: sqlite3.Connection) -> None:
+    if conexao.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+        raise _corrompido()
 
 
 def _tem_objetos(conexao: sqlite3.Connection) -> bool:
@@ -265,8 +266,8 @@ def _e_arquivo_invalido(erro: sqlite3.Error) -> bool:
 def abrir_escrita(caminho: Path) -> "IndiceEscrita":
     """Abre (ou cria) o índice para escrita; é a conexão do indexador.
 
-    Índice novo (ou arquivo vazio) recebe o esquema. Índice existente passa por
-    ``PRAGMA quick_check`` e pela conferência do esquema esperado **antes** de qualquer
+    Índice novo (ou arquivo vazio) recebe o esquema. Índice existente passa pela conferência
+    do esquema esperado e, só se ela bater, por ``PRAGMA quick_check``, **antes** de qualquer
     escrita; divergência vira ``INDEX_CORRUPT`` e o arquivo fica como estava (a
     reconstrução é decisão do usuário, ``--rebuild``). Outros erros do SQLite (pasta
     inexistente, disco cheio) sobem como ``sqlite3.Error``.
@@ -280,11 +281,10 @@ def abrir_escrita(caminho: Path) -> "IndiceEscrita":
         conexao.execute("PRAGMA busy_timeout = 2000")
         novo = True
         if existia:
-            if conexao.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                raise _corrompido()
             novo = not _tem_objetos(conexao)
-            if not novo and _assinatura(conexao) != _assinatura_esperada():
-                raise _corrompido()
+            if not novo:
+                _conferir_assinatura(conexao)  # antes do quick_check: objeto hostil não roda
+                _conferir_integridade(conexao)
         conexao.execute("PRAGMA journal_mode = WAL")
         conexao.execute("PRAGMA synchronous = NORMAL")
         if novo:
@@ -302,8 +302,14 @@ def criar_esquema(caminho: Path) -> None:
     abrir_escrita(caminho).fechar()
 
 
-def abrir_leitura(caminho: Path) -> sqlite3.Connection:
-    """Conexão de leitura: ``file:<caminho>?mode=ro``, ``query_only`` e ``trusted_schema=OFF``.
+def abrir_leitura(caminho: Path, *, verificar_integridade: bool = True) -> sqlite3.Connection:
+    """Conexão de leitura: ``file:<caminho>?mode=ro``, ``trusted_schema=OFF`` e ``query_only``.
+
+    Antes de devolver a conexão confere a assinatura do esquema (a mesma da escrita) e, se
+    ``verificar_integridade``, roda ``PRAGMA quick_check``; divergência fecha a conexão e
+    lança ``INDEX_CORRUPT``, sem que o chamador tenha consultado nada. Quem abre uma vez no
+    início (MCP, web) deixa o padrão; quem abre a cada consulta passa ``False`` (a assinatura
+    é sempre conferida: é barata e é ela que barra visão, gatilho e índice com expressão).
 
     Nunca cria o arquivo (arquivo ausente → ``sqlite3.OperationalError``). Quem consulta
     (G12) traduz isso, e a versão do esquema, em ``INDEX_MISSING``/``INDEX_OUTDATED``.
@@ -311,11 +317,16 @@ def abrir_leitura(caminho: Path) -> sqlite3.Connection:
     destino = caminho.resolve().as_uri() + "?mode=ro"
     conexao = sqlite3.connect(destino, uri=True, timeout=BUSY_TIMEOUT_MS / 1000)
     try:
-        conexao.execute("PRAGMA query_only = ON")
         conexao.execute("PRAGMA trusted_schema = OFF")
+        conexao.execute("PRAGMA query_only = ON")
         conexao.execute("PRAGMA busy_timeout = 2000")
-    except BaseException:
+        _conferir_assinatura(conexao)
+        if verificar_integridade:
+            _conferir_integridade(conexao)
+    except BaseException as erro:
         conexao.close()
+        if isinstance(erro, sqlite3.Error) and _e_arquivo_invalido(erro):
+            raise _corrompido(erro) from erro
         raise
     return conexao
 
@@ -376,11 +387,11 @@ class IndiceEscrita:
         self._conexao.execute("BEGIN IMMEDIATE")
         try:
             yield
+            self._conexao.execute("COMMIT")
         except BaseException:
             if self._conexao.in_transaction:
                 self._conexao.execute("ROLLBACK")
             raise
-        self._conexao.execute("COMMIT")
 
     @contextmanager
     def _atomico(self) -> Iterator[None]:

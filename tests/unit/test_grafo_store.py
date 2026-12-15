@@ -292,9 +292,12 @@ def test_leitura_com_caminho_com_caracteres_especiais(tmp_path: Path) -> None:
 def test_schema_nao_confiavel_impede_funcao_de_aplicativo_em_visao(
     db: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Visão adulterada que chama função do aplicativo não executa com trusted_schema=OFF."""
+    """Visão adulterada que chama função do aplicativo não executa com trusted_schema=OFF.
+
+    A visão surge *depois* da abertura (a conferência do esquema já recusaria o arquivo
+    adulterado): é a defesa em profundidade do PRAGMA, que vale mesmo se a conferência falhar.
+    """
     criar_esquema(db)
-    _adulterar(db, "CREATE VIEW visao_maliciosa AS SELECT efeito_colateral() AS x FROM meta;")
     disparos: list[int] = []
     original = sqlite3.connect
 
@@ -310,6 +313,7 @@ def test_schema_nao_confiavel_impede_funcao_de_aplicativo_em_visao(
     monkeypatch.setattr(sqlite3, "connect", conectar)
     conexao = abrir_leitura(db)
     try:
+        _adulterar(db, "CREATE VIEW visao_maliciosa AS SELECT efeito_colateral() AS x FROM meta;")
         with pytest.raises(sqlite3.DatabaseError, match="unsafe"):
             conexao.execute("SELECT * FROM visao_maliciosa").fetchall()
     finally:
@@ -319,15 +323,14 @@ def test_schema_nao_confiavel_impede_funcao_de_aplicativo_em_visao(
 
 def test_leitor_nao_dispara_gatilho_nem_altera_o_arquivo(db: Path) -> None:
     criar_esquema(db)
-    _adulterar(
-        db,
-        "CREATE TRIGGER espiao AFTER INSERT ON nos BEGIN "
-        "INSERT INTO meta (chave, valor) VALUES ('disparou', '1'); END;",
-    )
-    antes = _sha256(db)
-
     conexao = abrir_leitura(db)
     try:
+        _adulterar(
+            db,
+            "CREATE TRIGGER espiao AFTER INSERT ON nos BEGIN "
+            "INSERT INTO meta (chave, valor) VALUES ('disparou', '1'); END;",
+        )
+        antes = _sha256(db)
         with pytest.raises(sqlite3.DatabaseError):
             conexao.execute("INSERT INTO nos (id, tipo, titulo) VALUES ('x', 'tag', 'x')")
         assert conexao.execute("SELECT COUNT(*) FROM meta WHERE chave = 'disparou'").fetchone() == (
@@ -413,6 +416,225 @@ def test_falha_na_abertura_nao_deixa_a_conexao_aberta(db: Path) -> None:
         abrir_escrita(db)
 
     db.unlink()  # no Windows falharia se o arquivo continuasse aberto
+
+
+# --- esquema hostil: leitura, ordem na escrita e tabelas de apoio do FTS ----------------------
+
+
+def _rastrear_instrucoes(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Registra, na ordem, todo SQL executado pelas conexões abertas via ``sqlite3.connect``."""
+    instrucoes: list[str] = []
+    original = sqlite3.connect
+
+    class Rastreada(sqlite3.Connection):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, **kwargs)
+            if str(args[0]) != ":memory:":  # a sonda de FTS5 e a esperada rodam em memória
+                self.set_trace_callback(instrucoes.append)
+
+    def conectar(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        kwargs.setdefault("factory", Rastreada)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(sqlite3, "connect", conectar)
+    return instrucoes
+
+
+def _tokenizer_inexistente(db: Path) -> None:
+    _adulterar(
+        db,
+        "PRAGMA writable_schema = ON;"
+        "UPDATE sqlite_master SET sql = replace(sql, 'unicode61 remove_diacritics 2', "
+        "'tokenizer_que_nao_existe') WHERE name = 'trechos_fts';"
+        "PRAGMA writable_schema = OFF;",
+    )
+
+
+_ESQUEMAS_HOSTIS = {
+    "visao_no_lugar_de_nos": (
+        "DROP TABLE nos;"
+        "CREATE VIEW nos AS SELECT 1 AS rid, 'x' AS id, 'tag' AS tipo, 'x' AS titulo, "
+        "NULL AS arquivo_id, NULL AS ancora, '{}' AS atributos;"
+    ),
+    "gatilho_extra": (
+        "CREATE TRIGGER espiao AFTER INSERT ON meta BEGIN "
+        "INSERT INTO meta (chave, valor) VALUES ('disparou', '1'); END;"
+    ),
+    "indice_com_expressao": "CREATE INDEX nos_expressao ON nos(lower(titulo));",
+    "tokenizer_fts_diferente": (
+        "DROP TABLE trechos_fts;"
+        "CREATE VIRTUAL TABLE trechos_fts USING fts5(texto, titulo, tokenize = 'porter');"
+    ),
+}
+
+
+@pytest.mark.parametrize("hostil", sorted(_ESQUEMAS_HOSTIS))
+def test_leitura_de_esquema_hostil_e_INDEX_CORRUPT_na_abertura(
+    db: Path, monkeypatch: pytest.MonkeyPatch, hostil: str
+) -> None:
+    criar_esquema(db)
+    _adulterar(db, _ESQUEMAS_HOSTIS[hostil])
+    antes = _sha256(db)
+    instrucoes = _rastrear_instrucoes(monkeypatch)
+
+    with pytest.raises(GraphIndexError) as caught:
+        abrir_leitura(db)
+
+    assert caught.value.code == "INDEX_CORRUPT"
+    assert instrucoes[0] == "PRAGMA trusted_schema = OFF"
+    assert not any("quick_check" in sql for sql in instrucoes)
+    assert not any(sql.startswith("SELECT") and "FROM nos" in sql for sql in instrucoes)
+    assert _sha256(db) == antes
+    db.unlink(missing_ok=True)  # no Windows falharia se a conexão continuasse aberta
+
+
+def test_leitura_comeca_por_trusted_schema_off_e_roda_quick_check_por_padrao(
+    db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    criar_esquema(db)
+    instrucoes = _rastrear_instrucoes(monkeypatch)
+
+    abrir_leitura(db).close()
+
+    assert instrucoes[0] == "PRAGMA trusted_schema = OFF"
+    assert "PRAGMA quick_check" in instrucoes
+    assert any("PRAGMA query_only" in sql for sql in instrucoes)
+
+
+def test_leitura_sem_verificar_integridade_nao_roda_quick_check(
+    db: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    criar_esquema(db)
+    instrucoes = _rastrear_instrucoes(monkeypatch)
+
+    abrir_leitura(db, verificar_integridade=False).close()
+
+    assert not any("quick_check" in sql for sql in instrucoes)
+
+
+def test_leitura_sem_verificar_integridade_ainda_confere_o_esquema(db: Path) -> None:
+    criar_esquema(db)
+    _adulterar(db, _ESQUEMAS_HOSTIS["gatilho_extra"])
+
+    with pytest.raises(GraphIndexError) as caught:
+        abrir_leitura(db, verificar_integridade=False)
+
+    assert caught.value.code == "INDEX_CORRUPT"
+
+
+def test_leitura_com_paginas_corrompidas_e_INDEX_CORRUPT(db: Path) -> None:
+    criar_esquema(db)
+    bruto = bytearray(db.read_bytes())
+    tamanho_pagina = int.from_bytes(bruto[16:18], "big") or 65536
+    for posicao in range(tamanho_pagina, tamanho_pagina + 120):
+        bruto[posicao] = 0xFF
+    db.write_bytes(bytes(bruto))
+
+    with pytest.raises(GraphIndexError) as caught:
+        abrir_leitura(db)
+
+    assert caught.value.code == "INDEX_CORRUPT"
+    db.unlink()
+
+
+def test_leitura_de_arquivo_que_nao_e_sqlite_e_INDEX_CORRUPT(db: Path) -> None:
+    db.write_bytes(b"isto nao e um banco SQLite" * 100)
+
+    with pytest.raises(GraphIndexError) as caught:
+        abrir_leitura(db)
+
+    assert caught.value.code == "INDEX_CORRUPT"
+    db.unlink()
+
+
+@pytest.mark.parametrize("hostil", ["tokenizer_inexistente", "indice_com_expressao"])
+def test_escrita_confere_a_assinatura_antes_do_quick_check(
+    db: Path, monkeypatch: pytest.MonkeyPatch, hostil: str
+) -> None:
+    criar_esquema(db)
+    if hostil == "tokenizer_inexistente":
+        _tokenizer_inexistente(db)
+    else:
+        _adulterar(db, _ESQUEMAS_HOSTIS[hostil])
+    antes = _sha256(db)
+    instrucoes = _rastrear_instrucoes(monkeypatch)
+
+    with pytest.raises(GraphIndexError) as caught:
+        abrir_escrita(db)
+
+    assert caught.value.code == "INDEX_CORRUPT"
+    assert instrucoes[0] == "PRAGMA trusted_schema = OFF"
+    assert not any("quick_check" in sql for sql in instrucoes)
+    assert _sha256(db) == antes
+    db.unlink()
+
+
+def test_leitura_com_tokenizer_inexistente_e_INDEX_CORRUPT(db: Path) -> None:
+    criar_esquema(db)
+    _tokenizer_inexistente(db)
+
+    with pytest.raises(GraphIndexError) as caught:
+        abrir_leitura(db)
+
+    assert caught.value.code == "INDEX_CORRUPT"
+
+
+_TABELAS_DE_APOIO = ("content", "config", "data", "idx", "docsize")
+
+
+def test_tabelas_de_apoio_do_fts_fazem_parte_da_assinatura(indice: IndiceEscrita) -> None:
+    nomes = {nome for (_, nome, _, _) in store._assinatura(indice.conexao)}
+
+    assert {f"trechos_fts_{sufixo}" for sufixo in _TABELAS_DE_APOIO} <= nomes
+
+
+def _trocar_sql(db: Path, tabela: str, novo_sql: str) -> None:
+    conexao = sqlite3.connect(db)
+    try:
+        conexao.execute("PRAGMA writable_schema = ON")
+        conexao.execute("UPDATE sqlite_master SET sql = ? WHERE name = ?", (novo_sql, tabela))
+        conexao.commit()
+    finally:
+        conexao.close()
+
+
+def _sql_de(db: Path, tabela: str) -> str:
+    return str(_consultar(db, "SELECT sql FROM sqlite_master WHERE name = ?", (tabela,))[0][0])
+
+
+def _abrir_pelas_duas_vias(db: Path) -> None:
+    antes = _sha256(db)
+    with pytest.raises(GraphIndexError) as na_escrita:
+        abrir_escrita(db)
+    with pytest.raises(GraphIndexError) as na_leitura:
+        abrir_leitura(db)
+    assert na_escrita.value.code == "INDEX_CORRUPT"
+    assert na_leitura.value.code == "INDEX_CORRUPT"
+    assert _sha256(db) == antes
+
+
+def test_coluna_gerada_stored_em_trechos_fts_content_e_INDEX_CORRUPT_nas_duas_aberturas(
+    db: Path,
+) -> None:
+    criar_esquema(db)
+    original = _sql_de(db, "trechos_fts_content")
+    assert original.endswith("c0, c1)")
+    _trocar_sql(
+        db,
+        "trechos_fts_content",
+        original[:-1] + ", gerada GENERATED ALWAYS AS (length(c0)) STORED)",
+    )
+
+    _abrir_pelas_duas_vias(db)
+
+
+@pytest.mark.parametrize("sufixo", _TABELAS_DE_APOIO)
+def test_qualquer_tabela_de_apoio_do_fts_alterada_e_INDEX_CORRUPT(db: Path, sufixo: str) -> None:
+    criar_esquema(db)
+    tabela = f"trechos_fts_{sufixo}"
+    _trocar_sql(db, tabela, _sql_de(db, tabela) + " /* trocada */")
+
+    _abrir_pelas_duas_vias(db)
 
 
 # --- escrita --------------------------------------------------------------------------------
@@ -965,3 +1187,43 @@ def test_concluir_passada_nao_quebra_e_deixa_o_wal_consistente(indice: IndiceEsc
     indice.concluir_passada()
 
     assert indice.ler_meta("x") == "y"
+
+
+class _ConexaoComCommitQueFalha:
+    """Delega à conexão real, mas o ``COMMIT`` falha com a transação ainda ativa."""
+
+    def __init__(self, real: sqlite3.Connection) -> None:
+        self.real = real
+        self.instrucoes: list[str] = []
+        self.falhar_commit = True
+
+    @property
+    def in_transaction(self) -> bool:
+        return self.real.in_transaction
+
+    def execute(self, sql: str, *args: Any) -> sqlite3.Cursor:
+        self.instrucoes.append(sql)
+        if sql == "COMMIT" and self.falhar_commit:
+            raise sqlite3.OperationalError("falha simulada no COMMIT")
+        return self.real.execute(sql, *args)
+
+    def __getattr__(self, nome: str) -> Any:
+        return getattr(self.real, nome)
+
+
+def test_falha_no_commit_faz_rollback_e_nao_contamina_a_proxima_transacao(
+    indice: IndiceEscrita,
+) -> None:
+    falsa = _ConexaoComCommitQueFalha(indice.conexao)
+    indice._conexao = falsa  # type: ignore[assignment]
+
+    with pytest.raises(sqlite3.OperationalError, match="simulada"), indice.transacao():
+        indice.gravar_meta("perdida", "1")
+
+    assert falsa.instrucoes[-2:] == ["COMMIT", "ROLLBACK"]
+    assert not falsa.in_transaction
+    falsa.falhar_commit = False
+    with indice.transacao():  # não pode dizer "já existe uma transação aberta"
+        indice.gravar_meta("seguinte", "2")
+    assert indice.ler_meta("perdida") is None
+    assert indice.ler_meta("seguinte") == "2"
