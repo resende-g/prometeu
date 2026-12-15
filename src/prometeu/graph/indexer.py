@@ -1,6 +1,8 @@
-"""Indexador incremental do grafo (arquitetura, seção 5, passos 1 a 7 e 9; gate G, G10).
+"""Indexador incremental do grafo (arquitetura, seção 5, passos 1 a 9; gate G, G10 e G11).
 
-É o **único escritor** do índice (``.prometeu/indice.sqlite``) e só escreve em ``.prometeu/``.
+É o **único escritor** do índice (``.prometeu/indice.sqlite``) e só escreve em ``.prometeu/``
+e, no passo 8, nas notas de entidade (``prometeu/{normas,julgados,orgaos,obras,pessoas}/``,
+por ``graph.entidades``).
 O vault é entrada hostil (zona Z2): a varredura não segue link simbólico nem junção, a leitura
 tem teto de bytes e confere ``fstat`` antes e depois, e uma nota ruim vira aviso — o indexador
 nunca para por causa dela. Logs e avisos só têm código, contagens e caminho relativo da nota:
@@ -22,9 +24,13 @@ Passos (os números são os da arquitetura):
    alvo cru): são recalculadas aqui, a partir de ``links``, para todas as notas processadas e
    para **todas** as que apontam para uma nota criada, removida, renomeada ou editada.
 7. **Órfãos**: entidades sem ocorrência saem, com as suas sinapses.
+8. **Notas de entidade** (``_notas_de_entidade``): fora das transações, só para as entidades
+   afetadas na passada (as que um arquivo processado ou removido citava ou passou a citar, e
+   as de notas de entidade relidas ou removidas). Cada nota é regenerada com a proteção por
+   hash; as escritas entram no índice na mesma passada, sem contar como mudança do usuário.
 9. **Fim**: ``atualizado_em`` (só se algo mudou), ``PRAGMA optimize`` e checkpoint passivo.
 
-O passo 8 (notas de entidade) é da G11 e a CLI é da G13.
+A CLI é da G13.
 
 Decisões onde a arquitetura não fixa (revisáveis):
 
@@ -38,10 +44,11 @@ Decisões onde a arquitetura não fixa (revisáveis):
   âncora que não existe liga à nota.
 * **Identidade** (arquitetura 4.2): nota de usuário e nota de **entidade** recebem o id
   ``nota-<16 hex>`` do caminho (o id da nota de entidade é o da entidade, e o nó entidade é de
-  quem cita; a G11 trata essas notas). Dois arquivos gerados com o mesmo ``id``: o primeiro em
-  ordem de caminho fica com ele; o outro recebe o id de nota do usuário e o aviso
-  ``INDEX_ID_DUPLICATE`` (o id perdido fica na âncora do diagnóstico, para devolvê-lo se o
-  dono sair).
+  quem cita). Dois arquivos gerados com o mesmo ``id``: o primeiro em ordem de caminho fica
+  com ele; o outro recebe o id de nota do usuário e o aviso ``INDEX_ID_DUPLICATE`` (o id
+  perdido fica na âncora do diagnóstico, para devolvê-lo se o dono sair). Nota de entidade:
+  quem fica com o id é a nota do **caminho do próprio id** (a que o passo 8 regenera); uma
+  cópia em outro caminho recebe o id de nota do usuário e o mesmo aviso.
 * **Falha de nota**: ``ExtractionError`` do parser, regra acima do orçamento de tempo ou
   evidência inválida → aviso, derivado antigo removido, linha em ``arquivos`` com o hash (a
   nota não é relida enquanto não mudar) e o diagnóstico guardado em ``diagnosticos``. Arquivo
@@ -80,6 +87,11 @@ from prometeu.document.contracts import (
     GraphIndexError,
     InputError,
     Severity,
+)
+from prometeu.graph.entidades import (
+    caminho_da_entidade,
+    gerar_notas_entidade,
+    id_da_entidade_pelo_caminho,
 )
 from prometeu.graph.modelo import (
     Aresta,
@@ -502,6 +514,7 @@ class _Passada:
     chaves: set[str] = field(default_factory=set)
     a_resolver: set[int] = field(default_factory=set)
     extras: set[str] = field(default_factory=set)
+    entidades: set[str] = field(default_factory=set)  # entidades afetadas: passo 8
     novos: int = 0
     alterados: int = 0
     removidos: int = 0
@@ -541,6 +554,15 @@ def _marcar_sujo(p: _Passada, arquivo_id: int, caminho: str) -> None:
 
 def _chaves_afetadas(p: _Passada, caminho: str) -> None:
     p.chaves.update(_sufixos(_chave_do_caminho(caminho)))
+
+
+def _afetar_pelo_caminho(p: _Passada, caminho: str, origem: Origem) -> None:
+    """Nota de entidade (relida, falha ou removida): a entidade do nome dela é conferida no
+    passo 8 (pode ser preciso recriar a nota, ou regenerá-la órfã)."""
+    if origem is Origem.ENTIDADE:
+        id_entidade = id_da_entidade_pelo_caminho(caminho)
+        if id_entidade is not None:
+            p.entidades.add(id_entidade)
 
 
 # --- passo 5: uma nota -------------------------------------------------------------------------
@@ -631,6 +653,9 @@ def _gravar_nota(
 ) -> None:
     indice = p.indice
     reivindicado = nota.id if nota.origem is Origem.PROMETEU else None
+    declarado = nota.id if nota.origem is Origem.ENTIDADE else None
+    # nota de entidade fora do caminho do próprio id: cópia do usuário (o dono do id é a do caminho)
+    copia = declarado is not None and caminho_da_entidade(declarado) not in (None, caminho)
     perdeu = False
     demotar: tuple[int, str] | None = None
     if reivindicado is not None:
@@ -650,6 +675,7 @@ def _gravar_nota(
         id_antigo = None
         if existente is not None:
             id_antigo = indice.id_do_documento(existente.id)
+            p.entidades |= indice.entidades_do_arquivo(existente.id)
             pares |= indice.apagar_derivado(existente.id)
         if demotar is not None:
             pares |= indice.apagar_derivado(demotar[0])
@@ -669,8 +695,13 @@ def _gravar_nota(
             indice.gravar_diagnostico_ancorado(
                 arquivo_id, "INDEX_ID_DUPLICATE", Severity.WARNING, reivindicado
             )
+        if copia and declarado is not None:
+            indice.gravar_diagnostico_ancorado(
+                arquivo_id, "INDEX_ID_DUPLICATE", Severity.WARNING, declarado
+            )
         indice.recalcular_sinapses(pares)
         _promover(p, id_antigo, nota.id, arquivo_id)
+        p.entidades |= indice.entidades_do_arquivo(arquivo_id)
         indice.incrementar_geracao()
 
     _contar(p, existente)
@@ -680,8 +711,17 @@ def _gravar_nota(
     _chaves_afetadas(p, caminho)
     p.a_resolver.add(arquivo_id)
     _avisar_diagnosticos(p, caminho, diagnosticos)
+    if declarado is not None:  # a nota de entidade (re)lida pede conferência no passo 8
+        p.entidades.add(declarado)
+        _afetar_pelo_caminho(p, caminho, nota.origem)
     if perdeu:
         mensagem = "outro arquivo gerado já tem este id; a nota recebeu um id de nota do usuário"
+        p.avisos.append(_aviso("INDEX_ID_DUPLICATE", caminho, mensagem))
+    if copia:
+        mensagem = (
+            "a nota de entidade não está no caminho do próprio id (cópia?); "
+            "ela recebeu um id de nota do usuário"
+        )
         p.avisos.append(_aviso("INDEX_ID_DUPLICATE", caminho, mensagem))
 
 
@@ -701,6 +741,7 @@ def _registrar_falha(
         id_antigo = None
         if existente is not None:
             id_antigo = indice.id_do_documento(existente.id)
+            p.entidades |= indice.entidades_do_arquivo(existente.id)
             pares |= indice.apagar_derivado(existente.id)
         arquivo_id = indice.gravar_arquivo(
             caminho,
@@ -717,6 +758,8 @@ def _registrar_falha(
     p.conhecidos[caminho] = ArquivoIndexado(
         arquivo_id, caminho, assinatura[0], assinatura[1], sha256, Origem.USUARIO
     )
+    if existente is not None:
+        _afetar_pelo_caminho(p, caminho, existente.origem)
     _chaves_afetadas(p, caminho)
     p.avisos.append(_aviso(codigo, caminho, mensagem))
 
@@ -732,10 +775,12 @@ def _remover_arquivo(p: _Passada, caminho: str, existente: ArquivoIndexado) -> N
     indice = p.indice
     with indice.transacao():
         id_antigo = indice.id_do_documento(existente.id)
+        p.entidades |= indice.entidades_do_arquivo(existente.id)
         pares = indice.apagar_arquivo(existente.id)
         indice.recalcular_sinapses(pares)
         _promover(p, id_antigo, None, existente.id)
         indice.incrementar_geracao()
+    _afetar_pelo_caminho(p, caminho, existente.origem)
     p.conhecidos.pop(caminho, None)
     _chaves_afetadas(p, caminho)
 
@@ -882,6 +927,41 @@ def _executar_passada(
     return p
 
 
+# --- passo 8: notas de entidade ----------------------------------------------------------------
+
+
+def _notas_de_entidade(p: _Passada) -> None:
+    """Passo 8, fora das transações: gera e publica a nota de cada entidade afetada.
+
+    As notas escritas entram no índice na mesma passada (assim a passada seguinte vê o que já
+    está em dia e não escreve nada). Elas são saída: só a seção do usuário é lida, então
+    reler uma nota recém-gerada não acrescenta ocorrência alguma e não afeta mais entidade;
+    por isso uma rodada basta. As contagens da passada contam o que o usuário mexeu, não o que
+    o próprio indexador escreveu.
+    """
+    afetadas = set(p.entidades)
+    p.entidades.clear()
+    if not afetadas:
+        return
+    resultado = gerar_notas_entidade(
+        p.indice, VaultLayout(p.raiz), afetadas, max_citado_em=p.limites.max_citado_em
+    )
+    p.avisos.extend(resultado.avisos)
+    if not resultado.escritas:
+        return
+    contagens = (p.novos, p.alterados, p.inalterados)
+    reais = {**p.varredura.reais, **{caminho: caminho for caminho in resultado.escritas}}
+    p.varredura = replace(p.varredura, reais=reais)
+    p.chaves.clear()
+    p.a_resolver.clear()
+    for caminho in resultado.escritas:
+        _processar_arquivo(p, caminho)
+    p.novos, p.alterados, p.inalterados = contagens
+    _resolver_links(p)
+    p.entidades.clear()
+    p.indice.remover_entidades_orfas()
+
+
 def _geracao_anterior(db: Path) -> int | None:
     """Geração do índice que vai ser trocado, se ele ainda for legível (senão ``None``)."""
     try:
@@ -1012,10 +1092,11 @@ def _indexar(
     try:
         geracao_inicial = int(indice.ler_meta("geracao") or 0)
         passada = _executar_passada(indice, raiz, limites, regras, somente)
+        if int(indice.ler_meta("geracao") or 0) != geracao_inicial:
+            indice.remover_entidades_orfas()  # passo 7
+        _notas_de_entidade(passada)  # passo 8
         geracao = int(indice.ler_meta("geracao") or 0)
         mudou = geracao != geracao_inicial
-        if mudou:
-            indice.remover_entidades_orfas()
         if mudou or reconstruido or criado:
             indice.gravar_meta("atualizado_em", datetime.now(UTC).strftime(_SEGUNDOS))
         indice.concluir_passada()

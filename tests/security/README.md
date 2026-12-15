@@ -33,7 +33,7 @@ do SDK `mcp`).
 | T13 — DoS por grafo grande | `test_seg_limites_consulta.py` | G, H, I | G12, H6, I6 | 9 | 6 | 0 | 0 |
 | T14 — Acesso à rede | `test_seg_sem_rede.py` | G, H, I | G10, G12, H2, I5 | 12 | 2 | 0 | 0 |
 | T15 — Corrida indexador × ingestão | `test_seg_corrida_indice.py` | G | G10 | 5 | 0 | 0 | 0 |
-| T16 — Indexador sobrescreve nota usuário | `test_seg_notas_entidade.py` | G | G11 | 3 | 6 | 0 | 0 |
+| T16 — Indexador sobrescreve nota usuário | `test_seg_notas_entidade.py` | G | G11 | 9 | 0 | 0 | 0 |
 | T17 — Texto de documento em log | `test_seg_logs_sem_texto.py` | G, H, I | G10, G12, H2, I5 | 5 | 2 | 0 | 0 |
 | T18 — Índice SQLite trocado por terceiro | `test_seg_indice_hostil.py` | G | G9, G10 | 15 | 1 | 0 | 0 |
 | T19 — ReDoS / nota gigante parser/regras | `test_seg_redos_regras.py` | G | G2, G3–G8, G12 | 9 | 0 | 0 | 0 |
@@ -41,14 +41,20 @@ do SDK `mcp`).
 | T21 — Log no stdout corrompe MCP | `test_seg_mcp_stdout.py` | H | H2, H3, H7, H8 | 3 | 7 | 0 | 1 |
 | T22 — Travessia/link em `/assets` e `/api/anexo` | `test_seg_web_estaticos.py` | I | I5, I7 | 1 | 34 | 0 | 0 |
 | T23 — Esgotar o servidor web local | `test_seg_web_conexoes.py` | I | I5 | 0 | 14 | 0 | 0 |
-| **Total** | 23 arquivos | | | **219** | **205** | **0** | **8** |
+| **Total** | 23 arquivos | | | **225** | **199** | **0** | **8** |
 
 Os 8 pulados: 7 de `test_seg_links_simbolicos.py` (só no Windows sem privilégio de symlink:
 `os.symlink` falha → `skip` com motivo; no Linux eles rodam e passam, e as junções, que são do
 Windows, só rodam no Windows) e 1 de `test_seg_mcp_stdout.py` (`pytest.importorskip("mcp")`: o SDK
 externo não está instalado; sem ele o teste do `ClientSession` real é pulado). Total em
-`tests/security` no Windows (G12 concluída): 219 passam, 8 pulados, 205 xfailed (todos de gate:
+`tests/security` no Windows (G11 e G12 concluídas): 225 passam, 8 pulados, 199 xfailed (todos de gate:
 H e I, mais 1 de G9), 0 xpassed, 0 falhas.
+
+A G11 liberou os 6 `xfail` de T16 (`test_seg_notas_entidade.py`). Um deles foi **corrigido**, não só
+liberado: `test_nota_entidade_editada_nao_reescrita_avisa` editava a seção `## Notas` (que é do
+usuário e, pela arquitetura, passo 8, não conta como edição da parte gerada) e gravava com
+`write_text` (CRLF no Windows). Agora ele edita a parte gerada (`## Citado em`) e grava bytes LF,
+com a mesma asserção (`INDEX_ENTITY_NOTE_EDITED`) mais a conferência de que a nota não mudou.
 
 A G12 liberou 62 `xfail`, e a correção de um teste liberou mais 1 (63 no total): os 17 de T20
 (`test_seg_cursor.py`; restam 2, do MCP, da H3), os 28 de T5 (`test_seg_fts_consulta.py`), os

@@ -798,6 +798,43 @@ class IndiceEscrita:
         ).fetchone()
         return None if linha is None else str(linha[0])
 
+    # --- notas de entidade (passo 8) ---
+
+    def entidades_do_arquivo(self, arquivo_id: int) -> frozenset[str]:
+        """Ids das entidades com nota (norma, julgado, órgão, obra, pessoa) que as ocorrências
+        deste arquivo tocam, como origem ou destino."""
+        linhas = self._conexao.execute(
+            "SELECT n.id FROM nos AS n WHERE n.arquivo_id IS NULL "
+            "AND n.tipo IN ('norma', 'julgado', 'orgao', 'obra', 'pessoa') "
+            "AND (EXISTS (SELECT 1 FROM arestas AS r WHERE r.arquivo_id = ? AND r.destino = n.id) "
+            "OR EXISTS (SELECT 1 FROM arestas AS r WHERE r.arquivo_id = ? AND r.origem = n.id))",
+            (arquivo_id, arquivo_id),
+        ).fetchall()
+        return frozenset(str(id_no) for (id_no,) in linhas)
+
+    def titulo_da_entidade(self, id_no: str) -> str | None:
+        """Título do nó entidade, ou ``None`` se ele não existe (ou não é de um tipo com nota)."""
+        linha = self._conexao.execute(
+            "SELECT titulo FROM nos WHERE id = ? AND arquivo_id IS NULL "
+            "AND tipo IN ('norma', 'julgado', 'orgao', 'obra', 'pessoa')",
+            (id_no,),
+        ).fetchone()
+        return None if linha is None else str(linha[0])
+
+    def citacoes_da_entidade(self, id_no: str) -> tuple[tuple[str, str], ...]:
+        """``(caminho da nota, trecho de origem)`` de cada ocorrência da entidade, sem repetir,
+        em ordem de caminho e trecho. O trecho tem a forma ``<doc>#^<âncora>``, ``<doc>#b-NNNN``
+        ou ``<doc>#@autores``."""
+        linhas = self._conexao.execute(
+            "SELECT a.caminho, r.trecho_origem FROM arestas AS r "
+            "JOIN arquivos AS a ON a.id = r.arquivo_id WHERE r.destino = ? "
+            "UNION SELECT a.caminho, r.trecho_origem FROM arestas AS r "
+            "JOIN arquivos AS a ON a.id = r.arquivo_id WHERE r.origem = ? "
+            "ORDER BY 1, 2",
+            (id_no, id_no),
+        ).fetchall()
+        return tuple((str(caminho), str(trecho)) for caminho, trecho in linhas)
+
     # --- invariantes e limpeza ---
 
     def arestas_sem_no(self) -> tuple[tuple[str, str, str], ...]:

@@ -402,7 +402,7 @@ def test_estatisticas_batem_com_o_banco(tmp_path: Path) -> None:
     assert estatisticas.arestas_por_tipo == dict(
         _sql(db, "SELECT tipo, COUNT(*) FROM arestas GROUP BY 1")
     )
-    assert estatisticas.arquivos == 5
+    assert estatisticas.arquivos == 9  # 5 notas + as 4 notas de entidade geradas (G11)
     assert estatisticas.avisos_por_codigo.get("LINK_TARGET_MISSING") == 1
     geracao = int(_sql(db, "SELECT valor FROM meta WHERE chave = 'geracao'")[0][0])
     assert estatisticas.indice.geracao == geracao

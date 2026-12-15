@@ -307,9 +307,20 @@ class TestIndiceHostilReconstrucao:
             versao = conexao.execute("SELECT valor FROM meta WHERE chave = 'esquema_versao'")
             ids = conexao.execute("SELECT id FROM nos WHERE tipo = 'documento' ORDER BY id")
             assert versao.fetchall() != [("999",)]
-            # o vault sintético também tem a nota do usuário (id de nota: hash do caminho)
-            minha_nota = "nota-" + hashlib.sha256(b"Minha nota.md").hexdigest()[:16]
-            assert ids.fetchall() == [("doc-11111111",), ("doc-12121212",), (minha_nota,)]
+
+            # o vault sintético também tem a nota do usuário (id de nota: hash do caminho) e as
+            # 2 notas de entidade geradas pelo passo 8 (G11), com id de nota pelo caminho
+            def id_de_nota(caminho: str) -> str:
+                return "nota-" + hashlib.sha256(caminho.encode()).hexdigest()[:16]
+
+            esperados = [
+                "doc-11111111",
+                "doc-12121212",
+                id_de_nota("Minha nota.md"),
+                id_de_nota("prometeu/normas/lei-13709-2018-art-7.md"),
+                id_de_nota("prometeu/normas/lei-13709-2018.md"),
+            ]
+            assert ids.fetchall() == [(i,) for i in sorted(esperados)]
         finally:
             conexao.close()
         temporarios = [p.name for p in db.parent.iterdir() if p.name.endswith((".tmp", ".new"))]

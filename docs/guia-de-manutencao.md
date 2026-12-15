@@ -313,13 +313,22 @@ Códigos novos da ingestão (`NEW_ERROR_CODES` e `NEW_WARNING_CODES` em
   `INDEX_SCHEMA_REBUILT`, `DOCX_MACROS_IGNORED`, `DOCX_TRACKED_CHANGES`,
   `INPUT_EXTENSION_MISMATCH`, `LINK_DROPPED`, `IMAGE_UNSUPPORTED`,
   `VAULT_BACKUP_SAVED`, `INDEX_LIMIT`, `INDEX_NOTE_SKIPPED`, `INDEX_FILE_CHANGED`,
-  `INDEX_ID_DUPLICATE`, `LINK_TARGET_AMBIGUOUS`.
+  `INDEX_ID_DUPLICATE`, `LINK_TARGET_AMBIGUOUS`, `INDEX_ENTITY_NOTE_EDITED`,
+  `INDEX_ENTITY_ORPHAN`.
 
-Indexador do grafo (`graph/indexer.py`; só escreve em `.prometeu/`): os avisos acima saem
+Indexador do grafo (`graph/indexer.py`; escreve em `.prometeu/` e, no passo 8, só nas notas
+de entidade): os avisos acima saem
 em `ResultadoIndexacao.avisos` e ficam, só como código e contagem, na tabela `diagnosticos`.
 `INDEX_NOTE_SKIPPED` e `INDEX_LIMIT` deixam a nota fora do índice até ela ser corrigida;
 `INDEX_FILE_CHANGED` adia o arquivo para a próxima passada; `INDEX_ID_DUPLICATE` marca a nota
-gerada que perdeu o `id` para outra (a primeira em ordem de caminho fica com ele).
+gerada que perdeu o `id` para outra (a primeira em ordem de caminho fica com ele; numa nota
+de entidade, quem fica é a do caminho do próprio id e a cópia perde). Notas de entidade
+(`graph/entidades.py`, só em `prometeu/{normas,julgados,orgaos,obras,pessoas}/`):
+`INDEX_ENTITY_NOTE_EDITED` quer dizer que a parte gerada (ou o nome) é do usuário e a nota não
+foi regenerada (edite só a seção `## Notas`, ou apague a nota para ela ser recriada);
+`INDEX_ENTITY_ORPHAN` avisa, uma vez, que a entidade perdeu todas as citações e a nota foi
+mantida com "Citado em" vazio (o Prometeu nunca apaga nota de entidade). Os dois saem como
+um aviso por passada, com a contagem e uma amostra de caminhos.
 `.prometeu/ignorar` tira notas do alcance do índice (e do MCP): um padrão `fnmatch` por linha,
 relativo ao vault, sem distinguir maiúsculas; `#` começa comentário; vale para pastas e
 arquivos (`privado/*`, `*.rascunho.md`). Nomes iniciados por `.`, `prometeu/_entrada/` e

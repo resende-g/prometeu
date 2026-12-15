@@ -61,7 +61,6 @@ class TestNotasEntidadeProtecaoHash:
 class TestNotasEntidadeEscritaSoEmPastasPermitidas:
     """Indexador (gate G) só escreve nas 5 pastas de entidade."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G11 notas de entidade só em pastas permitidas")
     def test_indexador_nao_escreve_fora_das_5_pastas(self, tmp_path: Path) -> None:
         from prometeu.graph.entidades import publicar_notas_entidade
 
@@ -73,10 +72,6 @@ class TestNotasEntidadeEscritaSoEmPastasPermitidas:
             publicar_notas_entidade(layout, pasta="documentos", notas={})
         assert "pasta" in str(caught.value).lower() or "permitida" in str(caught.value).lower()
 
-    @pytest.mark.xfail(
-        strict=True,
-        reason="gate G: G11 pastas permitidas: normas, julgados, orgaos, obras, pessoas",
-    )
     def test_indexador_so_escreve_nas_5_pastas_entidade(self, tmp_path: Path) -> None:
         from prometeu.graph.entidades import PASTAS_ENTIDADE
 
@@ -86,7 +81,6 @@ class TestNotasEntidadeEscritaSoEmPastasPermitidas:
 class TestNotasEntidadeNomeValidado:
     """Nome da nota de entidade validado por check_name (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G11 nome validado por check_name")
     def test_nome_entidade_com_traversal_recusado(self, tmp_path: Path) -> None:
         from prometeu.graph.entidades import validar_nome_entidade
 
@@ -94,7 +88,6 @@ class TestNotasEntidadeNomeValidado:
             validar_nome_entidade("../fora.md")
         assert "VAULT_PATH_OUTSIDE" in str(caught.value) or "inválido" in str(caught.value).lower()
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G11 nome validado por check_name")
     def test_nome_entidade_reservado_windows_recusado(self, tmp_path: Path) -> None:
         from prometeu.graph.entidades import validar_nome_entidade
 
@@ -131,10 +124,8 @@ class TestNotasEntidadeIdDuplicado:
 class TestNotasEntidadeEditadaNaoReescrita:
     """Nota de entidade editada à mão não reescrita (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G11 INDEX_ENTITY_NOTE_EDITED")
     def test_nota_entidade_editada_nao_reescrita_avisa(self, tmp_path: Path) -> None:
         from prometeu.graph.entidades import publicar_notas_entidade
-
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"
@@ -154,22 +145,22 @@ class TestNotasEntidadeEditadaNaoReescrita:
             },
         )
 
-        # usuário edita a nota
+        # o usuário edita a parte GERADA da nota (a seção "## Notas" é dele e não conta como
+        # edição: arquitetura, passo 8). Bytes com LF, igual em qualquer sistema.
         nota_path = vault / "prometeu" / "normas" / "lei-13709-2018-art-7.md"
-        texto = nota_path.read_text(encoding="utf-8")
-        texto = texto.replace("## Notas\n", "## Notas\n\nEditado pelo usuário.\n")
-        nota_path.write_text(texto, encoding="utf-8")
+        editado = nota_path.read_bytes().replace(b"## Citado em", b"## Citado em (meu)")
+        nota_path.write_bytes(editado)
 
         # reindexa
         avisos = indexar_vault(vault)
         codigos = [a.code for a in avisos]
         assert "INDEX_ENTITY_NOTE_EDITED" in codigos
+        assert nota_path.read_bytes() == editado  # e a nota segue como o usuário a deixou
 
 
 class TestNotasEntidadeOrfa:
     """Nota de entidade sem citações (P8): nunca apagada, regenerada vazia e com aviso."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G11 INDEX_ENTITY_ORPHAN nunca apaga a nota")
     def test_entidade_sem_citacoes_nao_e_apagada_e_avisa(self, tmp_path: Path) -> None:
         import sqlite3
 
