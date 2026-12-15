@@ -1,0 +1,73 @@
+# Changelog
+
+Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
+
+## [2026-12-15] — Identidade visual e README no padrão do d-BMO
+
+### Alterado
+- `README.md` reescrito: capa desenhada por código no lugar do logotipo anexado, navegação, estado atual em destaque, diagrama da arquitetura, princípios, tabela de componentes com estado, documentação, início, segurança, identidade e licença com a ressalva de marca. As instruções de uso de `convert` e `ingest` foram mantidas.
+
+### Adicionado
+- `docs/brand/`: diretrizes da marca, design tokens (os mesmos do d-BMO, com contraste medido), especificação do herói, diretrizes de interface e a proposta, não aprovada, de levar a identidade escura para a interface web.
+- `docs/brand/gerar_svgs_readme.py`: gera `readme-hero.svg`, `readme-arquitetura.svg` e `prometeu-marca.svg` só com a biblioteca padrão, sem rede e de forma determinística.
+- `STATUS.md`, `ROADMAP.md`, `ARCHITECTURE.md` e este `CHANGELOG.md` na raiz, como portas de entrada para os documentos detalhados.
+
+## [2026-12-14] — Gate G começa: arquitetura, parser, regras e store
+
+### Adicionado
+- `docs/design/arquitetura.md`, `docs/design/tdd.md`, `docs/design/ui-ux.md` e o plano `docs/plans/2026-12-14-gates-g-h-i.md`, com os testes de segurança T1–T23 em `tests/security/` (PR #12).
+- G0: `check_name` recusa caracteres de controle e de formato, Unicode de compatibilidade, ignoráveis, barras falsas e nomes longos em bytes (`8a7a492`, `9e6d4b0`, `d70e2dd`).
+- G1: corpus anotado à mão, medidor de precisão e vault sintético (`e18edc4`, `bca1310`, `1f09c53`).
+- G2: parser de nota Markdown com trechos, seções, links e limites (`ce2644b`).
+- G3: regras de estrutura, links, tags e URLs (`aa52a66`).
+- G9: store SQLite com FTS5, WAL, `trusted_schema=OFF` e tabela de sinapses (`338fa2b`, `43c7ac8`).
+- Registro das decisões Q1–Q6 e da aprovação das dependências do MCP e do front (`71f6e1b`).
+
+## [2026-12-13] — 0.2.1: gate F fechado
+
+### Corrigido
+- ZIP: checagem própria do extra Unicode Path, sem depender do Python 3.12 (`2610679`).
+- Vault: achados da revisão independente (linha neutra após chave gerada, chave entre aspas, salvar por `rename` durante a publicação) (`9010d7e`).
+- Vault: nota com CRLF ou BOM é aceita, com backup antes de reescrever (`c358a04`).
+
+### Adicionado
+- `prometeu ingest --force`, com backup da nota antiga em `.prometeu/backup/` (`c6b9c91`).
+- `paginas` no frontmatter das notas de PDF (`90e2b22`).
+
+### Alterado
+- Dependências com alertas de segurança: pillow, pacotes npm e crates do desktop (`ee998d2`).
+- Versão 0.2.1 (`2ad165b`).
+
+## [2026-12-13] — 0.2.0: ingestão de PDF, EPUB e DOCX no vault
+
+### Adicionado
+- `prometeu ingest`: uma nota Markdown por documento num vault do Obsidian, com frontmatter de proveniência e âncoras por parágrafo (`2a9da39`).
+- Leitores nativos de EPUB e DOCX, com leitura segura de ZIP e XML sem dependências novas (`25db341`, `1fdc02d`, `6d19221`).
+- Exportador Markdown com proveniência e validador independente (`0a3c521`, `95add5e`).
+- Vault: layout, publicação atômica e proteção da edição do usuário por hash (`d0e6253`).
+- Supervisão no Windows com Job Objects e `select_supervisor` (`240680d`, `26d308e`); CI no Windows (`0f2daa8`).
+- Design do motor local de conhecimento e plano dos gates F–I (`37d500c`, `6c8b76e`).
+
+## [2026-11-03] — Simplificação e guia de manutenção
+
+### Alterado
+- Simplificação de código duplicado, sem mudança de comportamento (`89e5c53`, PR #5).
+
+### Adicionado
+- `docs/guia-de-manutencao.md` (`1746546`).
+
+## [2026-09-14] — 0.1.0
+
+### Adicionado
+- Tag `v0.1.0` sobre o merge do PR #2 (`4d2dcb8`), com a prontidão de release registrada em `docs/release-readiness.md`.
+- Desktop alpha em `apps/desktop` (Tauri + React): inspeção, metadados e conversão pelo pipeline real (PR #1).
+- Logotipo anexado no topo do README, logo depois da tag (`7b7fe90`).
+
+## [2026-09-11] — Gates A–E: MVP de PDF para EPUB 3
+
+### Adicionado
+- Contratos imutáveis físico/semântico e CLI (`4a8c7c4`).
+- Extração supervisionada do PDF em subprocesso (`7da17cf`).
+- Builder e validador interno do EPUB 3 (`67a812f`); conversão integrada com publicação atômica (`9e5ae0a`).
+- Reconstrução de headings H1/H2/H3 e capítulos (`325e209`).
+- Validação final do MVP: matriz macOS/Linux, EPUBCheck 5.3.0 e Kindle Previewer 4.0.0 (`2582b4d`, `acd4f57`).

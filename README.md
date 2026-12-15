@@ -1,45 +1,95 @@
+<p align="center">
+  <img src="docs/brand/assets/readme-hero.svg" alt="Prometeu, conhecimento local: um homem negro caminha sereno carregando uma balança da justiça equilibrada, com chamas vermelhas num prato e chamas pretas de brilho claro no outro, diante de um grafo de nós vermelhos, ao lado do logotipo PROMETEU em blocos" width="100%">
+</p>
+
+<p align="center">
+  <a href="ARCHITECTURE.md">Arquitetura</a> ·
+  <a href="ROADMAP.md">Roadmap</a> ·
+  <a href="SECURITY.md">Segurança</a> ·
+  <a href="STATUS.md">Estado</a> ·
+  <a href="docs/brand/README.md">Identidade visual</a>
+</p>
+
 # Prometeu
 
-<img width="640" height="640" alt="prometeu-logo" src="https://github.com/user-attachments/assets/3e0734cd-9a5d-4431-abf5-ba3413eea5d3" />
+**O Prometeu é um motor local de conhecimento: lê documentos (PDF, EPUB e DOCX), publica cada um como nota Markdown com proveniência num vault do Obsidian e, a partir dessas notas, monta um grafo determinístico que liga normas, julgados, órgãos, obras, pessoas, links e tags citados. Tudo roda na sua máquina, sem rede, sem conta e sem telemetria. Também converte PDF textual em EPUB 3.**
 
-Conversor local de PDF textual para EPUB 3 reflowable. Código original Apache-2.0.
-Não há conta, serviço remoto, telemetria ou download durante conversão.
+O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
-## Implemented
+> [!NOTE]
+> **Estado atual (2026-12-15):** a versão **0.2.1** na `main` converte PDF textual em EPUB (`prometeu convert`) e ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), com CI verde em Linux, macOS e Windows. O **grafo** (gate G) está em construção: parser, store SQLite + FTS5 e as primeiras regras já estão na `main`; as demais regras, o indexador e as consultas estão na branch `feat/grafo-sinapses`; o comando `prometeu index` e as notas de entidade ainda não existem. O **servidor MCP** (gate H) e a **interface web** (gate I) são planejados e ainda não têm código. Detalhes em [STATUS.md](STATUS.md).
 
-Conversão de PDF textual simples, em uma coluna, pelos modelos físico e semântico.
-Inspeção e extração em subprocessos supervisionados; parágrafos reflowable,
-continuidade conservadora entre páginas, headings H1/H2/H3, capítulos e TOC
-hierárquico. A limpeza remove margens recorrentes e paginação simples ou decorada
-sequenciada, desfaz hifenização ASCII corroborada e aplica NFC somente ao texto dos
-runs semânticos. O EPUB 3 passa por validação interna antes da publicação atômica.
+## Arquitetura
+
+<p align="center">
+  <img src="docs/brand/assets/readme-arquitetura.svg" alt="Arquitetura: PDF, EPUB e DOCX passam por um worker supervisionado sem rede, viram Markdown com proveniência no vault do Obsidian e alimentam um grafo determinístico em SQLite com FTS5, com regras de normas, julgados, órgãos, obras, pessoas, links, tags e URLs; MCP somente leitura e interface web local são planejados; tudo dentro da máquina do usuário" width="100%">
+</p>
+
+O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`) é derivado dele e pode ser reconstruído. O grafo liga as obras, a doutrina, as normas e os julgados **citados** nos seus documentos; ele não traz o conteúdo dessas obras. Camadas, contratos e fronteiras em [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Princípios
+
+- **Local:** leitura, conversão e indexação acontecem na sua máquina; nenhum documento é enviado a lugar nenhum.
+- **Sem rede em execução:** nenhum download, serviço remoto ou telemetria durante `convert` e `ingest`.
+- **Documento é dado:** PDF, EPUB e DOCX são não confiáveis; são lidos num worker supervisionado e nunca executados.
+- **Proveniência:** cada nota guarda hash, formato e origem, e cada parágrafo tem âncora; cada ligação do grafo aponta para o arquivo e o trecho de onde veio.
+- **Determinismo:** o mesmo vault gera o mesmo grafo. Sem LLM e sem embeddings no núcleo.
+- **Seu texto é seu:** o Prometeu escreve só em `prometeu/` e `.prometeu/` do vault, não sobrescreve nota editada à mão sem `--force` e faz backup antes.
+- **Estado honesto:** só se documenta como pronto o que tem teste e evidência.
+
+## Componentes
+
+| Componente | Responsabilidade | Estado |
+|---|---|---|
+| `prometeu convert` | PDF textual simples, em uma coluna → EPUB 3 reflowable validado | Funciona (gates A–E, `v0.1.0`) |
+| `prometeu ingest` | PDF, EPUB e DOCX → nota Markdown com proveniência no vault | Funciona (gate F, 0.2.1) |
+| Worker supervisionado | Lê documentos hostis em subprocesso, sem rede e com limites | Funciona (Linux, macOS; Windows com Job Objects) |
+| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, consultas | Em construção (gate G) |
+| `prometeu index` | Comando para indexar o vault | Planejado (tarefa G13) |
+| Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Planejado (gate H) |
+| Interface web | Grafo navegável em `127.0.0.1` | Planejada (gate I) |
+| Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
+
+## Documentação
+
+- [ARCHITECTURE.md](ARCHITECTURE.md): fluxo, camadas e fronteira, com links para o design.
+- [ROADMAP.md](ROADMAP.md): gates, tarefas e critérios de conclusão.
+- [STATUS.md](STATUS.md): estado verificável, com evidência e limite de cada componente.
+- [CHANGELOG.md](CHANGELOG.md): mudanças desde a 0.1.
+- [SECURITY.md](SECURITY.md): fronteiras, invariantes, limitações e diferenças no Windows.
+- [CONTRIBUTING.md](CONTRIBUTING.md): como contribuir.
+- [docs/guia-de-manutencao.md](docs/guia-de-manutencao.md): guia de arquitetura e manutenção, por onde começar a manter o projeto.
+- [docs/execution-status.md](docs/execution-status.md) e [docs/gates.md](docs/gates.md): evidências medidas de cada gate.
+- [docs/design/grafo-mcp.md](docs/design/grafo-mcp.md): design aprovado do grafo e do MCP.
+- [docs/design/arquitetura.md](docs/design/arquitetura.md): arquitetura dos gates G, H e I.
+- [docs/design/ui-ux.md](docs/design/ui-ux.md): design aprovado da interface web.
+- [docs/plans/2026-12-14-gates-g-h-i.md](docs/plans/2026-12-14-gates-g-h-i.md): plano TDD dos gates G, H e I.
+- [docs/architecture.md](docs/architecture.md): contratos do caminho `convert`.
+- [docs/dependencies.md](docs/dependencies.md): dependências e decisões.
+- [docs/release-readiness.md](docs/release-readiness.md): prontidão de release combinada.
+- [docs/brand/README.md](docs/brand/README.md): identidade visual, tokens, herói e interface.
+
+## Início
+
+Python 3.11 ou mais novo. Instalação a partir do clone, com as dependências fixadas:
 
 ```sh
-prometeu convert tests/fixtures/sample.pdf
-prometeu convert entrada.pdf -o saida.epub --title "Título" --language pt-BR
+python3.11 -m venv .venv
+. .venv/bin/activate
+python -m pip install -c constraints.txt -e '.[dev]'
+prometeu --help
 ```
 
-Saída existente é recusada por padrão. `--force` permite substituí-la depois da
-validação; entrada, seus hardlinks e destinos symlink são rejeitados. Em diretórios
-com escritores concorrentes, prefira saída distinta: `--force` não oferece
-comparação e troca atômica contra mudanças após a última verificação.
+### Ingerir documentos no vault
 
-## Ingestão para o vault (0.2.0)
-
-`prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num
-vault do Obsidian já existente, com frontmatter de proveniência (hash, formato,
-origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado,
-sem rede.
+`prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num vault do Obsidian já existente, com frontmatter de proveniência (hash, formato, origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado, sem rede.
 
 ```sh
 prometeu ingest livro.epub relatorio.docx artigo.pdf --vault ~/brain
 prometeu ingest pasta_com_documentos --vault ~/brain
 ```
 
-Reingerir o mesmo arquivo não muda nada. Nota cuja parte gerada foi editada à mão
-não é sobrescrita (`VAULT_NOTE_EDITED`); o texto abaixo da linha-sentinela e as chaves
-do frontmatter que você acrescentou são preservados. PDF digitalizado, EPUB com DRM e
-DOCX corrompido são recusados com código de erro.
+Uma pasta é lida sem recursão. Reingerir o mesmo arquivo não muda nada. Nota cuja parte gerada foi editada à mão não é sobrescrita (`VAULT_NOTE_EDITED`); o texto abaixo da linha-sentinela e as chaves do frontmatter que você acrescentou são preservados. PDF digitalizado, EPUB com DRM e DOCX corrompido são recusados com código de erro.
 
 Para substituir mesmo assim a parte gerada de uma nota editada à mão, use `--force`:
 
@@ -47,36 +97,26 @@ Para substituir mesmo assim a parte gerada de uma nota editada à mão, use `--f
 prometeu ingest livro.epub --vault ~/brain --force
 ```
 
-A nota antiga é copiada antes, byte a byte, para `.prometeu/backup/` (aviso
-`VAULT_BACKUP_SAVED` com o caminho). O texto abaixo da linha-sentinela e as chaves de
-frontmatter suas continuam preservados. Nota sem sentinela ou sem frontmatter segue
-recusada, mesmo com `--force`.
+A nota antiga é copiada antes, byte a byte, para `.prometeu/backup/` (aviso `VAULT_BACKUP_SAVED` com o caminho). O texto abaixo da linha-sentinela e as chaves de frontmatter suas continuam preservados. Nota sem sentinela ou sem frontmatter segue recusada, mesmo com `--force`.
 
-No Windows, a supervisão usa Job Objects e o prazo é cooperativo entre etapas, com
-diferenças documentadas em [SECURITY.md](SECURITY.md).
+No Windows, a supervisão usa Job Objects e o prazo é cooperativo entre etapas, com diferenças documentadas em [SECURITY.md](SECURITY.md).
 
-## Experimental
+### Converter PDF em EPUB
 
-MVP verificado com dados sintéticos em macOS e Linux, Python 3.11–3.13, EPUBCheck
-5.3.0 e Kindle Previewer 4.0.0. A matriz hospedada de seis jobs também passou no
-GitHub Actions. As heurísticas são conservadoras e restritas a PDF textual simples
-em uma coluna. A validação interna aceita somente o perfil produzido pelo builder;
-EPUBCheck e Kindle continuam sendo verificações externas distintas. Consulte
-[execução](docs/execution-status.md) e [gates](docs/gates.md).
+Conversão de PDF textual simples, em uma coluna, pelos modelos físico e semântico. Inspeção e extração em subprocessos supervisionados; parágrafos reflowable, continuidade conservadora entre páginas, headings H1/H2/H3, capítulos e sumário hierárquico. A limpeza remove margens recorrentes e paginação simples ou decorada sequenciada, desfaz hifenização ASCII corroborada e aplica NFC somente ao texto dos runs semânticos. O EPUB 3 passa por validação interna antes da publicação atômica.
 
-## Escopo e limites
+```sh
+prometeu convert tests/fixtures/sample.pdf
+prometeu convert entrada.pdf -o saida.epub --title "Título" --language pt-BR
+```
 
-Gates A–E concluídos: 5/5; MVP: 100% do escopo definido. OCR, notas de rodapé,
-layouts multicoluna, imagens, IA e associação de notas permanecem fora do
-escopo. O Kindle Previewer registrou apenas o aviso não bloqueante de capa ausente;
-capas e imagens não pertencem ao MVP.
+Saída existente é recusada por padrão. `--force` permite substituí-la depois da validação; entrada, seus hardlinks e destinos symlink são rejeitados. Em diretórios com escritores concorrentes, prefira saída distinta: `--force` não oferece comparação e troca atômica contra mudanças após a última verificação.
 
-## Desenvolvimento
+OCR, notas de rodapé, layouts multicoluna e imagens ficam fora do `convert`. O MVP foi verificado com dados sintéticos em macOS e Linux, Python 3.11–3.13, EPUBCheck 5.3.0 e Kindle Previewer 4.0.0; as heurísticas são conservadoras e a validação interna aceita somente o perfil produzido pelo builder. EPUBCheck e Kindle continuam sendo verificações externas distintas. Evidências em [docs/execution-status.md](docs/execution-status.md) e [docs/gates.md](docs/gates.md).
 
-Para começar a manter o projeto, leia o
-[guia de arquitetura e manutenção](docs/guia-de-manutencao.md).
+### Desenvolvimento
 
-Python 3.11+. No ambiente inicial, intérpretes locais ficam em `.python/`.
+Para começar a manter o projeto, leia o [guia de arquitetura e manutenção](docs/guia-de-manutencao.md). No ambiente inicial, intérpretes locais ficam em `.python/`.
 
 ```sh
 python3.11 -m venv .venv
@@ -92,19 +132,34 @@ prometeu convert --help
 prometeu ingest --help
 ```
 
-Consulte [contratos](docs/architecture.md), [dependências](docs/dependencies.md),
-[segurança](SECURITY.md) e [contribuição](CONTRIBUTING.md).
-Os documentos PDF preexistentes não são fixtures autorizadas para redistribuição.
+Consulte [contratos](docs/architecture.md), [dependências](docs/dependencies.md), [segurança](SECURITY.md) e [contribuição](CONTRIBUTING.md). Os documentos PDF preexistentes não são fixtures autorizadas para redistribuição.
 
-## Desktop — prévia em desenvolvimento
+### Desktop: prévia em desenvolvimento
 
-Alpha em `apps/desktop`: seleção e inspeção nativas, edição de título, autor,
-idioma e identificador, conversão pelo pipeline real, destino seguro, resultado
-explícito e localização no Finder. Não persiste biblioteca. Frontend, bridges
-Python e fluxos nativos foram testados em macOS arm64. Cargo.lock está versionado;
-fechar durante inspeção ou conversão encerra somente os processos do aplicativo.
+Alpha em `apps/desktop`: seleção e inspeção nativas, edição de título, autor, idioma e identificador, conversão pelo pipeline real, destino seguro, resultado explícito e localização no Finder. Não persiste biblioteca. Frontend, bridges Python e fluxos nativos foram testados em macOS arm64. `Cargo.lock` está versionado; fechar durante inspeção ou conversão encerra somente os processos do aplicativo.
 
-A CLI continua independente de Node/React/Rust. Consulte
-[instruções desktop](apps/desktop/README.md), [arquitetura](docs/frontend/architecture.md)
-e [handoff](docs/handoffs/frontend-desktop-handoff.md). O scorecard combinado está
-em [prontidão de release](docs/release-readiness.md).
+A CLI continua independente de Node, React e Rust. Consulte as [instruções do desktop](apps/desktop/README.md), a [arquitetura do frontend](docs/frontend/architecture.md) e o [handoff](docs/handoffs/frontend-desktop-handoff.md). O scorecard combinado está em [prontidão de release](docs/release-readiness.md).
+
+## Segurança e dados
+
+Não há conta, serviço remoto, telemetria nem download durante a conversão ou a ingestão. Documentos de entrada são tratados como hostis; o worker supervisionado não é sandbox, e os testes não provam ausência de vulnerabilidades. O repositório contém só código, documentação e fixtures sintéticas: não versione livros, documentos reais, notas do seu vault, índices nem logs com conteúdo.
+
+Um cliente de IA que você ligar ao futuro servidor MCP decide, por conta própria, o que envia ao provedor dele; o Prometeu não envia nada.
+
+Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Não há canal privado de reporte configurado: combine um canal com o mantenedor antes de divulgar uma vulnerabilidade.
+
+## Identidade e autoria
+
+A identidade visual do Prometeu é da mesma família do d-BMO: os mesmos tokens de cor (preto, grafite, off-white, prata e vermelho), logotipo em blocos e imagens desenhadas por código, **sem IA**. O herói é um homem negro, digno e sereno, que caminha com uma balança da justiça equilibrada, com chamas vermelhas num prato e chamas pretas no outro; a especificação está em [docs/brand/CHARACTER_SPECIFICATION.md](docs/brand/CHARACTER_SPECIFICATION.md).
+
+As imagens deste README são geradas por [`docs/brand/gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py), só com a biblioteca padrão, sem rede e de forma determinística. As animações param com `prefers-reduced-motion`. Para gerar de novo, na raiz:
+
+```sh
+python docs/brand/gerar_svgs_readme.py
+```
+
+## Licença
+
+Copyright 2026 Gabriel Almeida Resende. O código e a documentação são distribuídos sob a [Apache License 2.0](LICENSE): uso livre, inclusive comercial, nos termos da licença.
+
+A licença não concede direitos sobre o nome **Prometeu**, o logotipo, a marca da balança em chamas nem o herói como identificação do projeto (Apache-2.0, §6). A integração de componentes de terceiros exige verificar as licenças das versões efetivamente usadas ([docs/dependencies.md](docs/dependencies.md)).
