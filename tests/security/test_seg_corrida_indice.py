@@ -24,7 +24,7 @@ from tests.support.pdf import TextLine, write_pdf
 
 from prometeu.application.ingest import IngestPipeline
 from prometeu.document.contracts import GraphIndexError
-from prometeu.document.ingest import IngestRequest
+from prometeu.document.ingest import IngestRequest, IngestStatus
 from prometeu.vault.layout import VaultLayout
 
 
@@ -51,7 +51,6 @@ def _titulo_do_no(db: Path, id_: str) -> str | None:
 class TestCorridaIndiceIngestao:
     """Corrida indexador vs ingestão (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 trava SO + fstat antes/depois")
     def test_indexador_e_ingestao_concorrentes_nao_corrompem(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -69,6 +68,8 @@ class TestCorridaIndiceIngestao:
                 erros.append(erro)
 
         def ingerir_em_loop() -> None:
+            # a ingestão roda na thread principal: no POSIX o prazo usa SIGALRM, que só existe
+            # nela (EXECUTION_CONTEXT em outra thread); o indexador é que vai para a thread
             try:
                 for i in range(4):
                     pdf = write_pdf(
@@ -81,19 +82,16 @@ class TestCorridaIndiceIngestao:
                         ],
                         {"Title": f"Obra {i}"},
                     )
-                    IngestPipeline().run(IngestRequest((pdf,), vault))
+                    resultado = IngestPipeline().run(IngestRequest((pdf,), vault))
+                    assert resultado.files[0].status is IngestStatus.INGESTED
             except BaseException as erro:
                 erros.append(erro)
 
-        threads = [
-            threading.Thread(target=indexar_em_loop),
-            threading.Thread(target=ingerir_em_loop),
-        ]
-        for t in threads:
-            t.start()
-        for t in threads:
-            t.join(timeout=120)
-        assert not any(t.is_alive() for t in threads), "thread travada (deadlock ou trava presa)"
+        indexador = threading.Thread(target=indexar_em_loop)
+        indexador.start()
+        ingerir_em_loop()
+        indexador.join(timeout=120)
+        assert not indexador.is_alive(), "thread travada (deadlock ou trava presa)"
         assert erros == []
 
         indexar_vault(vault)  # passada final, já sem concorrência
@@ -104,7 +102,6 @@ class TestCorridaIndiceIngestao:
         assert len(notas) == 5  # a inicial + as 4 ingeridas
         assert documentos == [(5,)]  # nenhuma nota ficou de fora nem pela metade
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 trava SO impede dois indexadores")
     def test_segundo_indexador_recebe_INDEX_LOCKED_e_o_indice_fica_intacto(
         self, tmp_path: Path
     ) -> None:
@@ -131,7 +128,6 @@ class TestCorridaIndiceIngestao:
         indexar_vault(vault)  # solta a trava → a próxima passada funciona
         assert _titulo_do_no(db, "doc-12121212") == "Nova"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 leitura com fstat antes/depois")
     def test_arquivo_modificado_durante_a_leitura_avisa_e_fica_para_a_proxima_passada(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -209,7 +205,6 @@ _INDEXA_E_RELATA = textwrap.dedent(
 class TestCorridaIndexadorDoisProcessos:
     """Dois processos indexadores (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 trava SO funciona entre processos")
     def test_dois_processos_um_recebe_INDEX_LOCKED(self, tmp_path: Path) -> None:
         # os scripts são gerados com textwrap.dedent e conferidos antes de rodar
         compile(_TRAVA_E_ESPERA, "<processo 1>", "exec")
@@ -251,7 +246,6 @@ class TestCorridaIndexadorDoisProcessos:
 class TestTransacaoPorArquivo:
     """Transação por arquivo no indexador (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 transação por arquivo")
     def test_nota_ilegivel_e_pulada_sem_estado_parcial_e_sem_afetar_as_outras(
         self, tmp_path: Path
     ) -> None:

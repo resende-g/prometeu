@@ -31,7 +31,7 @@ from pathlib import Path
 from typing import Final, NamedTuple, Self
 
 import prometeu
-from prometeu.document.contracts import Diagnostic, GraphIndexError
+from prometeu.document.contracts import Diagnostic, GraphIndexError, Severity
 from prometeu.graph.limites import MAX_TRECHO_FTS
 from prometeu.graph.modelo import Aresta, Link, No, Origem, TipoAresta, TipoNo
 
@@ -142,6 +142,24 @@ class ArquivoIndexado:
     tamanho: int
     sha256: str
     origem: Origem
+
+
+class DocumentoIndexado(NamedTuple):
+    """Nota que está no índice: o arquivo e o id do seu nó documento."""
+
+    arquivo_id: int
+    caminho: str
+    id: str
+
+
+class LinkCru(NamedTuple):
+    """Link como o parser o entregou; ``origem`` é o id do nó trecho e o alvo não foi resolvido."""
+
+    origem: str
+    alvo_chave: str
+    ancora_alvo: str | None
+    inicio: int
+    fim: int
 
 
 def id_agregado(id_no: str) -> str:
@@ -673,6 +691,112 @@ class IndiceEscrita:
                         "DELETE FROM sinapses WHERE origem = ? AND destino = ? AND tipo = ?",
                         (origem, destino, tipo.value),
                     )
+
+    # --- consultas do indexador (resolução de links, identidade, reprocesso) ---
+
+    def marcar_para_reprocessar(self, arquivo_id: int) -> None:
+        """Invalida a assinatura do arquivo (``mtime_ns = -1``, hash vazio).
+
+        Sobrevive a uma queda do processo: a próxima passada vê a diferença e refaz o derivado.
+        """
+        with self._atomico():
+            self._conexao.execute(
+                "UPDATE arquivos SET mtime_ns = -1, sha256 = '' WHERE id = ?", (arquivo_id,)
+            )
+
+    def documentos(self) -> tuple[DocumentoIndexado, ...]:
+        """Notas que estão no índice (as que têm nó ``documento``), em ordem de caminho."""
+        linhas = self._conexao.execute(
+            "SELECT n.arquivo_id, a.caminho, n.id FROM nos AS n "
+            "JOIN arquivos AS a ON a.id = n.arquivo_id WHERE n.tipo = 'documento' "
+            "ORDER BY a.caminho"
+        ).fetchall()
+        return tuple(DocumentoIndexado(int(i), caminho, id_no) for i, caminho, id_no in linhas)
+
+    def id_do_documento(self, arquivo_id: int) -> str | None:
+        linha = self._conexao.execute(
+            "SELECT id FROM nos WHERE arquivo_id = ? AND tipo = 'documento'", (arquivo_id,)
+        ).fetchone()
+        return None if linha is None else str(linha[0])
+
+    def dono_do_id(self, id_no: str) -> tuple[int, str] | None:
+        """``(arquivo_id, caminho)`` da nota cujo nó documento tem este id, se houver."""
+        linha = self._conexao.execute(
+            "SELECT a.id, a.caminho FROM nos AS n JOIN arquivos AS a ON a.id = n.arquivo_id "
+            "WHERE n.id = ? AND n.tipo = 'documento'",
+            (id_no,),
+        ).fetchone()
+        return None if linha is None else (int(linha[0]), str(linha[1]))
+
+    def reivindicadores_do_id(self, id_no: str) -> tuple[tuple[int, str], ...]:
+        """Notas que perderam este id para outra (``INDEX_ID_DUPLICATE``), em ordem de caminho."""
+        linhas = self._conexao.execute(
+            "SELECT a.id, a.caminho FROM diagnosticos AS d JOIN arquivos AS a "
+            "ON a.id = d.arquivo_id WHERE d.codigo = 'INDEX_ID_DUPLICATE' AND d.ancora = ? "
+            "ORDER BY a.caminho",
+            (id_no,),
+        ).fetchall()
+        return tuple((int(i), str(caminho)) for i, caminho in linhas)
+
+    def gravar_diagnostico_ancorado(
+        self, arquivo_id: int, codigo: str, severidade: Severity, ancora: str, contagem: int = 1
+    ) -> None:
+        """Diagnóstico com âncora (``INDEX_ID_DUPLICATE`` guarda o id que a nota perdeu)."""
+        with self._atomico():
+            self._conexao.execute(
+                "INSERT INTO diagnosticos (arquivo_id, codigo, severidade, ancora, contagem) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (arquivo_id, codigo, severidade.value, ancora, contagem),
+            )
+
+    def apagar_diagnosticos(self, arquivo_id: int, codigo: str) -> None:
+        with self._atomico():
+            self._conexao.execute(
+                "DELETE FROM diagnosticos WHERE arquivo_id = ? AND codigo = ?",
+                (arquivo_id, codigo),
+            )
+
+    def apagar_arestas_do_tipo(self, arquivo_id: int, tipo: TipoAresta) -> frozenset[ParSinapse]:
+        """Apaga as ocorrências de um tipo num arquivo; devolve os pares de sinapse tocados."""
+        if tipo is TipoAresta.CONTEM:
+            raise ValueError("Arestas 'contem' não viram sinapse.")
+        with self._atomico():
+            linhas = self._conexao.execute(
+                "SELECT DISTINCT origem, destino FROM arestas WHERE arquivo_id = ? AND tipo = ?",
+                (arquivo_id, tipo.value),
+            ).fetchall()
+            self._conexao.execute(
+                "DELETE FROM arestas WHERE arquivo_id = ? AND tipo = ?", (arquivo_id, tipo.value)
+            )
+        return frozenset(
+            ParSinapse(id_agregado(origem), id_agregado(destino), tipo)
+            for origem, destino in linhas
+        )
+
+    def links_do_arquivo(self, arquivo_id: int) -> tuple[LinkCru, ...]:
+        """Links crus do arquivo, com o id do nó trecho de origem, na ordem de gravação."""
+        linhas = self._conexao.execute(
+            "SELECT n.id, l.alvo_chave, l.ancora_alvo, l.inicio, l.fim FROM links AS l "
+            "JOIN nos AS n ON n.arquivo_id = l.arquivo_id AND n.tipo = 'trecho' "
+            "AND n.ancora = l.trecho WHERE l.arquivo_id = ? ORDER BY l.rowid",
+            (arquivo_id,),
+        ).fetchall()
+        return tuple(LinkCru(*linha) for linha in linhas)
+
+    def secoes_do_documento(self, arquivo_id: int) -> tuple[tuple[str, str], ...]:
+        """``(título, id)`` das seções da nota, na ordem do texto (id ``<doc>#s-NNNN``)."""
+        linhas = self._conexao.execute(
+            "SELECT titulo, id FROM nos WHERE arquivo_id = ? AND tipo = 'secao' ORDER BY id",
+            (arquivo_id,),
+        ).fetchall()
+        return tuple((str(titulo), str(id_no)) for titulo, id_no in linhas)
+
+    def trecho_por_ancora(self, arquivo_id: int, ancora: str) -> str | None:
+        linha = self._conexao.execute(
+            "SELECT id FROM nos WHERE arquivo_id = ? AND tipo = 'trecho' AND ancora = ?",
+            (arquivo_id, ancora),
+        ).fetchone()
+        return None if linha is None else str(linha[0])
 
     # --- invariantes e limpeza ---
 

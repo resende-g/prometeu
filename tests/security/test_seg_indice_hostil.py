@@ -67,7 +67,6 @@ _ADULTERACOES = {
 class TestAberturaParaEscrita:
     """Indexador (gate G): índice adulterado → ``INDEX_CORRUPT``, arquivo preservado."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 conferência do esquema esperado")
     @pytest.mark.parametrize("adulteracao", sorted(_ADULTERACOES))
     def test_indice_com_esquema_divergente_e_recusado_sem_apagar(
         self, tmp_path: Path, adulteracao: str
@@ -85,7 +84,6 @@ class TestAberturaParaEscrita:
         assert caught.value.exit_code == 8
         assert _sha256(db) == antes  # não foi reconstruído nem apagado sem `--rebuild`
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 quick_check ao abrir para escrita")
     def test_arquivo_que_nao_e_sqlite_e_INDEX_CORRUPT(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -98,7 +96,6 @@ class TestAberturaParaEscrita:
             indexar_vault(vault)
         assert caught.value.code == "INDEX_CORRUPT"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 quick_check detecta páginas corrompidas")
     def test_paginas_corrompidas_sao_INDEX_CORRUPT(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -114,7 +111,6 @@ class TestAberturaParaEscrita:
             indexar_vault(vault)
         assert caught.value.code == "INDEX_CORRUPT"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 --rebuild reconstrói índice adulterado")
     def test_rebuild_explicito_elimina_o_gatilho_e_preserva_os_dados(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -282,7 +278,6 @@ class TestIndiceHostilFTS5:
         assert caught.value.code == "INDEX_FTS5_MISSING"
         assert caught.value.exit_code == 8
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador recusa SQLite sem FTS5")
     def test_indexador_sem_fts5_levanta_INDEX_FTS5_MISSING(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -300,7 +295,6 @@ class TestIndiceHostilFTS5:
 class TestIndiceHostilReconstrucao:
     """Reconstrução por esquema divergente (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 reconstrução INDEX_SCHEMA_REBUILT")
     def test_mudanca_versao_esquema_forca_reconstrucao_e_preserva_os_dados(
         self, tmp_path: Path
     ) -> None:
@@ -319,7 +313,9 @@ class TestIndiceHostilReconstrucao:
             versao = conexao.execute("SELECT valor FROM meta WHERE chave = 'esquema_versao'")
             ids = conexao.execute("SELECT id FROM nos WHERE tipo = 'documento' ORDER BY id")
             assert versao.fetchall() != [("999",)]
-            assert ids.fetchall() == [("doc-11111111",), ("doc-12121212",)]
+            # o vault sintético também tem a nota do usuário (id de nota: hash do caminho)
+            minha_nota = "nota-" + hashlib.sha256(b"Minha nota.md").hexdigest()[:16]
+            assert ids.fetchall() == [("doc-11111111",), ("doc-12121212",), (minha_nota,)]
         finally:
             conexao.close()
         temporarios = [p.name for p in db.parent.iterdir() if p.name.endswith((".tmp", ".new"))]

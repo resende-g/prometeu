@@ -312,7 +312,18 @@ Códigos novos da ingestão (`NEW_ERROR_CODES` e `NEW_WARNING_CODES` em
 - Avisos (não falham a ingestão): `LINK_TARGET_MISSING`, `TABLE_AS_HTML`,
   `INDEX_SCHEMA_REBUILT`, `DOCX_MACROS_IGNORED`, `DOCX_TRACKED_CHANGES`,
   `INPUT_EXTENSION_MISMATCH`, `LINK_DROPPED`, `IMAGE_UNSUPPORTED`,
-  `VAULT_BACKUP_SAVED`, `INDEX_LIMIT`, `INDEX_NOTE_SKIPPED`.
+  `VAULT_BACKUP_SAVED`, `INDEX_LIMIT`, `INDEX_NOTE_SKIPPED`, `INDEX_FILE_CHANGED`,
+  `INDEX_ID_DUPLICATE`, `LINK_TARGET_AMBIGUOUS`.
+
+Indexador do grafo (`graph/indexer.py`; só escreve em `.prometeu/`): os avisos acima saem
+em `ResultadoIndexacao.avisos` e ficam, só como código e contagem, na tabela `diagnosticos`.
+`INDEX_NOTE_SKIPPED` e `INDEX_LIMIT` deixam a nota fora do índice até ela ser corrigida;
+`INDEX_FILE_CHANGED` adia o arquivo para a próxima passada; `INDEX_ID_DUPLICATE` marca a nota
+gerada que perdeu o `id` para outra (a primeira em ordem de caminho fica com ele).
+`.prometeu/ignorar` tira notas do alcance do índice (e do MCP): um padrão `fnmatch` por linha,
+relativo ao vault, sem distinguir maiúsculas; `#` começa comentário; vale para pastas e
+arquivos (`privado/*`, `*.rascunho.md`). Nomes iniciados por `.`, `prometeu/_entrada/` e
+`prometeu/anexos/` são sempre ignorados; link simbólico e junção nunca são seguidos.
 
 Códigos de diagnóstico são **estáveis** (testes e a UI dependem deles). Para um
 erro novo: escolha a exceção pela categoria, crie um código em `MAIÚSCULAS`, uma

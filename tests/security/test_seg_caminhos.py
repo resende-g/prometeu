@@ -229,7 +229,6 @@ class TestCaminhosWeb:
 class TestCaminhosWikilink:
     """Wikilink é dado: só resolve contra ``arquivos`` do índice, nunca contra o disco (G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 wikilink só resolve contra arquivos")
     @pytest.mark.parametrize(
         "alvo",
         ["../../fora", "/etc/passwd", "C:\\Windows\\win.ini", "..\\..\\x", "a/../../b"],
@@ -259,7 +258,6 @@ class TestCaminhosWikilink:
             alvo.replace("\\", "/") in str(a.message) for a in avisos
         )  # a mensagem não ecoa o alvo
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 LINK_TARGET_AMBIGUOUS")
     def test_wikilink_ambiguo_nao_liga_e_avisa_LINK_TARGET_AMBIGUOUS(self, tmp_path: Path) -> None:
         import sqlite3
 

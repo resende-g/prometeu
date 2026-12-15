@@ -78,5 +78,9 @@ NEW_WARNING_CODES: frozenset[str] = frozenset(
         # quando a nota inteira fica de fora, e os devolve como `Diagnostic` quando só parte.
         "INDEX_LIMIT",
         "INDEX_NOTE_SKIPPED",
+        # indexador (gate G, G10): arquitetura, seções 4.2, 5 e 8
+        "INDEX_FILE_CHANGED",
+        "INDEX_ID_DUPLICATE",
+        "LINK_TARGET_AMBIGUOUS",
     }
 )

@@ -332,8 +332,8 @@ class TestSemRedeURLsEmDocumentos:
     @pytest.mark.xfail(strict=True, reason="gate G: G12 consultas não acessam URLs do índice")
     def test_urls_no_indice_nao_sao_acessadas_durante_consulta(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-        from prometeu.graph.indexer import indexar_vault
 
+        from prometeu.graph.indexer import indexar_vault
         from prometeu.graph.modelo import TipoNo
 
         vault = vault_sintetico(tmp_path)
@@ -361,7 +361,6 @@ class TestSemRedeIndexador:
         """
     )
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador sem rede (subprocesso)")
     def test_indexador_varre_vault_com_urls_sem_tentar_rede(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         escrever_nota_usuario(vault, "Com URLs.md", _NOTA_COM_URLS)

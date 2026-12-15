@@ -141,7 +141,6 @@ class TestLogsSemTextoDocumento:
 class TestLogsSegurosIndexadorEConsultas:
     """Indexador e consultas (gate G): o canário passa pelo código e não sai em log."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador não loga texto de documento")
     def test_indexador_nao_vaza_canario(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
     ) -> None:
@@ -170,6 +169,7 @@ class TestLogsSegurosIndexadorEConsultas:
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
     ) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
+
         from prometeu.graph.indexer import indexar_vault
 
         vault = _vault_hostil_com_canario(tmp_path)

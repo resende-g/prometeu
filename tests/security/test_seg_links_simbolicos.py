@@ -169,7 +169,6 @@ class TestVaultLayoutRecusaLinks:
 class TestIndexadorNaoSegueLinks:
     """Indexador (gate G): varredura não segue links simbólicos nem junções."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador varre sem seguir links")
     def test_indexador_pula_nota_atraves_de_symlink(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -188,7 +187,6 @@ class TestIndexadorNaoSegueLinks:
         codigos = [a.code for a in avisos]
         assert "INDEX_NOTE_SKIPPED" in codigos
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador varre sem seguir links")
     @pytest.mark.skipif(sys.platform != "win32", reason="junção é do Windows")
     def test_indexador_pula_nota_atraves_de_juncao(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
@@ -216,7 +214,6 @@ class TestIndexadorNaoSegueLinks:
             with suppress(OSError):
                 subprocess.run(["cmd", "/c", "rmdir", str(juncao)])
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador varre sem seguir links")
     def test_indexador_avisa_sobre_link_no_vault(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
