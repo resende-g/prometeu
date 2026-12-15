@@ -30,7 +30,6 @@ def _id(i: int) -> str:
 
 
 class TestConstantesDeLimite:
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 tetos em graph/limites.py")
     def test_tetos_e_prazos_do_design(self) -> None:
         from prometeu.graph import limites
 

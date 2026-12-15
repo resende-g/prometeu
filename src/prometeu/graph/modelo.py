@@ -1,4 +1,4 @@
-"""Tipos do parser de nota (arquitetura, seção 3.2).
+"""Tipos do parser de nota e do grafo (arquitetura, seções 3.2 e 3.3).
 
 Tudo é imutável (``frozen``, ``slots``) e a ``NotaLida`` confere, ao ser criada, as
 invariantes de que o resto do grafo depende: âncoras únicas, seções existentes e todo
@@ -14,6 +14,7 @@ from math import isfinite
 from types import MappingProxyType
 
 from prometeu.document.contracts import Diagnostic
+from prometeu.graph import limites
 
 BLOCOS = frozenset({"paragrafo", "tabela", "item", "titulo"})
 FORMAS = frozenset({"wikilink", "markdown", "embed"})
@@ -31,14 +32,14 @@ class Origem(StrEnum):
 class LimitesIndice:
     """Tetos determinísticos por nota (arquitetura 3.2). Exceder um deles nunca é silencioso."""
 
-    max_nota_bytes: int = 4 * 1024 * 1024
-    max_trechos: int = 20_000
-    max_links: int = 5_000
-    max_ocorrencias: int = 10_000
-    max_titulo: int = 300
-    max_trecho_fts: int = 8_000
-    max_citado_em: int = 500
-    orcamento_regras_s: float = 2.0
+    max_nota_bytes: int = limites.MAX_NOTA_BYTES
+    max_trechos: int = limites.MAX_TRECHOS
+    max_links: int = limites.MAX_LINKS
+    max_ocorrencias: int = limites.MAX_OCORRENCIAS
+    max_titulo: int = limites.MAX_TITULO
+    max_trecho_fts: int = limites.MAX_TRECHO_FTS
+    max_citado_em: int = limites.MAX_CITADO_EM
+    orcamento_regras_s: float = limites.ORCAMENTO_REGRAS_S
 
     def __post_init__(self) -> None:
         valores = (
@@ -142,3 +143,91 @@ class NotaLida:
                 raise ValueError("Link aponta para trecho inexistente.")
             if link.fim > len(texto):
                 raise ValueError("Link fora do texto do trecho: exige fim <= len(texto).")
+
+
+# --- grafo (arquitetura 3.3) -------------------------------------------------------------------
+
+
+class TipoNo(StrEnum):
+    """Os 10 tipos de nó da ontologia (design, seção 7)."""
+
+    DOCUMENTO = "documento"
+    SECAO = "secao"
+    TRECHO = "trecho"
+    NORMA = "norma"
+    JULGADO = "julgado"
+    ORGAO = "orgao"
+    OBRA = "obra"
+    PESSOA = "pessoa"
+    TAG = "tag"
+    URL = "url"
+
+
+class TipoAresta(StrEnum):
+    """Os 10 tipos de aresta da ontologia (design, seção 7)."""
+
+    CONTEM = "contem"
+    CITA = "cita"
+    PARTE_DE = "parte_de"
+    LINKA = "linka"
+    MENCIONA = "menciona"
+    AUTOR_DE = "autor_de"
+    MARCADO_COM = "marcado_com"
+    JULGADO_POR = "julgado_por"
+    EMITIDA_POR = "emitida_por"
+    EXEMPLAR_DE = "exemplar_de"
+
+
+@dataclass(frozen=True, slots=True)
+class Evidencia:
+    arquivo: str  # caminho relativo
+    trecho: str  # id do nó trecho (ou "<doc>#@autores" para frontmatter)
+    inicio: int  # code points dentro do texto plano do trecho
+    fim: int
+    regra: str
+    regra_versao: int
+    prometeu_versao: str
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.inicio < self.fim:
+            raise ValueError("Intervalo de evidência inválido: exige 0 <= inicio < fim.")
+
+
+@dataclass(frozen=True, slots=True)
+class No:
+    id: str
+    tipo: TipoNo
+    titulo: str  # para entidades: derivado da chave canônica, nunca do texto
+    arquivo: str | None  # None para entidade compartilhada
+    ancora: str | None
+    atributos: Mapping[str, str | int | tuple[str, ...]] = field(hash=False)
+
+    def __post_init__(self) -> None:
+        congelado = _congelar(self.atributos)
+        assert isinstance(congelado, Mapping)
+        object.__setattr__(self, "atributos", congelado)
+
+
+@dataclass(frozen=True, slots=True)
+class Aresta:
+    """Uma OCORRÊNCIA: um fato rastreável, com a evidência completa."""
+
+    origem: str
+    destino: str
+    tipo: TipoAresta
+    evidencia: Evidencia
+
+
+@dataclass(frozen=True, slots=True)
+class Sinapse:
+    """AGREGADO derivado das ocorrências (P1): o peso é ``ocorrencias``."""
+
+    origem: str
+    destino: str
+    tipo: TipoAresta
+    ocorrencias: int
+    documentos: int  # notas distintas que sustentam a sinapse
+
+    def __post_init__(self) -> None:
+        if self.ocorrencias < 1 or self.documentos < 1:
+            raise ValueError("Uma sinapse tem ocorrências e documentos positivos.")
