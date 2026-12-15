@@ -71,12 +71,30 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 
 ## Início
 
-Python 3.11 ou mais novo. Instalação a partir do clone, com as dependências fixadas:
+Python 3.11 ou mais novo. Instalação a partir do clone, com as dependências fixadas.
+
+Linux e macOS:
 
 ```sh
 python3.11 -m venv .venv
 . .venv/bin/activate
 python -m pip install -c constraints.txt -e '.[dev]'
+prometeu --help
+```
+
+Windows (PowerShell), sem precisar ativar o venv:
+
+```powershell
+py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install -c constraints.txt -e ".[dev]"
+.venv\Scripts\prometeu.exe --help
+```
+
+`py -3` usa o Python 3 mais novo instalado; `py -0` lista as versões, e `py -3.11` escolhe uma específica, se estiver instalada. Para ativar o venv e chamar só `python` e `prometeu`, libere scripts apenas na janela atual (o PowerShell bloqueia `Activate.ps1` com a política padrão):
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.venv\Scripts\Activate.ps1
 prometeu --help
 ```
 
@@ -130,6 +148,18 @@ python -m build
 prometeu --help
 prometeu convert --help
 prometeu ingest --help
+```
+
+No Windows (PowerShell), com o venv criado como em [Início](#início):
+
+```powershell
+.venv\Scripts\python.exe -m ruff check .
+.venv\Scripts\python.exe -m ruff format --check .
+.venv\Scripts\python.exe -m mypy src/prometeu
+.venv\Scripts\python.exe -m pytest
+.venv\Scripts\python.exe -m build
+.venv\Scripts\prometeu.exe convert --help
+.venv\Scripts\prometeu.exe ingest --help
 ```
 
 Consulte [contratos](docs/architecture.md), [dependências](docs/dependencies.md), [segurança](SECURITY.md) e [contribuição](CONTRIBUTING.md). Os documentos PDF preexistentes não são fixtures autorizadas para redistribuição.
