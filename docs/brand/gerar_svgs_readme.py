@@ -541,7 +541,7 @@ def gerar_hero() -> str:
         f"<text x='{x0 + 30}' y='338' font-family=\"{MONO}\" font-size='13' fill='{SILVER}' "
         "letter-spacing='.5'>PDF · EPUB · DOCX  →  Markdown  →  grafo</text>",
         f"<text x='{w - 24}' y='{h - 20}' text-anchor='end' font-family=\"{MONO}\" font-size='11' "
-        f"fill='{SILVER_IND}' fill-opacity='.55'>desenhado por código: "
+        f"fill='{SILVER_IND}'>desenhado por código: "
         "docs/brand/gerar_svgs_readme.py</text>",
         "</svg>",
     ]
@@ -721,7 +721,7 @@ def cartao(
     p.append(t)
     p.append(
         f"<text x='{num(x + 72)}' y='{num(y + 60)}' font-family=\"{MONO}\" font-size='12.5' "
-        f"fill='{RED}'>{escape(rotulo)}</text>"
+        f"fill='{SILVER}'>{escape(rotulo)}</text>"
     )
     for i, linha in enumerate(linhas):
         p.append(
@@ -763,9 +763,10 @@ def gerar_arquitetura() -> str:
         # fronteira: a máquina do usuário
         f"<rect x='20' y='34' width='920' height='536' rx='16' fill='none' stroke='{RED}' "
         "stroke-width='1.5' stroke-dasharray='8 6'/>",
-        f"<rect x='34' y='22' width='336' height='24' fill='{BLACK}'/>",
-        f"<text x='50' y='39' font-family=\"{MONO}\" font-size='13' font-weight='700' fill='{RED}' "
-        "letter-spacing='1'>SUA MÁQUINA · NADA SAI DAQUI</text>",
+        f"<rect x='34' y='22' width='350' height='24' fill='{BLACK}'/>",
+        f"<rect x='44' y='29' width='10' height='10' fill='{RED}'/>",
+        f"<text x='62' y='39' font-family=\"{MONO}\" font-size='13' font-weight='700' "
+        f"fill='{OFFWHITE}' letter-spacing='1'>SUA MÁQUINA · NADA SAI DAQUI</text>",
         f"<text x='920' y='58' text-anchor='end' font-family=\"{MONO}\" font-size='12' "
         f"fill='{SILVER_IND}'>sem rede · sem telemetria · sem conta</text>",
         # ligações
