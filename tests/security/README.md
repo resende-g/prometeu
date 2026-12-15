@@ -30,24 +30,24 @@ do SDK `mcp`).
 | T10 — CSRF | `test_seg_web_csrf.py` | I | I5, I7, I11 | 0 | 16 | 0 | 0 |
 | T11 — Upload gigante/lento | `test_seg_web_upload.py` | I | I7 | 0 | 24 | 0 | 0 |
 | T12 — XSS no Markdown / CSP | `test_seg_web_csp.py` | I | I5, I9 | 0 | 10 | 0 | 0 |
-| T13 — DoS por grafo grande | `test_seg_limites_consulta.py` | G, H, I | G12, H6, I6 | 0 | 15 | 0 | 0 |
+| T13 — DoS por grafo grande | `test_seg_limites_consulta.py` | G, H, I | G12, H6, I6 | 1 | 14 | 0 | 0 |
 | T14 — Acesso à rede | `test_seg_sem_rede.py` | G, H, I | G10, G12, H2, I5 | 9 | 5 | 0 | 0 |
 | T15 — Corrida indexador × ingestão | `test_seg_corrida_indice.py` | G | G10 | 0 | 5 | 0 | 0 |
 | T16 — Indexador sobrescreve nota usuário | `test_seg_notas_entidade.py` | G | G11 | 2 | 7 | 0 | 0 |
 | T17 — Texto de documento em log | `test_seg_logs_sem_texto.py` | G, H, I | G10, G12, H2, I5 | 3 | 4 | 0 | 0 |
-| T18 — Índice SQLite trocado por terceiro | `test_seg_indice_hostil.py` | G | G9, G10 | 1 | 15 | 0 | 0 |
+| T18 — Índice SQLite trocado por terceiro | `test_seg_indice_hostil.py` | G | G9, G10 | 2 | 14 | 0 | 0 |
 | T19 — ReDoS / nota gigante parser/regras | `test_seg_redos_regras.py` | G | G2, G3–G8, G12 | 6 | 3 | 0 | 0 |
 | T20 — Cursor adulterado | `test_seg_cursor.py` | G, H, I | G12, H3, I6 | 0 | 19 | 0 | 0 |
 | T21 — Log no stdout corrompe MCP | `test_seg_mcp_stdout.py` | H | H2, H3, H7, H8 | 3 | 7 | 0 | 1 |
 | T22 — Travessia/link em `/assets` e `/api/anexo` | `test_seg_web_estaticos.py` | I | I5, I7 | 1 | 34 | 0 | 0 |
 | T23 — Esgotar o servidor web local | `test_seg_web_conexoes.py` | I | I5 | 0 | 14 | 0 | 0 |
-| **Total** | 23 arquivos | | | **128** | **298** | **0** | **6** |
+| **Total** | 23 arquivos | | | **130** | **296** | **0** | **6** |
 
 Os 6 pulados: 5 de `test_seg_links_simbolicos.py` (só no Windows sem privilégio de symlink:
 `os.symlink` falha → `skip` com motivo; no Linux eles rodam e passam, e as junções, que são do
 Windows, só rodam no Windows) e 1 de `test_seg_mcp_stdout.py` (`pytest.importorskip("mcp")`: o SDK
 externo não está instalado; sem ele o teste do `ClientSession` real é pulado). Total em
-`tests/security` no Windows: 128 passam, 6 pulados, 298 xfailed (todos de gate), 0 xpassed,
+`tests/security` no Windows: 130 passam, 6 pulados, 296 xfailed (todos de gate), 0 xpassed,
 0 falhas (os 8 achados viraram testes normais na G0). A G2 liberou 5 xfail:
 4 do parser em `test_seg_redos_regras.py` e a varredura AST de `test_seg_sql_injecao.py`, que passa
 porque o pacote `graph` existe e ainda não tem `execute` (continua valendo para a G9 em diante).
@@ -196,7 +196,7 @@ não estão em nenhum documento — quem implementa a tarefa confirma ou corrige
 |--------|-----------------------|
 | G2 | `prometeu.graph.parser.LeitorMarkdown` (implementação concreta do Protocol `LeitorNota`, que a arquitetura 3.2 não instancia); `LimitesIndice`, `NotaLida`, `Origem`, `Secao`, `Trecho` em `prometeu.graph.modelo`; `ler(caminho, dados, limites)`. Nota acima de `max_nota_bytes`/`max_trechos`: `ExtractionError` `INDEX_LIMIT`; `max_links` acima: primeiros N + `Diagnostic` `INDEX_LIMIT` (tabela 3.2) |
 | G3–G8 | `prometeu.graph.regras`: `Extracao`, `RegraEstrutura`, `RegraLinks`, `RegraTags`, `RegraUrls`, `RegraNormas`, `RegraJulgados`, `RegraOrgaos`, `RegraObras`, `RegraPessoas`; atributos `nome` e `versao` |
-| G9 | `prometeu.graph.store.criar_esquema(db)`, `verificar_fts5_disponivel()` |
+| G9 | `prometeu.graph.store.criar_esquema(caminho)`, `verificar_fts5_disponivel()` (confirmados na G9); também `abrir_escrita(caminho)` → `IndiceEscrita`, `abrir_leitura(caminho)` → conexão `mode=ro` |
 | G10 | `prometeu.graph.indexer.indexar_vault(vault, *, reconstruir=False)` devolve `Diagnostic` (`.code`); `TravaIndice(vault).adquirir()/liberar()`; `python -m prometeu mcp serve --vault V [--permitir-ingestao]` |
 | G12 | `prometeu.graph.consultas`: `ConsultasSQLite(db, prazo_s=…)`, `_compilar_fts5`, `codificar_cursor(consulta_sha256=, geracao=, chave=)`, `decodificar_cursor(cursor, consulta_sha256, geracao_atual=)`; `Pagina.limite_aplicado`; `Subgrafo.visitados`; `prometeu.graph.limites`: `PRAZO_CONSULTA_MCP_S`, `PRAZO_CONSULTA_WEB_S`, `TETO_BFS_NOS`, `TETO_RESPOSTA_MCP_BYTES`, `TETO_RESPOSTA_WEB_BYTES`; `prometeu.graph.modelo.TipoNo` |
 | H3 | `prometeu.mcp.ferramentas.chamar_ferramenta(consultas, nome, argumentos)` → resultado com `isError` e `conteudo` (JSON compacto); `ingerir` sem `--permitir-ingestao` responde `isError` com `MCP_INGEST_DISABLED` |

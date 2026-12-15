@@ -29,6 +29,8 @@ FOLDERS = (
 ROOT_FOLDER = "prometeu"
 INDEX_FOLDER = ".prometeu"
 MAX_NAME_LENGTH = 200
+# Limite de um componente: 255 bytes UTF-8 (Linux) ou 255 unidades UTF-16 (NTFS).
+_MAX_COMPONENT_UNITS = 255
 
 _OUTSIDE = "VAULT_PATH_OUTSIDE"
 _FORBIDDEN_CHARS = re.compile(r"[\x00-\x1f\x7f/\\:*?\"<>|]")
@@ -37,6 +39,30 @@ _RESERVED = frozenset(
     | {f"COM{n}" for n in (*range(1, 10), "¹", "²", "³")}
     | {f"LPT{n}" for n in (*range(1, 10), "¹", "²", "³")}
 )
+# Propriedade Unicode ``Default_Ignorable_Code_Point`` (DerivedCoreProperties.txt, Unicode 16):
+# o Python não a expõe, então a tabela é explícita. Invisíveis fora de ``C*`` (U+034F, seletores
+# de variação, preenchedores Hangul) deixariam nomes visualmente idênticos.
+_DEFAULT_IGNORABLE = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),  # inclui os seletores de variação suplementares U+E0100–U+E01EF
+)
+# Barras falsas: não escapam da pasta, mas falsificam o caminho exibido (``a∕b.md``).
+_LOOKALIKE_SLASHES = frozenset("\u2215\u2044\u29f8\u29f9\ufe68")
 # Temporário que o publicador deixa se o processo morre: ``.<nome>.<12 hex>.tmp``.
 _ORPHAN = re.compile(r"\..+\.[0-9a-f]{12}\.tmp")
 ORPHAN_AGE_SECONDS = 3600
@@ -46,10 +72,20 @@ def _outside(message: str = "Caminho fora do vault ou não permitido.") -> Input
     return InputError(_OUTSIDE, message)
 
 
+def _too_long_in_units(name: str) -> bool:
+    """Mais de 255 bytes UTF-8 ou 255 unidades UTF-16, na forma dada e na NFD (macOS)."""
+    return any(
+        len(form.encode("utf-8")) > _MAX_COMPONENT_UNITS
+        or len(form.encode("utf-16-le")) // 2 > _MAX_COMPONENT_UNITS
+        for form in (name, unicodedata.normalize("NFD", name))
+    )
+
+
 def _name_rules_violated(name: str, suffix: str | None) -> bool:
     return bool(
         not name
         or len(name) > MAX_NAME_LENGTH
+        or _too_long_in_units(name)
         or name in (".", "..")
         or ".." in name
         or _FORBIDDEN_CHARS.search(name)
@@ -69,6 +105,15 @@ def _has_control_or_format_char(name: str) -> bool:
     )
 
 
+def _has_ignorable_or_lookalike_char(name: str) -> bool:
+    """``Default_Ignorable_Code_Point`` (tabela explícita) e barras falsas."""
+    return any(
+        char in _LOOKALIKE_SLASHES
+        or any(first <= ord(char) <= last for first, last in _DEFAULT_IGNORABLE)
+        for char in name
+    )
+
+
 def _has_width_form_char(name: str) -> bool:
     """Bloco "Halfwidth and Fullwidth Forms" (U+FF00–U+FFEF), U+3000 e U+3002."""
     return any("\uff00" <= char <= "\uffef" or char in ("\u3000", "\u3002") for char in name)
@@ -77,7 +122,9 @@ def _has_width_form_char(name: str) -> bool:
 def check_name(name: str, suffix: str | None = None) -> None:
     """Recusa tudo que não seja um nome simples de arquivo (``suffix``, se dado, é obrigatório).
 
-    Também recusa caracteres de controle/formato/uso privado/não atribuídos e as formas de
+    Também recusa caracteres ``Default_Ignorable_Code_Point``, barras falsas (U+2215, U+2044,
+    U+29F8, U+29F9, U+FE68) e nomes acima de 255 bytes UTF-8/unidades UTF-16 (também em NFD),
+    além de caracteres de controle/formato/uso privado/não atribuídos e as formas de
     largura total/meia largura (U+FF00–U+FFEF) mais U+3000 e U+3002, que falsificam espaço,
     ponto e separadores. Acento em NFD, ``º``/``ª``, ligaduras e sobrescritos são aceitos
     (inofensivos: a forma NFKC deles passa nas regras). O nome nunca é normalizado nem
@@ -89,6 +136,7 @@ def check_name(name: str, suffix: str | None = None) -> None:
         _name_rules_violated(name, suffix)
         or _has_control_or_format_char(name)
         or _has_width_form_char(name)
+        or _has_ignorable_or_lookalike_char(name)
         or _name_rules_violated(nfkc, suffix)
     ):
         raise _outside("Nome de arquivo do vault inválido.")

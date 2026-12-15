@@ -142,6 +142,7 @@ class TestAberturaParaLeitura:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
+
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"
@@ -177,6 +178,7 @@ class TestAberturaParaLeitura:
     @pytest.mark.xfail(strict=True, reason="gate G: G9 leitor não dispara gatilho nem escreve")
     def test_leitor_nao_dispara_gatilho_de_indice_adulterado(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
+
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"
@@ -217,6 +219,7 @@ class TestAberturaParaLeitura:
     )
     def test_esquema_de_outra_versao_e_INDEX_OUTDATED(self, tmp_path: Path, alteracao: str) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
+
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"
@@ -268,7 +271,6 @@ class TestIndiceHostilFTS5:
             conexao.execute("CREATE VIRTUAL TABLE temp.f USING fts5(x)")
         conexao.close()
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 checagem FTS5 INDEX_FTS5_MISSING")
     def test_fts5_ausente_levanta_INDEX_FTS5_MISSING(self, monkeypatch: pytest.MonkeyPatch) -> None:
         from prometeu.graph.store import verificar_fts5_disponivel
 

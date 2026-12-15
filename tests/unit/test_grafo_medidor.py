@@ -266,9 +266,17 @@ def test_carregar_gravar_baseline_roundtrip(baseline_temporario) -> None:
     assert baseline_carregado.regras == baseline_orig.regras
 
 
+_PENDENTES_VALIDOS = ("Q2", "Q3", "revisar-offset")
+
+
 def test_corpus_e_valido() -> None:
-    """Testa que todo registro do corpus carrega e passa no LeitorMarkdown."""
-    from prometeu.graph.modelo import LimitesIndice
+    """Todo registro do corpus carrega no LeitorMarkdown e as arestas batem com o texto plano.
+
+    Fora dos pendentes, cada aresta guarda o ``texto`` anotado e
+    ``Trecho.texto[inicio:fim] == texto`` com ``inicio < fim`` (``fim == 0`` não passa).
+    Os mínimos por regra não contam pendentes; o corpus tem notas do usuário.
+    """
+    from prometeu.graph.modelo import LimitesIndice, Origem
     from prometeu.graph.parser import LeitorMarkdown
 
     corpus_path = Path(__file__).parent.parent / "fixtures" / "grafo" / "corpus.jsonl"
@@ -280,46 +288,88 @@ def test_corpus_e_valido() -> None:
 
     leitor = LeitorMarkdown()
     limites = LimitesIndice()
+    notas_do_usuario = 0
+
+    # Contadores para validar mínimos G1 (sem pendentes)
+    contagem_positiva: dict[str, int] = {
+        "normas": 0,
+        "julgados": 0,
+        "orgaos": 0,
+        "obras": 0,
+        "pessoas": 0,
+        "urls": 0,
+        "tags": 0,
+        "links": 0,
+    }
 
     for reg in registros:
-        # Verifica que tem campos obrigatórios
         assert "arquivo" in reg
         assert "markdown_completo" in reg
         assert "esperado" in reg
 
-        # Tenta ler o markdown com o parser
-        markdown = reg["markdown_completo"]
         try:
-            nota = leitor.ler(reg["arquivo"], markdown.encode("utf-8"), limites)
+            nota = leitor.ler(reg["arquivo"], reg["markdown_completo"].encode("utf-8"), limites)
         except Exception as e:
             pytest.fail(f"Falha ao ler {reg['arquivo']}: {e}")
+        if nota.origem is Origem.USUARIO:
+            notas_do_usuario += 1
 
-        # Verifica que todas as âncoras esperadas existem nos trechos
-        ancoras_nota = {t.ancora for t in nota.trechos}
-        for _regra, arestas in reg.get("esperado", {}).items():
+        # texto plano de cada trecho; as tags do frontmatter vão no pseudotrecho "@tags"
+        textos = {t.ancora: t.texto for t in nota.trechos}
+        textos["@tags"] = "\n".join(nota.tags)
+
+        for lista, arestas in reg["esperado"].items():
             for aresta in arestas:
-                trecho = aresta.get("trecho")
-                # Pular verificação de âncora para estrutura (usa IDs de seção) e frontmatter
-                if trecho and trecho not in ("frontmatter",) and not trecho.startswith("s-"):
-                    assert trecho in ancoras_nota, (
-                        f"Âncora {trecho} não encontrada em {reg['arquivo']}"
+                onde = f"{reg['arquivo']} [{lista}] {aresta.get('alvo', '')!r}"
+                pendente = aresta.get("pendente")
+                assert pendente is None or pendente in _PENDENTES_VALIDOS, (
+                    f"pendente inválido em {onde}: {pendente!r}"
+                )
+                trecho = aresta["trecho"]
+                if pendente is None:
+                    assert trecho in textos, f"Âncora {trecho} não encontrada em {onde}"
+                    anotado = aresta.get("texto")
+                    assert isinstance(anotado, str) and anotado, f"sem texto anotado em {onde}"
+                    inicio, fim = aresta["inicio"], aresta["fim"]
+                    plano = textos[trecho]
+                    assert 0 <= inicio < fim <= len(plano), (
+                        f"Posição inválida [{inicio}:{fim}] em {onde} (len={len(plano)})"
                     )
+                    assert plano[inicio:fim] == anotado, (
+                        f"Texto anotado difere do texto plano em {onde}: "
+                        f"{plano[inicio:fim]!r} != {anotado!r}"
+                    )
+                # Conta arestas positivas (alvo não vazio) fora dos pendentes
+                if aresta.get("alvo") and pendente is None and lista in contagem_positiva:
+                    contagem_positiva[lista] += 1
 
-                # Verifica inicio/fim dentro do texto do trecho
-                inicio = aresta.get("inicio", 0)
-                fim = aresta.get("fim", 0)
-                if (
-                    trecho
-                    and trecho not in ("frontmatter",)
-                    and not trecho.startswith("s-")
-                    and fim > 0
-                ):
-                    trecho_obj = next((t for t in nota.trechos if t.ancora == trecho), None)
-                    if trecho_obj:
-                        assert 0 <= inicio < fim <= len(trecho_obj.texto), (
-                            f"Posição inválida [{inicio}:{fim}] em trecho "
-                            f"{trecho} (len={len(trecho_obj.texto)})"
-                        )
+    # Mínimos G1 por regra, sem contar pendentes
+    minimos = {
+        "normas": 40,
+        "julgados": 30,
+        "orgaos": 15,
+        "links": 10,
+        "urls": 8,
+        "obras": 5,
+        "pessoas": 5,
+    }
+    for regra, minimo in minimos.items():
+        assert contagem_positiva[regra] >= minimo, f"{regra}: {contagem_positiva[regra]} < {minimo}"
+    assert notas_do_usuario >= 10, f"notas do usuário: {notas_do_usuario} < 10"
+
+    # Pendentes Q2/Q3 existem e são ignorados pelo medidor
+    pendentes = [
+        a.get("pendente")
+        for reg in registros
+        for arestas in reg["esperado"].values()
+        for a in arestas
+    ]
+    assert pendentes.count("Q2") >= 2, (
+        f"Pendentes Q2 esperados ≥ 2, achados {pendentes.count('Q2')}"
+    )
+    assert pendentes.count("Q3") >= 1, (
+        f"Pendentes Q3 esperados ≥ 1, achados {pendentes.count('Q3')}"
+    )
 
 
 def test_vault_sintetico_e_deterministico() -> None:
@@ -409,6 +459,46 @@ def test_extrair_arestas_do_corpus() -> None:
     assert len(arestas) == 2
     assert arestas[0]["regra"] == "normas"
     assert arestas[1]["regra"] == "julgados"
+
+
+def _aresta(**extra: object) -> dict:
+    base = {
+        "regra": "normas",
+        "tipo": "cita",
+        "trecho": "p-1",
+        "inicio": 0,
+        "fim": 1,
+        "alvo": "n1",
+    }
+    return {**base, **extra}
+
+
+def test_extrair_arestas_ignora_pendentes() -> None:
+    """Aresta com 'pendente' (Q2, Q3, revisar-offset) não entra no esperado do medidor."""
+    registros = [
+        {
+            "esperado": {
+                "normas": [
+                    _aresta(),
+                    _aresta(inicio=0, fim=0, alvo="n2", pendente="revisar-offset"),
+                    _aresta(alvo="n3", pendente="Q2"),
+                    _aresta(alvo="n4", pendente="Q3"),
+                ]
+            }
+        },
+        {"esperado": {"urls": [_aresta(regra="urls", alvo="u1", pendente="revisar-offset")]}},
+    ]
+    arestas = extrair_arestas_do_corpus(registros)
+    assert [a["alvo"] for a in arestas] == ["n1"]
+
+
+def test_extrair_arestas_ignora_negativas() -> None:
+    """Negativa (alvo vazio, 'não liga') não é aresta esperada: vira FP se a regra ligar."""
+    registros = [
+        {"esperado": {"normas": [_aresta(), _aresta(alvo="", nota="Esta Lei sozinho não liga")]}}
+    ]
+    arestas = extrair_arestas_do_corpus(registros)
+    assert [a["alvo"] for a in arestas] == ["n1"]
 
 
 def test_medida_regra_from_contagens() -> None:

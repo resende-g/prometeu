@@ -208,8 +208,9 @@ class TestRedosRegras:
 
     @pytest.mark.xfail(strict=True, reason="gate G: G4 regra de normas devolve Extracao")
     def test_regra_normas_devolve_extracao_com_arestas_e_evidencia_validas(self) -> None:
-        from prometeu.graph.regras import Extracao
         from prometeu.graph.regras.normas import RegraNormas
+
+        from prometeu.graph.regras import Extracao
 
         texto = "Nos termos do art. 7º da Lei 13.709/2018, o tratamento exige base legal."
         nota = _nota_de_teste(texto)
