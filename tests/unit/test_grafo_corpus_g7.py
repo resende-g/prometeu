@@ -4,14 +4,10 @@ Escopo e decisões onde o corpus e a regra se encontram:
 
 * A medição lê o corpus inteiro: registro sem obra anotada é controle negativo (qualquer
   aresta extraída nele é falso positivo). Pendentes (``Q3``) o medidor ignora.
-* **ISBN-10**: a arquitetura (4.2) manda ``obra-isbn-<13 dígitos>``, e a regra converte o
-  ISBN-10 em ISBN-13 para que as duas formas do livro sejam um nó só. O corpus anota
-  ``obra-isbn-<10 dígitos>`` (``obra-004``). A medição pura, com o id do corpus, falha por
-  isso e fica marcada ``xfail(strict=True)``; a medição seguinte converte o alvo anotado
-  para ISBN-13 e é a que exige precisão ≥ 0,98.
-* **Dígito verificador**: a maioria dos ISBN anotados em ``obra-001`` a ``obra-005`` tem
-  dígito verificador inválido (só o de ``obra-002`` confere). A regra os ignora, como o
-  plano manda; isso derruba a cobertura, não a precisão.
+* **ISBN-10**: a arquitetura (4.2) manda ``obra-isbn-<13 dígitos>``; a regra converte o
+  ISBN-10 em ISBN-13, e o corpus (``obra-004``, ``pessoa-006``) já anota o alvo em 13 dígitos.
+* **Dígito verificador**: todos os ISBN anotados conferem (o corpus foi corrigido); o ISBN
+  inválido de ``obra-005`` é negativa e não liga.
 * O corpus não anota ``exemplar_de`` (o conversor ainda não grava ``origem.isbn``); a regra
   não emite essa aresta em nenhum registro do corpus.
 """
@@ -29,7 +25,7 @@ from tests.support.grafo_medidor import (
 
 from prometeu.graph.modelo import LimitesIndice, TipoAresta
 from prometeu.graph.parser import LeitorMarkdown
-from prometeu.graph.regras.obras import RegraObras, isbn_13
+from prometeu.graph.regras.obras import RegraObras
 
 CORPUS = Path(__file__).parent.parent / "fixtures" / "grafo" / "corpus.jsonl"
 PRECISAO_MINIMA = 0.98
@@ -56,20 +52,9 @@ def _extraidas(registro: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-def _alvo_em_isbn_13(alvo: str) -> str:
-    """``obra-isbn-8536112369`` → ``obra-isbn-9788536112367`` (ISBN-10 anotado como 10 dígitos)."""
-    digitos = alvo.removeprefix("obra-isbn-")
-    convertido = isbn_13(digitos) if len(digitos) == 10 else digitos  # noqa: PLR2004
-    return f"obra-isbn-{convertido or digitos}"
-
-
-def medir_g7(registros: list[dict[str, Any]], *, alvos_em_isbn_13: bool) -> Medida:
+def medir_g7(registros: list[dict[str, Any]]) -> Medida:
     esperadas = [
-        {
-            **a,
-            "regra": "obras",
-            "alvo": _alvo_em_isbn_13(a["alvo"]) if alvos_em_isbn_13 else a["alvo"],
-        }
+        {**a, "regra": "obras"}
         for a in extrair_arestas_do_corpus(registros)
         if a["regra"] == "obras"
     ]
@@ -82,8 +67,8 @@ def registros() -> list[dict[str, Any]]:
     return carregar_corpus(CORPUS)
 
 
-def test_precisao_g7_no_corpus_com_alvos_em_isbn_13(registros: list[dict[str, Any]]) -> None:
-    m = medir_g7(registros, alvos_em_isbn_13=True).regras["obras"]
+def test_precisao_g7_no_corpus(registros: list[dict[str, Any]]) -> None:
+    m = medir_g7(registros).regras["obras"]
 
     assert m.tp > 0, "o corpus não exercita a regra"
     assert m.precisao >= PRECISAO_MINIMA, (
@@ -91,15 +76,8 @@ def test_precisao_g7_no_corpus_com_alvos_em_isbn_13(registros: list[dict[str, An
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="corpus: ISBN anotados em obra-001/003/004/005 têm dígito verificador inválido",
-)
-def test_cobertura_total_com_alvos_como_anotados(registros: list[dict[str, Any]]) -> None:
-    # Documenta a divergência corpus × regra: 4 dos 5 ISBN anotados não passam no dígito
-    # verificador (e o de obra-004 é ISBN-10 com id de 10 dígitos). Sai quando o corpus for
-    # corrigido com ISBN válidos.
-    m = medir_g7(registros, alvos_em_isbn_13=False).regras["obras"]
+def test_cobertura_total_no_corpus(registros: list[dict[str, Any]]) -> None:
+    m = medir_g7(registros).regras["obras"]
 
     assert m.fn == 0
 

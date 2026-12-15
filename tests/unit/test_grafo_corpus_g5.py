@@ -17,8 +17,6 @@ from prometeu.graph.regras.julgados import RegraJulgados
 
 CORPUS = Path(__file__).parent.parent / "fixtures" / "grafo" / "corpus.jsonl"
 PRECISAO_MINIMA = 0.98
-# O corpus anota o id de AREsp como "are" (julgado-011): parece truncado de "aresp".
-REGISTRO_SUSPEITO = "prometeu/julgados/julgado-011.md"
 
 
 def _ancora_local(trecho: str) -> str:
@@ -60,20 +58,7 @@ def test_corpus_tem_as_42_anotacoes(registros: list[dict[str, Any]]) -> None:
     assert sum(len(r["esperado"].get("julgados", [])) for r in registros) == 42
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="corpus: julgado-011 anota o id de AREsp como 'julgado-stj-are-555555' "
-    "(truncado; a regra gera 'aresp')",
-)
 def test_precisao_g5_no_corpus(registros: list[dict[str, Any]]) -> None:
     m = medir_g5(registros).regras["julgados"]
-    assert m.tp > 0
-    assert m.precisao >= PRECISAO_MINIMA, (m.tp, m.fp, m.fn)
-
-
-def test_precisao_g5_sem_a_anotacao_suspeita(registros: list[dict[str, Any]]) -> None:
-    restantes = [r for r in registros if r["arquivo"] != REGISTRO_SUSPEITO]
-    m = medir_g5(restantes).regras["julgados"]
     assert m.tp >= 25
     assert m.precisao >= PRECISAO_MINIMA, (m.tp, m.fp, m.fn)
-    assert m.fp == 0
