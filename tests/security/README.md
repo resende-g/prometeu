@@ -62,9 +62,9 @@ A G12 liberou 62 `xfail`, e a correção de um teste liberou mais 1 (63 no total
 web), T17 (consultas sem texto em log), T19 (compilador FTS5 sem ReDoS), T14 (consultas sem rede e
 URLs do índice), T4 (varredura AST de `store` e `consultas`, `QUERY_NOT_FOUND`) e T18 (leitores
 `mode=ro` + `query_only`, `INDEX_MISSING`, `INDEX_OUTDATED`: abertura da G9 que a H2 também
-exigia). Os que continuam xfail por G9/G12 dependem de `prometeu.mcp` ou `prometeu.web`, ou, no
-caso de `test_leitor_nao_dispara_gatilho_de_indice_adulterado` (G9), de uma decisão: o leitor
-recusa o índice com gatilho estranho (`INDEX_CORRUPT`) em vez de abri-lo.
+exigia). Os que continuam xfail por G9/G12 dependem de `prometeu.mcp` ou `prometeu.web`. O
+`test_leitor_nao_dispara_gatilho_de_indice_adulterado` (G9) passa a afirmar a decisão: o leitor
+recusa o índice com gatilho estranho (`INDEX_CORRUPT`), sem tocar no arquivo.
 
 ### T14 no navegador: Playwright (gate I, I12)
 

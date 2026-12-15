@@ -750,3 +750,39 @@ valor (o padrão é 1). O valor 2 corrige diacríticos em letras compostas; exig
 - Q6. Inline `#tag` de notas do usuário: o design diz "só frontmatter"; confirmar que
   isso vale também fora de `prometeu/`, apesar de o Obsidian contar essas tags.
 - Q7. Orçamento de quadros do teste de 10 mil nós (I13) e hardware de referência.
+
+## Consolidação do gate G (2026-12-15)
+
+Onde a implementação do gate G decidiu algo que este documento deixava aberto ou divergiu
+dele. Uma linha por decisão, com o commit. Nada acima foi reescrito.
+
+- **Códigos registrados em `document/codes.py`** (avisos): `INDEX_LIMIT` e `INDEX_NOTE_SKIPPED`
+  (`ce2644b`); `INDEX_FILE_CHANGED`, `INDEX_ID_DUPLICATE` e `LINK_TARGET_AMBIGUOUS`
+  (`b70f9dc`); `INDEX_ENTITY_NOTE_EDITED` e `INDEX_ENTITY_ORPHAN` (`aed3889`). Os
+  `QUERY_INVALID`, `QUERY_NOT_FOUND`, `QUERY_CURSOR_INVALID`, `QUERY_CURSOR_STALE`,
+  `QUERY_TIMEOUT`, `INDEX_OUTDATED` e `INDEX_MISSING` da seção 8 são levantados por
+  `graph/consultas.py` (`83a3177`) e não entram nas tabelas de `codes.py`; `INDEX_CORRUPT`,
+  `INDEX_LOCKED` e `INDEX_FTS5_MISSING` já vinham dos contratos (`bc264d8`). Os códigos
+  `MCP_*` e `WEB_*` seguem para os gates H e I.
+- **Intensidade**: `intensidade(63) = 0,996` (`log2(64)/log2(65)`) e `intensidade(64) = 1,0`;
+  o teto 64 da seção 4.3 vale a partir de 64 ocorrências (`83a3177`).
+- **BM25**: `buscar` ordena por `bm25(trechos_fts, 1, 2)`, com o título pesando o dobro do
+  texto; a pontuação devolvida é o BM25 negado (`83a3177`).
+- **P10**: só a URL nua no texto vira nó `url` e aresta `menciona`; link Markdown, wikilink e
+  embed continuam `linka` (`aa52a66`, `83a3177`).
+- **Leitor e índice adulterado**: `abrir_leitura` recusa o índice com objeto de esquema
+  inesperado (gatilho, visão, índice com expressão) com `INDEX_CORRUPT`, sem abrir para
+  consulta e sem alterar o arquivo, a mesma política do indexador; o índice é derivado e
+  `prometeu index --rebuild` o refaz. O teste afirma a recusa, o hash do arquivo e que o efeito
+  do gatilho nunca acontece (`tests/security/test_seg_indice_hostil.py`, commit desta
+  consolidação).
+- **"Citado em"**: dedupe, ordem, `LIMIT` e total (`… e mais N`) calculados no SQL, e a nota
+  de entidade órfã tem o título lido com a pasta fixada (`O_DIRECTORY|O_NOFOLLOW` no POSIX),
+  `fstat`/`lstat` antes e depois e no máximo `limite + 1` bytes (`5d260a7`).
+- **Órfãs antigas (G11, P8)**: a nota de entidade sem citação nunca é apagada nem criada; só
+  é regenerada vazia (com `INDEX_ENTITY_ORPHAN`) quando a entidade é afetada na passada, isto
+  é, quando a nota é relida, falha ou some. Órfã antiga que ninguém relê não é conferida
+  (`aed3889`).
+- **Instrumentação de segurança do SQL**: o teste dinâmico de injeção observa só as conexões
+  do leitor ao arquivo do índice, e não a conexão `:memory:` com que o store calcula a
+  assinatura esperada do esquema; `abrir_leitura` não mudou (commit desta consolidação).

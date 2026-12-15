@@ -169,8 +169,12 @@ class TestAberturaParaLeitura:
             with pytest.raises(sqlite3.DatabaseError):
                 conexao.execute("INSERT INTO meta (chave, valor) VALUES ('x', 'y')")
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 leitor não dispara gatilho nem escreve")
     def test_leitor_nao_dispara_gatilho_de_indice_adulterado(self, tmp_path: Path) -> None:
+        """O leitor recusa o índice com gatilho (``INDEX_CORRUPT``), sem tocar no arquivo.
+
+        Mesma política do indexador: o índice é derivado e sempre reconstruível
+        (``prometeu index --rebuild``); objeto de esquema inesperado nunca é consultado.
+        """
         from prometeu.graph.consultas import ConsultasSQLite
         from prometeu.graph.store import criar_esquema
 
@@ -183,10 +187,18 @@ class TestAberturaParaLeitura:
         )
         antes = _sha256(db)
 
-        consultas = ConsultasSQLite(db)
-        consultas.estatisticas()
+        with pytest.raises(GraphIndexError) as caught:
+            ConsultasSQLite(db)
 
+        assert caught.value.code == "INDEX_CORRUPT"
+        assert caught.value.exit_code == 8
         assert _sha256(db) == antes  # leitura não altera nem o arquivo principal
+        conexao = sqlite3.connect(f"file:{db.as_posix()}?mode=ro", uri=True)
+        try:
+            # o efeito do gatilho (a linha em ``meta``) nunca aconteceu
+            assert conexao.execute("SELECT 1 FROM meta WHERE chave = 'disparou'").fetchall() == []
+        finally:
+            conexao.close()
 
     def test_indice_ausente_e_INDEX_MISSING_e_nao_cria_o_arquivo(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite

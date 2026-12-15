@@ -149,15 +149,22 @@ class TestSqlInjecaoAST:
 # --- dinâmico -------------------------------------------------------------------------------
 
 
-def _instrumentar(monkeypatch: pytest.MonkeyPatch) -> list[str]:
-    """Faz todo ``sqlite3.connect`` registrar os comandos executados (trace callback)."""
+def _instrumentar(monkeypatch: pytest.MonkeyPatch, db: Path) -> list[str]:
+    """Registra os comandos das conexões que o leitor abre no arquivo ``db`` (trace callback).
+
+    Só as conexões ao arquivo do índice são observadas: a conexão ``:memory:`` com que o store
+    calcula a assinatura esperada do esquema (``CREATE TABLE`` em memória, uma vez por processo)
+    não é o leitor consultando o índice e não toca o arquivo.
+    """
     comandos: list[str] = []
     original = sqlite3.connect
 
     class ConexaoComTraco(sqlite3.Connection):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             super().__init__(*args, **kwargs)
-            self.set_trace_callback(comandos.append)
+            destino = str(args[0]) if args else str(kwargs.get("database", ""))
+            if db.name in destino:
+                self.set_trace_callback(comandos.append)
 
     def conectar(*args: Any, **kwargs: Any) -> sqlite3.Connection:
         kwargs.setdefault("factory", ConexaoComTraco)
@@ -168,7 +175,13 @@ def _instrumentar(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
 
 def _so_leitura(comandos: list[str]) -> list[str]:
-    return [c for c in comandos if not c.lstrip().upper().startswith(_PERMITIDOS)]
+    """Comandos que não são leitura. O SQLite relata as sub-consultas internas das tabelas
+    virtuais (FTS5) como comentário ``-- <SQL>``; o SQL após o prefixo segue a mesma regra."""
+    return [
+        c
+        for c in comandos
+        if not c.lstrip().removeprefix("--").lstrip().upper().startswith(_PERMITIDOS)
+    ]
 
 
 def _esquema(db: Path) -> list[tuple[str, str]]:
@@ -186,7 +199,6 @@ def _ids(pagina: Any) -> list[str]:
 class TestSqlInjecaoDinamica:
     """Store/consultas (gate G): o payload é dado; nada é escrito nem executado."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9/G12 buscar usa parâmetros ligados")
     @pytest.mark.parametrize("payload", _PAYLOADS, ids=["or_1_1", "drop_table"])
     def test_buscar_devolve_so_a_linha_que_contem_o_payload_literal(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: str
@@ -196,7 +208,7 @@ class TestSqlInjecaoDinamica:
         db = tmp_path / "indice.sqlite"
         ids = semear_documentos(db, _TITULOS)
         antes, esquema = contar_linhas(db), _esquema(db)
-        comandos = _instrumentar(monkeypatch)
+        comandos = _instrumentar(monkeypatch, db)
         consultas = ConsultasSQLite(db)
 
         resultado = consultas.buscar(payload, limite=50)
@@ -208,7 +220,6 @@ class TestSqlInjecaoDinamica:
         assert comandos  # a instrumentação viu a consulta
         assert _so_leitura(comandos) == []
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9/G12 ids malformados são QUERY_INVALID")
     @pytest.mark.parametrize("payload", _PAYLOADS, ids=["or_1_1", "drop_table"])
     def test_ids_com_payload_sao_QUERY_INVALID_e_nada_muda(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: str
@@ -218,7 +229,7 @@ class TestSqlInjecaoDinamica:
         db = tmp_path / "indice.sqlite"
         ids = semear_documentos(db, _TITULOS)
         antes, esquema = contar_linhas(db), _esquema(db)
-        comandos = _instrumentar(monkeypatch)
+        comandos = _instrumentar(monkeypatch, db)
         consultas = ConsultasSQLite(db)
 
         for chamada in (
@@ -236,7 +247,6 @@ class TestSqlInjecaoDinamica:
         assert _esquema(db) == esquema
         assert _so_leitura(comandos) == []
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9/G12 filtros livres também são parâmetros")
     @pytest.mark.parametrize("payload", _PAYLOADS, ids=["or_1_1", "drop_table"])
     def test_filtros_de_tag_e_prefixo_com_payload_nao_executam_sql(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: str
@@ -247,7 +257,7 @@ class TestSqlInjecaoDinamica:
         db = tmp_path / "indice.sqlite"
         semear_documentos(db, _TITULOS)
         antes, esquema = contar_linhas(db), _esquema(db)
-        comandos = _instrumentar(monkeypatch)
+        comandos = _instrumentar(monkeypatch, db)
         consultas = ConsultasSQLite(db)
 
         for chamada in (

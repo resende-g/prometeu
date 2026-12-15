@@ -141,12 +141,12 @@ obras, pessoas, tags, links e URLs, as notas de entidade nas cinco pastas
 
 | Verificação | Contagem | Resultado |
 | --- | --- | --- |
-| Windows 11 / Python 3.13.17 (`.venv-win`), `pytest -q` | 2669 passam, 0 falhas, 41 pulados, 1 desmarcado, 199 xfailed, 0 xpassed | Passou |
-| Linux (WSL Ubuntu, cópia fora de `/mnt/c`) / Python 3.14.4, `pytest -q` | 2691 passam, 0 falhas, 21 pulados, 198 xfailed, 0 xpassed | Passou |
+| Windows 11 / Python 3.13.17 (`.venv-win`), `pytest -q` | 2687 passam, 0 falhas, 43 pulados, 1 desmarcado, 192 xfailed, 0 xpassed | Passou |
+| Linux (WSL Ubuntu, cópia fora de `/mnt/c`) / Python 3.14.4, `pytest -q` | 2711 passam, 0 falhas, 21 pulados, 191 xfailed, 0 xpassed | Passou |
 | e2e `tests/integration/test_grafo_e2e.py`, Windows e Linux | 2 de 2 passam (Windows ~4 s; Linux ~2,5 s) | Passou |
 | ruff 0.16.6 (`check` e `format --check`) e mypy 2.3.1 `--strict`, Windows | 206 arquivos formatados, 0 achados; 72 arquivos de `src`, 0 erros | Passou |
 | ruff e mypy, Linux | 0 achados; 72 arquivos de `src`, 0 erros | Passou |
-| Diferença para a base (Windows 2667 / Linux 2689) | +2 testes em cada sistema, os do e2e; xfailed e pulados iguais | Esperado |
+| Diferença para a base do e2e (Windows 2667 / Linux 2689) | +2 testes do e2e e +7 dos `xfail` do gate G liberados (G14-r1); xfailed 199 → 192 (Windows) e 198 → 191 (Linux) | Esperado |
 | GitHub Actions (ubuntu, macos, windows × Python 3.11–3.13) | não executado nesta branch | Pendente (confirmar no PR) |
 | Smoke test das notas de entidade no Obsidian | não executado | Pendente (verificação manual) |
 
@@ -193,25 +193,36 @@ devolvia primeiro o nó de entidade da súmula, e não o trecho), corrigido no m
 - [x] Nenhum documento real no repositório; documentos do e2e gerados em `tmp_path`.
 - [x] Seção do gate G em `docs/execution-status.md` (esta).
 - [ ] `ruff`, `mypy` e `pytest` verdes nos três sistemas **no CI** (só no PR).
-- [ ] `docs/design/arquitetura.md` consolidado com as decisões aprovadas (fora desta tarefa).
-- [ ] Nenhum `xfail` do gate G em `tests/security`: restam 8 casos (ver abaixo).
+- [x] `docs/design/arquitetura.md` consolidado: seção "Consolidação do gate G (2026-12-15)"
+  no fim do documento (G14-r1).
+- [x] Nenhum `xfail` do gate G em `tests/security` (`grep 'reason="gate G'` sai vazio): 0
+  restantes (G14-r1, ver abaixo).
 - [ ] Notas de entidade abertas no Obsidian (verificação manual).
 
 ## `xfail` de segurança que continuam
 
-O e2e e a cadeia G0–G13 não liberaram nenhum `xfail` a mais: os 199 do Windows (198 no Linux)
-são os mesmos da base. Conferência com `pytest --runxfail`: nenhum dos 8 casos do gate G
-passa hoje.
+Gate G: **0**. A G14-r1 liberou os 7 casos que restavam:
+
+- 6 de `test_seg_sql_injecao.py` (`buscar`, ids malformados e filtros livres, 2 payloads cada):
+  a falha era do próprio teste, cujo traço do SQLite captura também a conexão `:memory:` com
+  que o store calcula a assinatura esperada do esquema (DDL em memória, uma vez por processo)
+  e as sub-consultas internas do FTS5 (relatadas como `-- <SQL>`). O traço agora observa só
+  as conexões do leitor ao arquivo do índice e lê o SQL após o prefixo `--`; todas as
+  asserções ficaram. O código de produção não mudou (nem a forma de abrir a conexão).
+- 1 de `test_seg_indice_hostil.py::test_leitor_nao_dispara_gatilho_de_indice_adulterado`: o
+  leitor continua recusando índice com objeto de esquema inesperado (política do indexador; o
+  índice é derivado e `prometeu index --rebuild` o refaz). O teste afirma `INDEX_CORRUPT`
+  (saída 8), os bytes do arquivo iguais e que o efeito do gatilho nunca acontece.
+
+O caso `test_seg_limites_consulta.py::test_mcp_devolve_isError_com_codigo_QUERY_TIMEOUT`
+continua `xfail(strict=True)`, agora com o motivo do gate H (H3: erros do MCP viram `isError`).
 
 | Casos | Tarefa | Por que continuam |
 | ---: | --- | --- |
-| 6 | G9/G12 (`test_seg_sql_injecao.py`: `buscar`, ids malformados e filtros livres, 2 payloads cada) | O comportamento de consulta está certo (payload é dado, ids ruins dão `QUERY_INVALID`), mas a asserção `_so_leitura(comandos) == []` conta o DDL do esquema-modelo em `:memory:` que `abrir_leitura` monta (`store.py`) e as instruções internas do FTS5 que o `set_trace_callback` registra. Precisa de decisão: filtrar o traço pela conexão do arquivo ou mudar a abertura. |
-| 1 | G9 (`test_seg_indice_hostil.py::test_leitor_nao_dispara_gatilho_de_indice_adulterado`) | O leitor recusa o índice com gatilho estranho (`INDEX_CORRUPT`) em vez de abri-lo; o teste espera abrir sem disparar. Decisão já registrada no README de `tests/security`. |
-| 1 | G12 (`test_seg_limites_consulta.py::test_mcp_devolve_isError_com_codigo_QUERY_TIMEOUT`) | Exige `prometeu.mcp` (gate H, H3): o `QUERY_TIMEOUT` já sai de `ConsultasSQLite`, falta a ferramenta MCP. |
-| 35 | H (H2: 8, H3: 6, H3/H4: 2, H3/H4/H5: 1, H6: 3, H7: 13, H7/H8: 1, H8: 1) | MCP ainda não existe. |
+| 36 | H (H2: 8, H3: 7, H3/H4: 2, H3/H4/H5: 1, H6: 3, H7: 13, H7/H8: 1, H8: 1) | MCP ainda não existe. |
 | 156 | I (I5: 69, I5/I7: 28, I5/I11: 8, I6: 11, I7: 34, I9: 6) | Servidor web e anexos ainda não existem. |
 
-Contagem por gate (`pytest -rx` em `tests/security`, Windows): G 8, H 35, I 156, total 199.
+Contagem por gate (`pytest -rx` em `tests/security`, Windows): G 0, H 36, I 156, total 192.
 
 ## Pendências
 
@@ -219,7 +230,4 @@ Contagem por gate (`pytest -rx` em `tests/security`, Windows): G 8, H 35, I 156,
   gate G verde nos três sistemas antes do merge na `main`.
 - **Smoke manual no Obsidian** das notas de entidade (`## Citado em`, aliases e links entre
   as cinco pastas).
-- **Os 8 `xfail` do gate G** acima: decisão do Gabriel/orquestrador sobre a instrumentação do
-  traço do SQLite (6 casos) e sobre o leitor com gatilho (1); o de MCP é do gate H.
-- **`docs/design/arquitetura.md`** consolidado com as decisões aprovadas (item do plano G14).
 - **Revisão da branch inteira** pelo Kimi no fechamento (plano, seção 0).
