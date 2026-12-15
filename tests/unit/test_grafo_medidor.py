@@ -267,7 +267,10 @@ def test_carregar_gravar_baseline_roundtrip(baseline_temporario) -> None:
 
 
 def test_corpus_e_valido() -> None:
-    """Testa que todo registro do corpus carrega e passa no LeitorMarkdown."""
+    """Testa que todo registro do corpus carrega e passa no LeitorMarkdown.
+    Valida mínimos por regra (G1) e que inicio/fim correspondem a substring não vazia.
+    Ignora registros com 'pendente': 'Q2' ou 'Q3' nas contagens de mínimo.
+    """
     from prometeu.graph.modelo import LimitesIndice
     from prometeu.graph.parser import LeitorMarkdown
 
@@ -280,6 +283,18 @@ def test_corpus_e_valido() -> None:
 
     leitor = LeitorMarkdown()
     limites = LimitesIndice()
+
+    # Contadores para validar mínimos G1
+    contagem_positiva: dict[str, int] = {
+        "normas": 0,
+        "julgados": 0,
+        "orgaos": 0,
+        "obras": 0,
+        "pessoas": 0,
+        "urls": 0,
+        "tags": 0,
+        "links": 0,
+    }
 
     for reg in registros:
         # Verifica que tem campos obrigatórios
@@ -299,6 +314,9 @@ def test_corpus_e_valido() -> None:
         for _regra, arestas in reg.get("esperado", {}).items():
             for aresta in arestas:
                 trecho = aresta.get("trecho")
+                pendente = aresta.get("pendente")
+                alvo = aresta.get("alvo", "")
+
                 # Pular verificação de âncora para estrutura (usa IDs de seção) e frontmatter
                 if trecho and trecho not in ("frontmatter",) and not trecho.startswith("s-"):
                     assert trecho in ancoras_nota, (
@@ -320,6 +338,45 @@ def test_corpus_e_valido() -> None:
                             f"Posição inválida [{inicio}:{fim}] em trecho "
                             f"{trecho} (len={len(trecho_obj.texto)})"
                         )
+                        # Verifica que a substring não é vazia
+                        substring = trecho_obj.texto[inicio:fim]
+                        assert substring, (
+                            f"Substring vazia em [{inicio}:{fim}] no trecho {trecho} "
+                            f"do arquivo {reg['arquivo']}"
+                        )
+
+                # Conta arestas positivas (com alvo não vazio) para validação de mínimos
+                # Ignora pendentes Q2/Q3
+                if alvo and pendente not in ("Q2", "Q3"):
+                    if _regra in contagem_positiva:
+                        contagem_positiva[_regra] += 1
+
+    # Validação dos mínimos G1 (conforme tarefa)
+    assert contagem_positiva["normas"] >= 40, f"normas: {contagem_positiva['normas']} < 40"
+    assert contagem_positiva["julgados"] >= 30, f"julgados: {contagem_positiva['julgados']} < 30"
+    assert contagem_positiva["orgaos"] >= 15, f"orgaos: {contagem_positiva['orgaos']} < 15"
+    assert contagem_positiva["obras"] >= 5, f"obras: {contagem_positiva['obras']} < 5"
+    assert contagem_positiva["pessoas"] >= 5, f"pessoas: {contagem_positiva['pessoas']} < 5"
+    assert contagem_positiva["urls"] >= 8, f"urls: {contagem_positiva['urls']} < 8"
+    assert contagem_positiva["links"] >= 10, f"links: {contagem_positiva['links']} < 10"
+
+    # Verifica que pendentes Q2/Q3 existem e são ignorados pelo medidor
+    pendentes_q2 = sum(
+        1
+        for reg in registros
+        for arestas in reg.get("esperado", {}).values()
+        for a in arestas
+        if a.get("pendente") == "Q2"
+    )
+    pendentes_q3 = sum(
+        1
+        for reg in registros
+        for arestas in reg.get("esperado", {}).values()
+        for a in arestas
+        if a.get("pendente") == "Q3"
+    )
+    assert pendentes_q2 >= 2, f"Pendentes Q2 esperados ≥ 2, encontrados {pendentes_q2}"
+    assert pendentes_q3 >= 1, f"Pendentes Q3 esperados ≥ 1, encontrados {pendentes_q3}"
 
 
 def test_vault_sintetico_e_deterministico() -> None:
