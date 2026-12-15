@@ -44,16 +44,25 @@ def _extraidas(registro: dict[str, Any]) -> list[dict[str, Any]]:
     ]
 
 
-@pytest.fixture(scope="module")
-def escopo() -> list[dict[str, Any]]:
-    return [r for r in carregar_corpus(CORPUS) if r["esperado"].get("orgaos")]
+def escopo_g6(registros: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [r for r in registros if r["esperado"].get("orgaos")]
 
 
-@pytest.fixture(scope="module")
-def medida(escopo: list[dict[str, Any]]) -> Medida:
+def medir_g6(registros: list[dict[str, Any]]) -> Medida:
+    escopo = escopo_g6(registros)
     esperadas = [a for a in extrair_arestas_do_corpus(escopo) if a["regra"] == "orgaos"]
     extraidas = [a for registro in escopo for a in _extraidas(registro)]
     return medir(esperadas, extraidas)
+
+
+@pytest.fixture(scope="module")
+def escopo() -> list[dict[str, Any]]:
+    return escopo_g6(carregar_corpus(CORPUS))
+
+
+@pytest.fixture(scope="module")
+def medida() -> Medida:
+    return medir_g6(carregar_corpus(CORPUS))
 
 
 def test_escopo_tem_os_17_registros_anotados(escopo: list[dict[str, Any]]) -> None:

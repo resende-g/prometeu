@@ -54,11 +54,15 @@ def registros() -> list[dict[str, Any]]:
     return carregar_corpus(CORPUS)
 
 
-@pytest.fixture(scope="module")
-def medida(registros: list[dict[str, Any]]) -> Medida:
+def medir_g8(registros: list[dict[str, Any]]) -> Medida:
     esperadas = [a for a in extrair_arestas_do_corpus(registros) if a["regra"] == "pessoas"]
     extraidas = [a for registro in registros for a in _extraidas(registro)]
     return medir(esperadas, extraidas)
+
+
+@pytest.fixture(scope="module")
+def medida(registros: list[dict[str, Any]]) -> Medida:
+    return medir_g8(registros)
 
 
 def test_precisao_pessoas_no_corpus(medida: Medida) -> None:

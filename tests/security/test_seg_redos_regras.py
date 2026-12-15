@@ -197,7 +197,6 @@ _SCRIPT_REGRAS = textwrap.dedent(
 class TestRedosRegras:
     """Regras de extração (gate G): sem ReDoS, medido em subprocesso com prazo."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G3-G8 regras sem ReDoS (subprocesso com prazo)")
     def test_todas_as_regras_terminam_no_prazo_com_texto_repetitivo(self) -> None:
         linhas = _rodar_filho(_SCRIPT_REGRAS)
 
