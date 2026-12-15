@@ -228,7 +228,6 @@ class TestRedosRegras:
 class TestRedosFTS5:
     """FTS5 consulta (gate G): compilador sem ReDoS e com teto de termos."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 compilador FTS5 sem ReDoS")
     def test_compilador_fts5_recusa_consulta_maliciosa_depressa(self) -> None:
         from prometeu.graph.consultas import _compilar_fts5
 

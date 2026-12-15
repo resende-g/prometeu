@@ -164,12 +164,10 @@ class TestLogsSegurosIndexadorEConsultas:
         for texto in (caplog.text, saida.out, saida.err, texto_diagnosticos, repr(avisos)):
             assert CANARIO not in texto
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 consultas não logam nem ecoam texto")
     def test_consultas_nao_vazam_canario_em_log_nem_em_erro(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
     ) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.indexer import indexar_vault
 
         vault = _vault_hostil_com_canario(tmp_path)

@@ -51,14 +51,12 @@ _IDS_COMPILACOES = [c[0][:20].replace("\n", "\\n").replace("\t", "\\t") for c in
 class TestCompiladorFts:
     """Compilador FTS5 (gate G): a string do MATCH é exata e só tem termos citados."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 compilador FTS5 cita cada termo")
     @pytest.mark.parametrize(("consulta", "esperado"), _COMPILACOES, ids=_IDS_COMPILACOES)
     def test_match_gerado_e_exato(self, consulta: str, esperado: str) -> None:
         from prometeu.graph.consultas import _compilar_fts5
 
         assert _compilar_fts5(consulta) == esperado
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 compilador FTS5 recusa só vazio e teto")
     @pytest.mark.parametrize(
         "consulta",
         ["", "   ", "\t\n", " ".join(f"t{i}" for i in range(17)), "a" * 201, "a " * 101],
@@ -86,7 +84,6 @@ class TestFtsNoIndice:
         ids = semear_documentos(db, self._TITULOS)
         return ConsultasSQLite(db), ids
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 operadores FTS5 são literais no índice")
     def test_or_not_near_e_prefixo_nao_viram_operadores(self, tmp_path: Path) -> None:
         consultas, ids = self._consultas(tmp_path)
 
@@ -100,7 +97,6 @@ class TestFtsNoIndice:
         assert achados("titulo:beta") == []  # "titulo:" não filtra coluna
         assert achados("titulo:alfa") == [ids[5]]  # texto literal "titulo alfa"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 circunflexo e aspas são literais")
     def test_circunflexo_nao_ancora_e_aspas_nao_quebram_a_consulta(self, tmp_path: Path) -> None:
         consultas, ids = self._consultas(tmp_path)
 

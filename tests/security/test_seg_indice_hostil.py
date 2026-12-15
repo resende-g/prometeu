@@ -133,12 +133,10 @@ class TestAberturaParaEscrita:
 class TestAberturaParaLeitura:
     """Leitores (gate G): ``mode=ro``, ``query_only``, ``trusted_schema=OFF``."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 leitores em mode=ro + query_only")
     def test_consultas_abrem_o_banco_somente_leitura_e_sem_schema_confiavel(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"
@@ -174,7 +172,6 @@ class TestAberturaParaLeitura:
     @pytest.mark.xfail(strict=True, reason="gate G: G9 leitor não dispara gatilho nem escreve")
     def test_leitor_nao_dispara_gatilho_de_indice_adulterado(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"
@@ -191,7 +188,6 @@ class TestAberturaParaLeitura:
 
         assert _sha256(db) == antes  # leitura não altera nem o arquivo principal
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 INDEX_MISSING sem índice")
     def test_indice_ausente_e_INDEX_MISSING_e_nao_cria_o_arquivo(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 
@@ -204,7 +200,6 @@ class TestAberturaParaLeitura:
         assert caught.value.exit_code == 8
         assert not db.exists()  # mode=ro nunca cria
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 INDEX_OUTDATED esquema de outra versão")
     @pytest.mark.parametrize(
         "alteracao",
         [
@@ -215,7 +210,6 @@ class TestAberturaParaLeitura:
     )
     def test_esquema_de_outra_versao_e_INDEX_OUTDATED(self, tmp_path: Path, alteracao: str) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"

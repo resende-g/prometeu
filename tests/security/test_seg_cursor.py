@@ -47,7 +47,6 @@ def _avancar_geracao(db: Path) -> None:
 class TestDecodificarCursor:
     """Validação campo a campo (gate G, G12)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 cursor base64url JSON canônico")
     def test_cursor_codificado_e_base64url_sem_padding_e_json_canonico(self) -> None:
         from prometeu.graph.consultas import codificar_cursor
 
@@ -58,7 +57,6 @@ class TestDecodificarCursor:
         assert bruto == json.dumps(_DADOS, sort_keys=True, separators=(",", ":")).encode()
         assert len(cursor.encode("ascii")) <= 512
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 cursor validado campo a campo")
     def test_cursor_valido_devolve_os_campos(self) -> None:
         from prometeu.graph.consultas import decodificar_cursor
 
@@ -66,7 +64,6 @@ class TestDecodificarCursor:
 
         assert resultado == _DADOS
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 cursor teto 512 bytes")
     def test_cursor_acima_de_512_bytes_e_QUERY_CURSOR_INVALID(self) -> None:
         from prometeu.graph.consultas import decodificar_cursor
 
@@ -77,7 +74,6 @@ class TestDecodificarCursor:
             decodificar_cursor(grande, _CONSULTA, geracao_atual=5)
         assert caught.value.code == "QUERY_CURSOR_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 cursor vínculo com a consulta")
     def test_cursor_de_outra_consulta_e_QUERY_CURSOR_INVALID(self) -> None:
         from prometeu.graph.consultas import decodificar_cursor
 
@@ -85,7 +81,6 @@ class TestDecodificarCursor:
             decodificar_cursor(_cursor(_DADOS), "consulta-diferente", geracao_atual=5)
         assert caught.value.code == "QUERY_CURSOR_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 cursor de geração antiga é STALE")
     def test_cursor_de_geracao_antiga_e_QUERY_CURSOR_STALE(self) -> None:
         from prometeu.graph.consultas import decodificar_cursor
 
@@ -95,7 +90,6 @@ class TestDecodificarCursor:
             decodificar_cursor(antigo, _CONSULTA, geracao_atual=5)
         assert caught.value.code == "QUERY_CURSOR_STALE"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 cursor ilegível ou malformado")
     @pytest.mark.parametrize(
         "cursor",
         [
@@ -136,7 +130,6 @@ class TestDecodificarCursor:
 class TestCursorNaConsulta:
     """O cursor adulterado chega pela API pública de consulta (gate G, G12)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 buscar recusa cursor adulterado")
     def test_buscar_recusa_cursor_forjado_de_outra_consulta_e_obsoleto(
         self, tmp_path: Path
     ) -> None:

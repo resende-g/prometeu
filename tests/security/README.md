@@ -18,11 +18,11 @@ do SDK `mcp`).
 
 | Ameaça | Arquivo | Gate | Tarefa(s) | Passam | xfail gate | xfail achado | Pulados |
 |--------|---------|------|-----------|-------:|-----------:|-------------:|--------:|
-| T1 — Caminho com `..`, absoluto, unidade, reservado | `test_seg_caminhos.py` | G, H, I | G2, G10, H7, I7 | 44 | 13 | 0 | 0 |
-| T2 — Link simbólico / junção Windows | `test_seg_links_simbolicos.py` | G | G10 | 5 | 3 | 0 | 5 |
+| T1 — Caminho com `..`, absoluto, unidade, reservado | `test_seg_caminhos.py` | G, H, I | G2, G10, H7, I7 | 50 | 7 | 0 | 0 |
+| T2 — Link simbólico / junção Windows | `test_seg_links_simbolicos.py` | G | G10 | 6 | 0 | 0 | 7 |
 | T3 — ZIP/XML hostil (upload/MCP) | `test_seg_upload_hostil.py` | H, I | H7, I7 | 31 | 4 | 0 | 0 |
-| T4 — SQL injection no índice | `test_seg_sql_injecao.py` | G, H, I | G9, G12, H3, I6 | 23 | 14 | 0 | 0 |
-| T5 — Sintaxe FTS5 no MATCH | `test_seg_fts_consulta.py` | G, H, I | G12, H3, I6 | 0 | 30 | 0 | 0 |
+| T4 — SQL injection no índice | `test_seg_sql_injecao.py` | G, H, I | G9, G12, H3, I6 | 25 | 12 | 0 | 0 |
+| T5 — Sintaxe FTS5 no MATCH | `test_seg_fts_consulta.py` | G, H, I | G12, H3, I6 | 28 | 2 | 0 | 0 |
 | T6 — Prompt injection via documento → IA | `test_seg_mcp_injecao.py` | H, I | H3, H4, H6, H7, I9 | 0 | 7 | 0 | 0 |
 | T7 — IA escrevendo no vault (MCP) | `test_seg_mcp_somente_leitura.py` | H | H2, H6, H7 | 0 | 8 | 0 | 0 |
 | T8 — Acesso web por outro processo/usuário | `test_seg_web_token.py` | I | I5 | 0 | 17 | 0 | 0 |
@@ -30,27 +30,35 @@ do SDK `mcp`).
 | T10 — CSRF | `test_seg_web_csrf.py` | I | I5, I7, I11 | 0 | 16 | 0 | 0 |
 | T11 — Upload gigante/lento | `test_seg_web_upload.py` | I | I7 | 0 | 24 | 0 | 0 |
 | T12 — XSS no Markdown / CSP | `test_seg_web_csp.py` | I | I5, I9 | 0 | 10 | 0 | 0 |
-| T13 — DoS por grafo grande | `test_seg_limites_consulta.py` | G, H, I | G12, H6, I6 | 1 | 14 | 0 | 0 |
-| T14 — Acesso à rede | `test_seg_sem_rede.py` | G, H, I | G10, G12, H2, I5 | 9 | 5 | 0 | 0 |
-| T15 — Corrida indexador × ingestão | `test_seg_corrida_indice.py` | G | G10 | 0 | 5 | 0 | 0 |
-| T16 — Indexador sobrescreve nota usuário | `test_seg_notas_entidade.py` | G | G11 | 2 | 7 | 0 | 0 |
-| T17 — Texto de documento em log | `test_seg_logs_sem_texto.py` | G, H, I | G10, G12, H2, I5 | 3 | 4 | 0 | 0 |
-| T18 — Índice SQLite trocado por terceiro | `test_seg_indice_hostil.py` | G | G9, G10 | 2 | 14 | 0 | 0 |
-| T19 — ReDoS / nota gigante parser/regras | `test_seg_redos_regras.py` | G | G2, G3–G8, G12 | 6 | 3 | 0 | 0 |
-| T20 — Cursor adulterado | `test_seg_cursor.py` | G, H, I | G12, H3, I6 | 0 | 19 | 0 | 0 |
+| T13 — DoS por grafo grande | `test_seg_limites_consulta.py` | G, H, I | G12, H6, I6 | 9 | 6 | 0 | 0 |
+| T14 — Acesso à rede | `test_seg_sem_rede.py` | G, H, I | G10, G12, H2, I5 | 12 | 2 | 0 | 0 |
+| T15 — Corrida indexador × ingestão | `test_seg_corrida_indice.py` | G | G10 | 5 | 0 | 0 | 0 |
+| T16 — Indexador sobrescreve nota usuário | `test_seg_notas_entidade.py` | G | G11 | 3 | 6 | 0 | 0 |
+| T17 — Texto de documento em log | `test_seg_logs_sem_texto.py` | G, H, I | G10, G12, H2, I5 | 5 | 2 | 0 | 0 |
+| T18 — Índice SQLite trocado por terceiro | `test_seg_indice_hostil.py` | G | G9, G10 | 15 | 1 | 0 | 0 |
+| T19 — ReDoS / nota gigante parser/regras | `test_seg_redos_regras.py` | G | G2, G3–G8, G12 | 9 | 0 | 0 | 0 |
+| T20 — Cursor adulterado | `test_seg_cursor.py` | G, H, I | G12, H3, I6 | 17 | 2 | 0 | 0 |
 | T21 — Log no stdout corrompe MCP | `test_seg_mcp_stdout.py` | H | H2, H3, H7, H8 | 3 | 7 | 0 | 1 |
 | T22 — Travessia/link em `/assets` e `/api/anexo` | `test_seg_web_estaticos.py` | I | I5, I7 | 1 | 34 | 0 | 0 |
 | T23 — Esgotar o servidor web local | `test_seg_web_conexoes.py` | I | I5 | 0 | 14 | 0 | 0 |
-| **Total** | 23 arquivos | | | **130** | **296** | **0** | **6** |
+| **Total** | 23 arquivos | | | **219** | **205** | **0** | **8** |
 
-Os 6 pulados: 5 de `test_seg_links_simbolicos.py` (só no Windows sem privilégio de symlink:
+Os 8 pulados: 7 de `test_seg_links_simbolicos.py` (só no Windows sem privilégio de symlink:
 `os.symlink` falha → `skip` com motivo; no Linux eles rodam e passam, e as junções, que são do
 Windows, só rodam no Windows) e 1 de `test_seg_mcp_stdout.py` (`pytest.importorskip("mcp")`: o SDK
 externo não está instalado; sem ele o teste do `ClientSession` real é pulado). Total em
-`tests/security` no Windows: 130 passam, 6 pulados, 296 xfailed (todos de gate), 0 xpassed,
-0 falhas (os 8 achados viraram testes normais na G0). A G2 liberou 5 xfail:
-4 do parser em `test_seg_redos_regras.py` e a varredura AST de `test_seg_sql_injecao.py`, que passa
-porque o pacote `graph` existe e ainda não tem `execute` (continua valendo para a G9 em diante).
+`tests/security` no Windows (G12 concluída): 219 passam, 8 pulados, 205 xfailed (todos de gate:
+H e I, mais 1 de G9), 0 xpassed, 0 falhas.
+
+A G12 liberou 62 `xfail`, e a correção de um teste liberou mais 1 (63 no total): os 17 de T20
+(`test_seg_cursor.py`; restam 2, do MCP, da H3), os 28 de T5 (`test_seg_fts_consulta.py`), os
+9 de T13 (`test_seg_limites_consulta.py`: tetos, BFS de 50.000 nós e prazo; restam os do MCP e do
+web), T17 (consultas sem texto em log), T19 (compilador FTS5 sem ReDoS), T14 (consultas sem rede e
+URLs do índice), T4 (varredura AST de `store` e `consultas`, `QUERY_NOT_FOUND`) e T18 (leitores
+`mode=ro` + `query_only`, `INDEX_MISSING`, `INDEX_OUTDATED`: abertura da G9 que a H2 também
+exigia). Os que continuam xfail por G9/G12 dependem de `prometeu.mcp` ou `prometeu.web`, ou, no
+caso de `test_leitor_nao_dispara_gatilho_de_indice_adulterado` (G9), de uma decisão: o leitor
+recusa o índice com gatilho estranho (`INDEX_CORRUPT`) em vez de abri-lo.
 
 ### T14 no navegador: Playwright (gate I, I12)
 

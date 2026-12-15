@@ -329,10 +329,8 @@ class TestSemRedeURLsEmDocumentos:
         assert resultado.files[0].status is IngestStatus.INGESTED
         assert tentativas == []
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 consultas não acessam URLs do índice")
     def test_urls_no_indice_nao_sao_acessadas_durante_consulta(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.indexer import indexar_vault
         from prometeu.graph.modelo import TipoNo
 
@@ -343,7 +341,8 @@ class TestSemRedeURLsEmDocumentos:
             consultas = ConsultasSQLite(vault / ".prometeu" / "indice.sqlite")
             urls = consultas.listar_entidades(TipoNo("url"), limite=10)
             encontrados = consultas.buscar("exemplo", limite=10)
-        assert len(urls.itens) == 2  # as duas URLs viraram nós, e só isso
+        # Só a URL nua vira nó (`menciona`); o link Markdown é `linka` (arquitetura, P10).
+        assert len(urls.itens) == 1
         assert isinstance(encontrados.itens, tuple)
         assert tentativas == []
 
@@ -379,10 +378,10 @@ class TestSemRedeIndexador:
 
 
 class TestSemRedeConsultas:
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 consultas sem rede")
     def test_consultas_sem_rede(self, tmp_path: Path) -> None:
-        from prometeu.graph.consultas import ConsultasSQLite
         from seg_apoio import semear_grafo
+
+        from prometeu.graph.consultas import ConsultasSQLite
 
         db = tmp_path / "indice.sqlite"
         semear_grafo(db, nos=20)
