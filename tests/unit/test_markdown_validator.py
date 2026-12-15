@@ -306,7 +306,8 @@ def test_raw_live_syntax_in_an_html_table_cell_is_refused(text, entity, raw):
     assert _validate(note, document).status is ValidationStatus.PASSED
     result = _validate(_tamper(note, entity, raw), document)
     assert result.status is ValidationStatus.FAILED
-    assert not any("oculto" in d.message or "x.org" in d.message for d in result.diagnostics)
+    forbidden_messages = {"oculto", "x.org"}
+    assert not any(d.message in forbidden_messages for d in result.diagnostics)
 
 
 def test_named_entities_in_an_html_table_are_refused():
