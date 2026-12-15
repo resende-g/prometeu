@@ -5,9 +5,11 @@ que vem depois de ``norma-`` no id do nó (arquitetura 4.2); ``lei`` é a equiva
 ato numerado, quando existe (espécie, número, ano). Ela serve para conferir o aposto
 ``LGPD (Lei 13.709/2018)``: se o número entre parênteses não for o da tabela, a regra não liga.
 
-Os ids seguem o corpus anotado: ``CDC`` e ``Marco Civil`` têm id próprio (``norma-cdc``,
-``norma-marco-civil``), distinto do id numerado (``norma-lei-8078-1990``). Unir os dois ids é
-decisão do indexador (alias), não desta tabela; ``lei`` guarda a ponte.
+A sigla é só outra forma de escrever a lei (arquitetura 4.2: ``norma-<espécie>-<número>-<ano>``,
+"siglas pela tabela fechada"): o ``id_base`` é sempre o do ato numerado, então ``CDC`` e
+``Lei 8.078/1990`` dão o MESMO nó, com o mesmo título e os mesmos atributos (derivados da
+chave canônica, nunca da sigla como escrita). Exceção por decisão do orquestrador: a
+Constituição de 1988 não tem número de ato e usa o id ``constituicao-1988``, título fixo.
 """
 
 from collections.abc import Mapping
@@ -18,9 +20,9 @@ from types import MappingProxyType
 @dataclass(frozen=True, slots=True)
 class SiglaNorma:
     sigla: str
-    id_base: str  # "cf88" → nó "norma-cf88"
-    titulo: str
-    lei: tuple[str, int, int] | None  # (espécie, número, ano) do ato numerado equivalente
+    id_base: str  # "lei-8078-1990" → nó "norma-lei-8078-1990"
+    lei: tuple[str, int, int] | None  # (espécie, número, ano) do ato numerado; None na CF/88
+    titulo_fixo: str | None = None  # só quando não há ato numerado (CF/88)
 
 
 def _tabela(*siglas: SiglaNorma) -> Mapping[str, SiglaNorma]:
@@ -28,13 +30,13 @@ def _tabela(*siglas: SiglaNorma) -> Mapping[str, SiglaNorma]:
 
 
 SIGLAS: Mapping[str, SiglaNorma] = _tabela(
-    SiglaNorma("LGPD", "lei-13709-2018", "Lei 13.709/2018", ("lei", 13709, 2018)),
-    SiglaNorma("CF/88", "cf88", "CF/88", None),
-    SiglaNorma("CDC", "cdc", "CDC", ("lei", 8078, 1990)),
-    SiglaNorma("CLT", "clt", "CLT", ("decreto-lei", 5452, 1943)),
-    SiglaNorma("CPC", "cpc", "CPC", ("lei", 13105, 2015)),
-    SiglaNorma("CC", "cc", "CC", ("lei", 10406, 2002)),
-    SiglaNorma("CP", "cp", "CP", ("decreto-lei", 2848, 1940)),
-    SiglaNorma("CPP", "cpp", "CPP", ("decreto-lei", 3689, 1941)),
-    SiglaNorma("Marco Civil", "marco-civil", "Marco Civil", ("lei", 12965, 2014)),
+    SiglaNorma("LGPD", "lei-13709-2018", ("lei", 13709, 2018)),
+    SiglaNorma("CF/88", "constituicao-1988", None, "Constituição Federal de 1988"),
+    SiglaNorma("CDC", "lei-8078-1990", ("lei", 8078, 1990)),
+    SiglaNorma("CLT", "decreto-lei-5452-1943", ("decreto-lei", 5452, 1943)),
+    SiglaNorma("CPC", "lei-13105-2015", ("lei", 13105, 2015)),
+    SiglaNorma("CC", "lei-10406-2002", ("lei", 10406, 2002)),
+    SiglaNorma("CP", "decreto-lei-2848-1940", ("decreto-lei", 2848, 1940)),
+    SiglaNorma("CPP", "decreto-lei-3689-1941", ("decreto-lei", 3689, 1941)),
+    SiglaNorma("Marco Civil", "lei-12965-2014", ("lei", 12965, 2014)),
 )

@@ -58,8 +58,8 @@ def test_esta_lei_sozinha_nao_liga(texto: str) -> None:
 
 
 def test_sigla_tabela_fechada() -> None:
-    assert citados("Veja o art. 186 do CC.") == ["norma-cc-art-186"]
-    assert citados("Veja o art. 5º da CF/88.") == ["norma-cf88-art-5"]
+    assert citados("Veja o art. 186 do CC.") == ["norma-lei-10406-2002-art-186"]
+    assert citados("Veja o art. 5º da CF/88.") == ["norma-constituicao-1988-art-5"]
     assert citados("Veja o art. 7º da LGPD.") == ["norma-lei-13709-2018-art-7"]
     assert citados("Veja o art. 7º da LXYZ.") == []  # fora da tabela
     assert citados("Veja o art. 7º da OAB.") == []
@@ -80,7 +80,7 @@ def test_sigla_sozinha_sem_artigo_nao_liga() -> None:
 
 def test_varias_normas_na_mesma_frase() -> None:
     texto = "O art. 186 do CC e o art. 6º do CDC tratam de consumo."
-    assert citados(texto) == ["norma-cc-art-186", "norma-cdc-art-6"]
+    assert citados(texto) == ["norma-lei-10406-2002-art-186", "norma-lei-8078-1990-art-6"]
     texto = "O Decreto 10.000/2019, art. 1º, regulamenta a Lei 13.709/2018."
     assert citados(texto) == ["norma-decreto-10000-2019-art-1", "norma-lei-13709-2018"]
 
@@ -94,22 +94,26 @@ def test_enumeracao_de_artigos_com_a_lei_no_fim() -> None:
 
 
 def test_dispositivos_e_formatos_de_numero() -> None:
-    assert citados("O § 1º do art. 58 da CLT.") == ["norma-clt-art-58-paragrafo-1"]
-    assert citados("O caput do art. 5º da CF/88.") == ["norma-cf88-art-5-caput"]
-    assert citados("O art. 6º, III, do CDC.") == ["norma-cdc-art-6-inciso-3"]
-    assert citados("O art. 5º, LIV, da CF/88.") == ["norma-cf88-art-5-inciso-54"]
+    assert citados("O § 1º do art. 58 da CLT.") == [
+        "norma-decreto-lei-5452-1943-art-58-paragrafo-1"
+    ]
+    assert citados("O caput do art. 5º da CF/88.") == ["norma-constituicao-1988-art-5-caput"]
+    assert citados("O art. 6º, III, do CDC.") == ["norma-lei-8078-1990-art-6-inciso-3"]
+    assert citados("O art. 5º, LIV, da CF/88.") == ["norma-constituicao-1988-art-5-inciso-54"]
     assert citados("O art. 7º da Lei 13709/2018.") == ["norma-lei-13709-2018-art-7"]
     assert citados("A Lei 12.846/2013, art. 5º, pune.") == ["norma-lei-12846-2013-art-5"]
     assert citados("O art. 9º da Lei Complementar 101/2000.") == [
         "norma-lei-complementar-101-2000-art-9"
     ]
     assert citados("O art. 1º do Decreto-Lei 2.848/1940.") == ["norma-decreto-lei-2848-1940-art-1"]
-    assert citados("O art. 121-A do CP.") == ["norma-cp-art-121-a"]
+    assert citados("O art. 121-A do CP.") == ["norma-decreto-lei-2848-1940-art-121-a"]
 
 
 def test_aposto_entre_parenteses_nao_vira_citacao_propria() -> None:
     assert citados("A LGPD (Lei 13.709/2018) é a norma geral.") == ["norma-lei-13709-2018"]
-    assert citados("O art. 121 do CP (Decreto-Lei 2.848/1940) pune.") == ["norma-cp-art-121"]
+    assert citados("O art. 121 do CP (Decreto-Lei 2.848/1940) pune.") == [
+        "norma-decreto-lei-2848-1940-art-121"
+    ]
     # aposto que contradiz a tabela: não liga
     assert citados("A LGPD (Lei 8.078/1990) é a norma geral.") == []
 
@@ -121,12 +125,20 @@ def test_arestas_cita_e_parte_de_com_evidencia() -> None:
     nota = ler(texto)
     trecho = id_do_trecho(nota.id, nota.trechos[0].ancora)
     assert pares == [
-        (TipoAresta.CITA, trecho, "norma-clt-art-58-paragrafo-1"),
-        (TipoAresta.PARTE_DE, "norma-clt-art-58-paragrafo-1", "norma-clt-art-58"),
-        (TipoAresta.PARTE_DE, "norma-clt-art-58", "norma-clt"),
+        (TipoAresta.CITA, trecho, "norma-decreto-lei-5452-1943-art-58-paragrafo-1"),
+        (
+            TipoAresta.PARTE_DE,
+            "norma-decreto-lei-5452-1943-art-58-paragrafo-1",
+            "norma-decreto-lei-5452-1943-art-58",
+        ),
+        (TipoAresta.PARTE_DE, "norma-decreto-lei-5452-1943-art-58", "norma-decreto-lei-5452-1943"),
     ]
     ids = {n.id for n in extracao.nos}
-    assert ids == {"norma-clt", "norma-clt-art-58", "norma-clt-art-58-paragrafo-1"}
+    assert ids == {
+        "norma-decreto-lei-5452-1943",
+        "norma-decreto-lei-5452-1943-art-58",
+        "norma-decreto-lei-5452-1943-art-58-paragrafo-1",
+    }
     for no in extracao.nos:
         assert no.tipo is TipoNo.NORMA
         assert no.arquivo is None
@@ -169,7 +181,7 @@ def test_so_o_trecho_conta_e_a_saida_e_deterministica() -> None:
     a, b = extrair(texto), extrair(texto)
     assert a == b
     assert [x.destino for x in a.arestas if x.tipo is TipoAresta.CITA] == [
-        "norma-cf88-art-5",
+        "norma-constituicao-1988-art-5",
         "norma-lei-13709-2018-art-7",
     ]
 
@@ -182,10 +194,10 @@ def test_teto_de_ocorrencias_avisa_index_limit_sem_texto_da_nota() -> None:
     assert [d.code for d in extracao.diagnosticos] == ["INDEX_LIMIT"]
     assert all(CANARIO not in d.message for d in extracao.diagnosticos)
     assert {n.id for n in extracao.nos} == {
-        "norma-clt",
-        "norma-clt-art-1",
-        "norma-clt-art-2",
-        "norma-clt-art-3",
+        "norma-decreto-lei-5452-1943",
+        "norma-decreto-lei-5452-1943-art-1",
+        "norma-decreto-lei-5452-1943-art-2",
+        "norma-decreto-lei-5452-1943-art-3",
     }
 
 

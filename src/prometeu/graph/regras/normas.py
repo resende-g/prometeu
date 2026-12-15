@@ -20,7 +20,10 @@ não liga):
   aposto de lei (``LGPD (Lei 13.709/2018)``): então a citação é a sigla, com o id da lei entre
   parênteses, desde que bata com a equivalência da tabela. Lei entre parênteses sem sigla
   colada é aposto e não é citação própria (``art. 121 do CP (Decreto-Lei 2.848/1940)``).
-* **Ids** (arquitetura 4.2): ``norma-<espécie>-<número>-<ano>`` ou ``norma-<id da sigla>``, mais
+* **Ids** (arquitetura 4.2): ``norma-<espécie>-<número>-<ano>``; a sigla é só outra forma de
+  escrever a lei e leva ao MESMO id (``CDC`` = ``Lei 8.078/1990``), com título e atributos
+  derivados da chave canônica, nunca da sigla escrita. A CF/88 não tem número:
+  ``norma-constituicao-1988`` (decisão do orquestrador). Depois do id da norma vêm
   ``-art-<n>[-<letra>]`` e, abaixo do artigo, ``-caput``, ``-paragrafo-<n>`` ou ``-inciso-<n>``
   (inciso em número arábico). ``cita`` aponta o nó mais específico; ``parte_de`` sobe a
   hierarquia (parágrafo/inciso → artigo → norma). Um dispositivo com dois níveis (``§`` e
@@ -168,12 +171,21 @@ def _token_de_lei(achado: re.Match[str]) -> _Token | None:
     return _Token(achado.start(), achado.end(), norma)
 
 
+def _norma_de_sigla(sigla: SiglaNorma) -> _Norma:
+    """O nó da sigla é o do ato numerado; só a CF/88 (sem número) tem título fixo."""
+    if sigla.lei is not None:
+        return _norma_de_lei(*sigla.lei)
+    ano = int(sigla.id_base.rsplit("-", 1)[1])
+    atributos: dict[str, str | int | tuple[str, ...]] = {
+        "especie": sigla.id_base.rsplit("-", 1)[0],
+        "ano": ano,
+    }
+    return _Norma(sigla.id_base, sigla.titulo_fixo or sigla.id_base, atributos, None)
+
+
 def _token_de_sigla(achado: re.Match[str]) -> _Token:
     sigla: SiglaNorma = SIGLAS[achado["sigla"]]
-    atributos: dict[str, str | int | tuple[str, ...]] = {"sigla": sigla.sigla}
-    return _Token(
-        achado.start(), achado.end(), _Norma(sigla.id_base, sigla.titulo, atributos, sigla.lei)
-    )
+    return _Token(achado.start(), achado.end(), _norma_de_sigla(sigla))
 
 
 def _dispositivo(achado: re.Match[str]) -> _Dispositivo | None:
