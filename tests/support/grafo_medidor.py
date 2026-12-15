@@ -196,11 +196,18 @@ def precisao_nao_cai(baseline: Baseline, atual: Medida) -> list[str]:
 
 
 def extrair_arestas_do_corpus(registros: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Extrai todas as arestas esperadas de uma lista de registros do corpus."""
+    """Extrai as arestas esperadas de uma lista de registros do corpus.
+
+    Ficam de fora as arestas com ``pendente`` (``Q2``, ``Q3``, ``revisar-offset``) e as
+    negativas (``alvo`` vazio, a armadilha "não liga"): negativa não é aresta esperada; se a
+    regra ligar ali, a aresta extraída não está no esperado e conta como falso positivo.
+    """
     arestas = []
     for reg in registros:
         for _regra, lista in reg.get("esperado", {}).items():
             for aresta in lista:
+                if aresta.get("pendente") or not aresta.get("alvo"):
+                    continue
                 arestas.append(aresta)
     return arestas
 
