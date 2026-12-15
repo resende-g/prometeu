@@ -4,7 +4,8 @@ Ids (arquitetura 4.2): ``julgado-<tribunal>-<classe>[-<classe>...]-<número>`` e
 tribunal como ``orgao-<sigla canônica em minúsculas>`` (``orgao-stf``, ``orgao-stj``...).
 **O id do nó órgão é, de propósito, o mesmo que a regra de órgãos (G6) gera para a mesma
 sigla**: as duas regras emitem o nó e o indexador funde por id. Por isso a sigla aqui é a
-canônica da tabela de órgãos e o título do nó é só a sigla.
+canônica da tabela de órgãos e o nó (título e atributos) é montado pela mesma função da G6
+(``no_do_tribunal``), sem duplicar a tabela.
 
 Decisões onde a arquitetura não fixa (na dúvida, não liga):
 
@@ -43,6 +44,7 @@ from dataclasses import dataclass
 from prometeu.graph.modelo import Aresta, LimitesIndice, No, NotaLida, TipoAresta, TipoNo
 from prometeu.graph.regras._base import Extracao
 from prometeu.graph.regras._comum import evidencia, ids_dos_trechos, limitar, ordem_dos_trechos
+from prometeu.graph.regras.orgaos import no_do_tribunal
 
 _TRIBUNAIS = "STF|STJ|TST|TSE|STM"
 _FIM_DE_PALAVRA = r"(?![A-Za-z0-9])"
@@ -169,7 +171,8 @@ class RegraJulgados:
         arestas: list[Aresta] = []
         for ancora, a in mantidas:
             sigla = a.tribunal
-            id_orgao = f"orgao-{sigla.lower()}"
+            no_orgao = no_do_tribunal(sigla)
+            id_orgao = no_orgao.id
             id_julgado = f"julgado-{sigla.lower()}-{a.classes}-{a.numero}"
             nos.setdefault(
                 id_julgado,
@@ -182,7 +185,7 @@ class RegraJulgados:
                     {"tribunal": sigla, "numero": a.numero},
                 ),
             )
-            nos.setdefault(id_orgao, No(id_orgao, TipoNo.ORGAO, sigla, None, None, {}))
+            nos.setdefault(id_orgao, no_orgao)
             ev = evidencia(nota, ids[ancora], a.inicio, a.fim, self.nome, self.versao)
             arestas.append(Aresta(ids[ancora], id_julgado, TipoAresta.CITA, ev))
             arestas.append(Aresta(id_julgado, id_orgao, TipoAresta.JULGADO_POR, ev))

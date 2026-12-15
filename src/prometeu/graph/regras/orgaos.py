@@ -53,6 +53,16 @@ _ORGAO = re.compile(r"(?<![\w-])(?:" + "|".join(re.escape(f) for f in _FORMAS) +
 _FIM_DE_FRASE = re.compile(r"[.;!?\n]")
 
 
+def no_do_orgao(orgao: Orgao) -> No:
+    """O nó de um órgão da tabela; é o único construtor (a regra de julgados também o usa)."""
+    return No(orgao.id, TipoNo.ORGAO, orgao.titulo, None, None, {})
+
+
+def no_do_tribunal(sigla: str) -> No:
+    """O nó do órgão cuja sigla canônica é ``sigla`` (precisa estar na tabela fechada)."""
+    return no_do_orgao(_POR_SIGLA[sigla])
+
+
 def _orgao_da_forma(forma: str) -> Orgao:
     return _POR_FORMA.get(forma) or _POR_FORMA[forma.replace("-", "")]
 
@@ -78,7 +88,7 @@ class RegraOrgaos:
             for achado, orgao in (
                 a for a in achados if not self._repete_a_sigla(texto, a, achados)
             ):
-                no = No(orgao.id, TipoNo.ORGAO, orgao.titulo, None, None, {})
+                no = no_do_orgao(orgao)
                 aresta = Aresta(
                     ids[trecho.ancora],
                     orgao.id,
