@@ -121,3 +121,113 @@ exige login; o run do commit de fechamento é a evidência final.
   unic-*). Os alertas da `main` somem quando esta branch for integrada.
 - **Windows:** o prazo é cooperativo e o `export` não é interrompível; a publicação sem
   `dir_fd` tem corrida de substituição do diretório declarada (ver `SECURITY.md`).
+
+---
+
+# Gate G — grafo (branch `feat/grafo-sinapses`, versão 0.2.1)
+
+Estado: **concluído** no código e nos testes locais (Windows e Linux), com o e2e G14
+fechando a cadeia G0–G13. Falta o CI hospedado nos três sistemas, que só roda no PR, e o
+smoke manual das notas de entidade no Obsidian. A versão continua 0.2.1: a 0.3.0 só sai com
+os gates G, H e I.
+
+O que existe: `prometeu index` (incremental, `--rebuild`, `--watch`) sobre um índice SQLite
+com FTS5 em `.prometeu/indice.sqlite` (fora do git), as regras de normas, julgados, órgãos,
+obras, pessoas, tags, links e URLs, as notas de entidade nas cinco pastas
+(`normas`, `julgados`, `orgaos`, `obras`, `pessoas`) e as consultas somente leitura em
+`src/prometeu/graph/consultas.py` (`ConsultasGrafo`).
+
+## Evidência medida (2026-12-15, versão 0.2.1)
+
+| Verificação | Contagem | Resultado |
+| --- | --- | --- |
+| Windows 11 / Python 3.13.17 (`.venv-win`), `pytest -q` | 2687 passam, 0 falhas, 43 pulados, 1 desmarcado, 192 xfailed, 0 xpassed | Passou |
+| Linux (WSL Ubuntu, cópia fora de `/mnt/c`) / Python 3.14.4, `pytest -q` | 2711 passam, 0 falhas, 21 pulados, 191 xfailed, 0 xpassed | Passou |
+| e2e `tests/integration/test_grafo_e2e.py`, Windows e Linux | 2 de 2 passam (Windows ~4 s; Linux ~2,5 s) | Passou |
+| ruff 0.16.6 (`check` e `format --check`) e mypy 2.3.1 `--strict`, Windows | 206 arquivos formatados, 0 achados; 72 arquivos de `src`, 0 erros | Passou |
+| ruff e mypy, Linux | 0 achados; 72 arquivos de `src`, 0 erros | Passou |
+| Diferença para a base do e2e (Windows 2667 / Linux 2689) | +2 testes do e2e e +7 dos `xfail` do gate G liberados (G14-r1); xfailed 199 → 192 (Windows) e 198 → 191 (Linux) | Esperado |
+| GitHub Actions (ubuntu, macos, windows × Python 3.11–3.13) | não executado nesta branch | Pendente (confirmar no PR) |
+| Smoke test das notas de entidade no Obsidian | não executado | Pendente (verificação manual) |
+
+O desmarcado (1) é o teste cujo identificador passa de 30.000 caracteres e que o
+`conftest.py` tira da coleta no Windows; ele já era desmarcado antes do G14.
+
+## O que o e2e (G14) prova
+
+`tests/integration/test_grafo_e2e.py` gera um PDF, um EPUB e um DOCX com os geradores de
+`tests/support/` (lei com artigo, REsp, súmula com tribunal, órgão, obra com ISBN válido,
+autor, URL), escreve duas notas do usuário (wikilink e tag no frontmatter) e roda a CLI
+de verdade, em subprocessos (`python -m prometeu ingest` e depois `index`), com a rede
+bloqueada por um `sitecustomize` também nos processos filhos:
+
+- **`test_ingestao_indice_consultas`**: códigos de saída 0 e `stderr` vazio; o índice nasce em
+  `.prometeu/indice.sqlite`; as notas de entidade criadas pelo `index` ficam só nas cinco pastas
+  (uma por entidade citada; tag e URL não têm nota); `buscar`, `ler_nota`, `vizinhanca`,
+  `caminho` (entre documentos, passando pela norma, e entre as duas notas do usuário pelo
+  wikilink), `relacionados`, `listar_entidades`, `listar_tags` e `estatisticas` encontram o
+  que foi citado; toda aresta fora da estrutura tem arquivo, trecho, posição e regra, e o
+  trecho citado confere com o texto da nota (`art. 7º da Lei 13.709/2018`,
+  `REsp 1.234.567/SP`, `Súmula 123 do STJ`, `ISBN 978-85-472-0123-4`); nenhuma palavra-canário
+  dos documentos aparece em `stdout`/`stderr`; o log de tentativas de rede fica vazio.
+- **`test_reindexar_sem_mudanca_edicao_pontual_e_rebuild_equivalente`**: reindexar sem mudança
+  não reescreve nada (mtime de toda nota igual, 0 novos, 0 alterados, dump canônico igual);
+  editar uma nota do usuário altera só ela (1 alterado, o sha256 muda só nela, nenhuma nota
+  de entidade é tocada); `--rebuild` dá o mesmo dump canônico (`tests/support/grafo_dump.py`)
+  e não toca nas notas.
+
+O e2e não revelou bug em `src/`: a cadeia G0–G13 já estava completa. Por isso o teste novo não
+falhou por falta de código; a primeira execução falhou só por erro do próprio teste (uma busca
+devolvia primeiro o nó de entidade da súmula, e não o trecho), corrigido no mesmo arquivo.
+
+## Checklist de aceite
+
+- [x] e2e ingestão → índice → consultas com arquivos gerados, pela CLI, sem rede
+  (`tests/integration/test_grafo_e2e.py`).
+- [x] Índice incremental igual ao do zero (`--rebuild`), sem reescrever nota sem mudança e com
+  proteção da edição do usuário nas notas de entidade (G10, G11 e este e2e).
+- [x] WAL e trava do índice passam no Windows e no Linux localmente
+  (`test_seg_corrida_indice.py`, `test_cli_index.py` e o e2e).
+- [x] Baseline de precisão e cobertura das regras versionado
+  (`tests/fixtures/grafo/baseline.json`, commit `6d55be9`).
+- [x] Nenhum documento real no repositório; documentos do e2e gerados em `tmp_path`.
+- [x] Seção do gate G em `docs/execution-status.md` (esta).
+- [ ] `ruff`, `mypy` e `pytest` verdes nos três sistemas **no CI** (só no PR).
+- [x] `docs/design/arquitetura.md` consolidado: seção "Consolidação do gate G (2026-12-15)"
+  no fim do documento (G14-r1).
+- [x] Nenhum `xfail` do gate G em `tests/security` (`grep 'reason="gate G'` sai vazio): 0
+  restantes (G14-r1, ver abaixo).
+- [ ] Notas de entidade abertas no Obsidian (verificação manual).
+
+## `xfail` de segurança que continuam
+
+Gate G: **0**. A G14-r1 liberou os 7 casos que restavam:
+
+- 6 de `test_seg_sql_injecao.py` (`buscar`, ids malformados e filtros livres, 2 payloads cada):
+  a falha era do próprio teste, cujo traço do SQLite captura também a conexão `:memory:` com
+  que o store calcula a assinatura esperada do esquema (DDL em memória, uma vez por processo)
+  e as sub-consultas internas do FTS5 (relatadas como `-- <SQL>`). O traço agora observa só
+  as conexões do leitor ao arquivo do índice e lê o SQL após o prefixo `--`; todas as
+  asserções ficaram. O código de produção não mudou (nem a forma de abrir a conexão).
+- 1 de `test_seg_indice_hostil.py::test_leitor_nao_dispara_gatilho_de_indice_adulterado`: o
+  leitor continua recusando índice com objeto de esquema inesperado (política do indexador; o
+  índice é derivado e `prometeu index --rebuild` o refaz). O teste afirma `INDEX_CORRUPT`
+  (saída 8), os bytes do arquivo iguais e que o efeito do gatilho nunca acontece.
+
+O caso `test_seg_limites_consulta.py::test_mcp_devolve_isError_com_codigo_QUERY_TIMEOUT`
+continua `xfail(strict=True)`, agora com o motivo do gate H (H3: erros do MCP viram `isError`).
+
+| Casos | Tarefa | Por que continuam |
+| ---: | --- | --- |
+| 36 | H (H2: 8, H3: 7, H3/H4: 2, H3/H4/H5: 1, H6: 3, H7: 13, H7/H8: 1, H8: 1) | MCP ainda não existe. |
+| 156 | I (I5: 69, I5/I7: 28, I5/I11: 8, I6: 11, I7: 34, I9: 6) | Servidor web e anexos ainda não existem. |
+
+Contagem por gate (`pytest -rx` em `tests/security`, Windows): G 0, H 36, I 156, total 192.
+
+## Pendências
+
+- **CI hospedado** (ubuntu, macos e windows × 3.11–3.13) a confirmar no PR; o plano exige o
+  gate G verde nos três sistemas antes do merge na `main`.
+- **Smoke manual no Obsidian** das notas de entidade (`## Citado em`, aliases e links entre
+  as cinco pastas).
+- **Revisão da branch inteira** pelo Kimi no fechamento (plano, seção 0).

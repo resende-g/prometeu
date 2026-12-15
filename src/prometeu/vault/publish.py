@@ -414,7 +414,14 @@ def _decide(existing: bytes | None, note: NotaMarkdown, force: bool) -> _Plan:
             _EDITED, "A nota existente não tem frontmatter legível; nada foi sobrescrito."
         ) from None
     new_meta, new_body = frontmatter.parse(note.text)
-    if _nested(header.data, "origem", "sha256") != _nested(new_meta, "origem", "sha256"):
+    generic = new_meta.get("tipo") != "documento"  # nota de entidade: identificada pelo id
+    if generic:
+        collides = header.data.get("tipo") != new_meta.get("tipo") or header.data.get(
+            "id"
+        ) != new_meta.get("id")
+    else:
+        collides = _nested(header.data, "origem", "sha256") != _nested(new_meta, "origem", "sha256")
+    if collides:
         raise _conflict(
             _COLLISION, "Outro documento já usa este identificador de nota; nada foi sobrescrito."
         )
@@ -426,9 +433,12 @@ def _decide(existing: bytes | None, note: NotaMarkdown, force: bool) -> _Plan:
         raise _conflict(
             _EDITED, "A parte gerada da nota foi editada; use --force para regenerá-la."
         )
-    same_version = _nested(header.data, "conversor", "versao") == _nested(
-        new_meta, "conversor", "versao"
-    )
+    if generic:
+        same_version = header.data.get("gerado_sha256") == new_meta.get("gerado_sha256")
+    else:
+        same_version = _nested(header.data, "conversor", "versao") == _nested(
+            new_meta, "conversor", "versao"
+        )
     if intact and same_version:
         return _Plan(PublishStatus.UNCHANGED, existing, existing)
     cut = header.body.find(_MARKER)
@@ -642,11 +652,31 @@ def publish_document(
 ) -> PublishOutcome:
     """Publica ``note`` em ``prometeu/documentos/``; ``attachments_dir`` é a pasta de
     preparo dos anexos citados (``None`` não publica anexos)."""
-    path = layout.note_path("documentos", note.filename)  # valida o nome e o caminho
-    relative = Path(ROOT_FOLDER) / "documentos" / note.filename
+    return publish_note(layout, "documentos", note, attachments_dir, force=force)
+
+
+def publish_note(
+    layout: VaultLayout,
+    folder: str,
+    note: NotaMarkdown,
+    attachments_dir: Path | None = None,
+    *,
+    force: bool = False,
+) -> PublishOutcome:
+    """Publica ``note`` em ``prometeu/<folder>/`` com todas as garantias do módulo.
+
+    ``folder`` é uma das pastas de ``VaultLayout`` (``documentos``, ``normas``...); quem
+    chama decide quais lhe cabem (o indexador só usa as cinco de entidade). Uma nota de
+    ``tipo: documento`` é decidida como sempre (mesma origem e mesma versão do conversor).
+    Qualquer outro ``tipo`` (nota de entidade, gerada pelo indexador) é identificado pelo
+    ``id``: outro ``id`` no mesmo nome é ``VAULT_ID_COLLISION`` e a nota só é reescrita se o
+    ``gerado_sha256`` novo for diferente (a nota gerada não carrega versão do conversor).
+    """
+    path = layout.note_path(folder, note.filename)  # valida a pasta, o nome e o caminho
+    relative = Path(ROOT_FOLDER) / folder / note.filename
     _ensure_fits([path, *_longest_paths(layout, note, path)])
     try:
-        return _publish(layout, note, attachments_dir, force, relative)
+        return _publish(layout, folder, note, attachments_dir, force, relative)
     except OSError as error:
         if _is_too_long(error):
             raise _too_long() from error
@@ -655,6 +685,7 @@ def publish_document(
 
 def _publish(
     layout: VaultLayout,
+    subfolder: str,
     note: NotaMarkdown,
     staging: Path | None,
     force: bool,
@@ -662,7 +693,7 @@ def _publish(
 ) -> PublishOutcome:
     name = note.filename
     backups: list[Path] = []
-    with _pinned(layout, ROOT_FOLDER, "documentos") as folder:
+    with _pinned(layout, ROOT_FOLDER, subfolder) as folder:
         plan = _decide(folder.read(name), note, force)
         if staging is not None:
             _check_attachments(layout, note, staging)  # antes de qualquer escrita
@@ -770,4 +801,4 @@ def _commit(
         index.discard(held)
 
 
-__all__ = ["PublishOutcome", "PublishStatus", "publish_document"]
+__all__ = ["PublishOutcome", "PublishStatus", "publish_document", "publish_note"]

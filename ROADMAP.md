@@ -8,7 +8,7 @@ Porta de entrada curta. O plano detalhado, tarefa por tarefa e com o teste que f
 |---|---|---|
 | A–E | Conversão de PDF textual em EPUB 3 (MVP) | Concluído em 2026-09-11; `v0.1.0` |
 | F | Ingestão de PDF, EPUB e DOCX como Markdown com proveniência no vault | Concluído em 2026-12-13; versão 0.2.1 na `main` |
-| G | Grafo determinístico: SQLite + FTS5, regras, indexador, consultas, `prometeu index` | Em andamento: G0–G10 e G12 na `main`; faltam G11, G13 e G14 |
+| G | Grafo determinístico: SQLite + FTS5, regras, indexador, consultas, `prometeu index` | Feito no PR #18, aguardando merge: G0–G14 (G0–G10 e G12 já estavam na `main`) |
 | H | Servidor MCP somente leitura (stdio) | Planejado; começa depois do G |
 | I | Interface web local (`127.0.0.1`), grafo navegável | Planejado; começa depois do G, pode andar junto com o H |
 
@@ -23,10 +23,10 @@ Os gates G, H e I fechados, integrados na `main`, formam a versão 0.3.0 (plano,
 - [x] G4–G8 regras de normas, julgados, órgãos, obras e pessoas
 - [x] G9 store SQLite + FTS5
 - [x] G10 indexação incremental
-- [ ] G11 notas de entidade
+- [x] G11 notas de entidade
 - [x] G12 consultas
-- [ ] G13 comando `prometeu index`
-- [ ] G14 fechamento ponta a ponta, CI nos três sistemas
+- [x] G13 comando `prometeu index`
+- [x] G14 fechamento ponta a ponta; CI nos três sistemas nos checks do PR #18 (aguardando)
 
 **Conclusão:** ingestão → índice → consultas sobre arquivos gerados, CI verde em Linux, macOS e Windows, `docs/execution-status.md` atualizado.
 

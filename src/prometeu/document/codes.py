@@ -82,5 +82,8 @@ NEW_WARNING_CODES: frozenset[str] = frozenset(
         "INDEX_FILE_CHANGED",
         "INDEX_ID_DUPLICATE",
         "LINK_TARGET_AMBIGUOUS",
+        # notas de entidade (gate G, G11): arquitetura, seções 5 passo 8, 8 e P8
+        "INDEX_ENTITY_NOTE_EDITED",
+        "INDEX_ENTITY_ORPHAN",
     }
 )

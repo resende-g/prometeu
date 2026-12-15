@@ -124,7 +124,7 @@ def test_sem_mudanca_nao_reescreve(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     segunda = indexar_vault(vault)
 
     assert (segunda.novos, segunda.alterados, segunda.removidos) == (0, 0, 0)
-    assert segunda.inalterados == 3
+    assert segunda.inalterados == 5  # 3 notas + as 2 notas de entidade do passo 8 (G11)
     assert list(segunda) == []
     assert escritas == []  # nenhuma transação aberta: nada reescrito
     assert _geracao(vault) == geracao
@@ -239,7 +239,7 @@ def test_edicao_refaz_so_a_nota_editada(tmp_path: Path) -> None:
     resultado = indexar_vault(vault)
 
     assert (resultado.novos, resultado.alterados, resultado.removidos) == (0, 1, 0)
-    assert resultado.inalterados == 1
+    assert resultado.inalterados == 3  # o outro documento e as 2 notas de entidade (G11)
     assert _sql(vault, "SELECT titulo FROM nos WHERE id = 'doc-aaaaaaaa'") == [
         ("Primeira editada",)
     ]
@@ -285,7 +285,8 @@ def test_remocao_apaga_o_derivado_e_as_entidades_orfas(tmp_path: Path) -> None:
     resultado = indexar_vault(vault)
 
     assert (resultado.novos, resultado.alterados, resultado.removidos) == (0, 0, 1)
-    assert _ids_documentos(vault) == ["doc-bbbbbbbb"]
+    # as notas de entidade (órfãs, nunca apagadas: P8) também são notas do índice (G11)
+    assert [i for i in _ids_documentos(vault) if i.startswith("doc-")] == ["doc-bbbbbbbb"]
     assert _sql(vault, "SELECT COUNT(*) FROM nos WHERE tipo = 'norma'")[0][0] == 0  # órfã
     assert _sql(vault, "SELECT COUNT(*) FROM sinapses WHERE origem = 'doc-aaaaaaaa'")[0][0] == 0
     assert _sql(vault, "SELECT COUNT(*) FROM arestas WHERE origem LIKE 'doc-aaaaaaaa%'")[0][0] == 0
@@ -352,8 +353,10 @@ def test_nota_que_deixa_de_ser_valida_perde_o_derivado_antigo(tmp_path: Path) ->
     nota.write_bytes(b"---\nprometeu: 1\nsem fechamento do frontmatter\n")
     resultado = indexar_vault(vault)
 
-    assert _codigos(resultado) == ["INDEX_NOTE_SKIPPED"]
-    assert _ids_documentos(vault) == ["doc-bbbbbbbb"]  # fora do índice até ser corrigida
+    # + o aviso do passo 8: as duas entidades da nota perdida ficaram órfãs (G11, P8)
+    assert _codigos(resultado) == ["INDEX_NOTE_SKIPPED", "INDEX_ENTITY_ORPHAN"]
+    docs = [i for i in _ids_documentos(vault) if i.startswith("doc-")]
+    assert docs == ["doc-bbbbbbbb"]  # fora do índice até ser corrigida
     assert _sql(vault, "SELECT COUNT(*) FROM nos WHERE tipo = 'norma'")[0][0] == 0
     assert _sql(vault, "SELECT COUNT(*) FROM sinapses WHERE origem = 'doc-aaaaaaaa'")[0][0] == 0
     _sem_pontas_soltas(vault)
@@ -775,12 +778,18 @@ def test_nota_de_entidade_nao_toma_o_id_da_entidade(tmp_path: Path) -> None:
 
     resultado = indexar_vault(vault)
 
-    assert _codigos(resultado) == []
+    # a nota sem `gerado_sha256` não é "gerada": o passo 8 não a reescreve e avisa (G11)
+    assert _codigos(resultado) == ["INDEX_ENTITY_NOTE_EDITED"]
     assert _sql(vault, "SELECT tipo FROM nos WHERE id = 'norma-lei-13709-2018-art-7'") == [
         ("norma",)
     ]  # o id da entidade continua sendo da entidade
-    assert _sql(vault, "SELECT origem FROM arquivos WHERE caminho LIKE 'prometeu/normas/%'") == [
-        ("entidade",)
+    assert _sql(  # a nota do usuário segue como estava; a da norma-mãe é gerada (G11)
+        vault,
+        "SELECT caminho, origem FROM arquivos WHERE caminho LIKE 'prometeu/normas/%' "
+        "ORDER BY caminho",
+    ) == [
+        ("prometeu/normas/lei-13709-2018-art-7.md", "entidade"),
+        ("prometeu/normas/lei-13709-2018.md", "entidade"),
     ]
     _sem_pontas_soltas(vault)
 
@@ -805,7 +814,16 @@ def test_nota_gravada_pelo_proprio_indexador_nunca_fica_no_vault(tmp_path: Path)
         for p in vault.rglob("*")
         if p.is_file() and ".prometeu" not in p.parts
     )
-    assert depois == antes  # o indexador só escreve em .prometeu/
+    # o indexador só escreve em .prometeu/ e nas notas de entidade (G11): o que já existia
+    # fica como estava e o que apareceu está nas 5 pastas de entidade
+    assert [linha for linha in depois if linha in antes] == antes
+    novas = [linha[0] for linha in depois if linha not in antes]
+    assert novas and all(
+        caminho.startswith(
+            tuple(f"prometeu/{p}/" for p in ("normas", "julgados", "orgaos", "obras", "pessoas"))
+        )
+        for caminho in novas
+    )
 
 
 def test_vault_inexistente_e_recusado(tmp_path: Path) -> None:

@@ -2,6 +2,19 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [2026-12-15] — Gate G: notas de entidade, prometeu index e ponta a ponta
+
+PR #18, commits de `aed3889` a `5cca560`, aguardando merge.
+
+### Adicionado
+- G11: notas de entidade (normas, julgados, órgãos, obras e pessoas) em `prometeu/`, com seção "Citado em", proteção por hash da edição do usuário e aviso `INDEX_ENTITY_NOTE_EDITED` (`aed3889`, `graph/entidades.py`).
+- G13: comando `prometeu index --vault <vault>`, com `--rebuild` (refaz o índice do zero) e `--watch` (reindexa o que muda; `--intervalo` de 1 a 60 s, padrão 2) (`2b7ecc1`, `cli/index.py`).
+- G14: teste ponta a ponta ingestão → índice → consultas, pela CLI, com PDF, EPUB e DOCX gerados pelo próprio teste e rede bloqueada (`5319b07`, `tests/integration/test_grafo_e2e.py`).
+
+### Alterado
+- Correções da revisão de segurança: leitura do título de nota órfã de entidade com pasta fixada e checagem do arquivo antes e depois da leitura; "Citado em" com `LIMIT` e total no SQL (`5d260a7`).
+- Xfail do gate G zerados, e a arquitetura do gate G consolidada em `docs/design/arquitetura.md`. O caso de timeout via MCP segue `xfail`, com motivo do gate H (`5cca560`).
+
 ## [2026-12-15] — Estado depois do PR #15 e ajustes da identidade
 
 ### Alterado
