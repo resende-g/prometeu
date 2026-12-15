@@ -108,19 +108,62 @@ FONTE = {
     "U": "#...#|#...#|#...#|#...#|#...#|#...#|.###.",
     "V": "#...#|#...#|#...#|#...#|#...#|.#.#.|..#..",
     "W": "#...#|#...#|#...#|#.#.#|#.#.#|##.##|#...#",
+    "Q": ".###.|#...#|#...#|#...#|#.#.#|#..#.|.##.#",
+    "Y": "#...#|#...#|.#.#.|..#..|..#..|..#..|..#..",
+    "·": ".....|.....|.....|..#..|.....|.....|.....",
     " ": ".....|.....|.....|.....|.....|.....|.....",
 }
 
+# Diacríticos como blocos próprios, acima (3 linhas: 2 do sinal + 1 de folga) ou abaixo da letra.
+# Em blocos o acento continua visível quando o GitHub reduz a imagem; num <text> pequeno ele
+# vira 1 px e some no antialiasing (era o "SUA MAQUINA" do diagrama em telas estreitas).
+SINAIS_ACIMA = {
+    "agudo": ("...#.", "..#..", "....."),
+    "grave": (".#...", "..#..", "....."),
+    "circunflexo": ("..#..", ".#.#.", "....."),
+    "til": (".##.#", "#..#.", "....."),
+}
+CEDILHA = ("..#..", ".##..")
+VAZIO_ACIMA = (".....", ".....", ".....")
+VAZIO_ABAIXO = (".....", ".....")
+DIACRITICOS = {
+    "Á": ("A", "agudo"),
+    "À": ("A", "grave"),
+    "Â": ("A", "circunflexo"),
+    "Ã": ("A", "til"),
+    "É": ("E", "agudo"),
+    "Ê": ("E", "circunflexo"),
+    "Í": ("I", "agudo"),
+    "Ó": ("O", "agudo"),
+    "Ô": ("O", "circunflexo"),
+    "Õ": ("O", "til"),
+    "Ú": ("U", "agudo"),
+    "Ç": ("C", "cedilha"),
+}
+
+
+def glifo_completo(ch: str) -> list[str]:
+    """As 12 linhas de um caractere: 3 acima (acento), 7 da letra, 2 abaixo (cedilha)."""
+    base, sinal = DIACRITICOS.get(ch, (ch, ""))
+    if base not in FONTE:
+        raise ValueError(f"caractere sem glifo em blocos: {ch!r}")
+    acima = SINAIS_ACIMA.get(sinal, VAZIO_ACIMA)
+    abaixo = CEDILHA if sinal == "cedilha" else VAZIO_ABAIXO
+    return [*acima, *FONTE[base].split("|"), *abaixo]
+
 
 def texto_blocos(texto: str, x: float, y: float, bloco: float, cor: str) -> tuple[str, float]:
-    """Desenha o texto em blocos 5 × 7. Devolve (svg, largura)."""
-    linhas = [""] * 7
+    """Desenha o texto em blocos 5 × 7, com acentos acima e cedilha abaixo. Devolve (svg, largura).
+
+    `y` é o topo das maiúsculas; acentos ocupam até 3 blocos acima e a cedilha 2 abaixo.
+    """
+    linhas = [""] * 12
     for i, ch in enumerate(texto):
-        glifo = FONTE[ch].split("|")
+        glifo = glifo_completo(ch)
         sep = "." if i < len(texto) - 1 else ""
-        for r in range(7):
+        for r in range(12):
             linhas[r] += glifo[r] + sep
-    d = caminho_blocos(linhas, "#", bloco, x, y)
+    d = caminho_blocos(linhas, "#", bloco, x, y - 3 * bloco)
     return f"<path fill='{cor}' d='{d}'/>", len(linhas[0]) * bloco
 
 
@@ -742,6 +785,8 @@ def seta(d: str, tracejada: bool = False) -> str:
 
 def gerar_arquitetura() -> str:
     w, h = 960, 640
+    # Faixa da fronteira em blocos: legível e com o acento de MÁQUINA em qualquer escala.
+    faixa, faixa_w = texto_blocos("SUA MÁQUINA · NADA SAI DAQUI", 64, 23.5, 2.6, OFFWHITE)
     p = [
         f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='{w}' height='{h}' "
         "role='img' aria-labelledby='t d'>",
@@ -763,10 +808,9 @@ def gerar_arquitetura() -> str:
         # fronteira: a máquina do usuário
         f"<rect x='20' y='34' width='920' height='536' rx='16' fill='none' stroke='{RED}' "
         "stroke-width='1.5' stroke-dasharray='8 6'/>",
-        f"<rect x='34' y='22' width='350' height='24' fill='{BLACK}'/>",
-        f"<rect x='44' y='29' width='10' height='10' fill='{RED}'/>",
-        f"<text x='62' y='39' font-family=\"{MONO}\" font-size='13' font-weight='700' "
-        f"fill='{OFFWHITE}' letter-spacing='1'>SUA MÁQUINA · NADA SAI DAQUI</text>",
+        f"<rect x='34' y='12' width='{num(faixa_w + 46)}' height='40' fill='{BLACK}'/>",
+        f"<rect x='44' y='27' width='10' height='10' fill='{RED}'/>",
+        faixa,
         f"<text x='920' y='58' text-anchor='end' font-family=\"{MONO}\" font-size='12' "
         f"fill='{SILVER_IND}'>sem rede · sem telemetria · sem conta</text>",
         # ligações

@@ -14,3 +14,11 @@ Contribuições intencionais ao código original seguem Apache-2.0 (LICENSE).
 
 Nenhuma publicação ou push faz parte da execução local atual. A matriz de CI não
 é evidência de execução remota bem-sucedida.
+
+## Estado dos gates
+
+Todo PR que muda o estado de um gate (uma tarefa concluída, um gate fechado, um merge
+que traz trabalho de outra branch) atualiza, no mesmo PR, `STATUS.md` (estado,
+evidência e run de CI), `ROADMAP.md` (tarefas marcadas) e `CHANGELOG.md` (entrada
+datada). Os registros detalhados em `docs/execution-status.md` e `docs/gates.md`
+continuam sendo atualizados no fechamento de cada gate.

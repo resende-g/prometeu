@@ -2,6 +2,17 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [2026-12-15] — Estado depois do PR #15 e ajustes da identidade
+
+### Alterado
+- `README.md`, `STATUS.md`, `ROADMAP.md` e `ARCHITECTURE.md`: G4–G8, G10 e G12 passam a constar na `main`; continuam pendentes G11, G13 e G14, o MCP e a interface.
+- `ROADMAP.md`: o MCP tem oito ferramentas somente leitura (faltava `estatisticas`), mais `ingerir`, desligada por padrão.
+- `README.md`: instalação e desenvolvimento também em PowerShell.
+- Diagrama da arquitetura: a faixa "SUA MÁQUINA · NADA SAI DAQUI" passa a ser desenhada em blocos; em `<text>` pequeno o acento sumia quando o GitHub reduzia a imagem. A fonte em blocos ganhou acentos e cedilha.
+
+### Adicionado
+- `CONTRIBUTING.md`: todo PR que muda o estado de um gate atualiza `STATUS.md`, `ROADMAP.md` e `CHANGELOG.md` no mesmo PR.
+
 ## [2026-12-15] — Identidade visual e README no padrão do d-BMO
 
 ### Alterado
@@ -11,6 +22,20 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - `docs/brand/`: diretrizes da marca, design tokens (os mesmos do d-BMO, com contraste medido), especificação do herói, diretrizes de interface e a proposta, não aprovada, de levar a identidade escura para a interface web.
 - `docs/brand/gerar_svgs_readme.py`: gera `readme-hero.svg`, `readme-arquitetura.svg` e `prometeu-marca.svg` só com a biblioteca padrão, sem rede e de forma determinística.
 - `STATUS.md`, `ROADMAP.md`, `ARCHITECTURE.md` e este `CHANGELOG.md` na raiz, como portas de entrada para os documentos detalhados.
+
+## [2026-12-15] — Regras de entidades, indexador e consultas na main
+
+Merge do PR #15 (`d7342ca`), commits de `ccbb8e6` a `83a3177`.
+
+### Adicionado
+- G4–G8: regras de normas (`ccbb8e6`), julgados (`8c5e973`), órgãos (`17fcff6`), obras (`6395425`) e pessoas (`15b4691`), integradas ao mapa de regras com o baseline do corpus (`6d55be9`).
+- G10: indexador incremental com trava, resolução de links e teste de equivalência com a indexação do zero (`b70f9dc`, `graph/indexer.py` e `graph/watch.py`).
+- G12: consultas somente leitura com FTS5 seguro, cursor e tetos (`83a3177`, `graph/consultas.py` e `graph/cursor.py`).
+- Corpus G1-r4 com ISBN válidos, normas canônicas e pessoas em referências (`4288459`).
+
+### Corrigido
+- Normas com id canônico pela tabela de siglas (`cf6edfc`).
+- Julgados usam a tabela de órgãos para o nó do tribunal (`4ef057b`).
 
 ## [2026-12-14] — Gate G começa: arquitetura, parser, regras e store
 
