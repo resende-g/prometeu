@@ -6,6 +6,7 @@ from pathlib import Path
 
 from prometeu.application.ingest import IngestPipeline
 from prometeu.application.pipeline import ConversionPipeline
+from prometeu.cli import index as index_command
 from prometeu.document.contracts import ConversionRequest
 from prometeu.document.ingest import IngestRequest, IngestResult, IngestStatus
 
@@ -62,7 +63,11 @@ def main(argv: list[str] | None = None) -> int:
         help="substitui a parte gerada de notas editadas à mão; "
         "a nota antiga vai antes para .prometeu/backup/",
     )
+    index_command.registrar(subcommands)
     args = parser.parse_args(argv)
+    if args.command == "index":
+        index_command.validar(parser, args)
+        return index_command.executar(args, _escape)
     if args.command == "ingest":
         outcome = IngestPipeline().run(
             IngestRequest(tuple(args.input), args.vault, force=args.force)
