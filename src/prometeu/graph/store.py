@@ -118,6 +118,47 @@ CREATE TABLE diagnosticos (
 """
 
 _ERROS_DE_ARQUIVO_INVALIDO: Final = frozenset({sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB})
+
+# "Citado em" de uma entidade (passo 8), tudo no SQL para o teto valer antes do Python. Três
+# parâmetros: o id da entidade como destino, como origem e o ``LIMIT`` (negativo = sem teto).
+# ``unicas``: um item por trecho (``<doc>#<âncora>``, o caminho menor se houver dois), sem
+# trecho vazio ou sem documento. ``ordenadas``: a ordem de ``entidades._ordenadas`` (documento;
+# âncora ``<letras>-<número>`` por letras e número, as demais pelo texto, antes; caminho). A
+# última coluna é o total de itens antes do ``LIMIT`` (janela), para o "e mais N".
+_SQL_CITACOES: Final = """
+WITH brutas(caminho, trecho) AS (
+  SELECT a.caminho, r.trecho_origem FROM arestas AS r
+    JOIN arquivos AS a ON a.id = r.arquivo_id WHERE r.destino = ?
+  UNION ALL
+  SELECT a.caminho, r.trecho_origem FROM arestas AS r
+    JOIN arquivos AS a ON a.id = r.arquivo_id WHERE r.origem = ?),
+unicas(caminho, trecho) AS (
+  SELECT MIN(caminho), trecho FROM brutas
+  WHERE trecho <> '' AND substr(trecho, 1, 1) <> '#' GROUP BY trecho),
+partes AS (
+  SELECT caminho, trecho,
+    CASE WHEN instr(trecho, '#') = 0 THEN trecho
+         ELSE substr(trecho, 1, instr(trecho, '#') - 1) END AS doc,
+    CASE WHEN instr(trecho, '#') = 0 THEN ''
+         WHEN substr(trecho, instr(trecho, '#') + 1, 1) = '^'
+           THEN substr(trecho, instr(trecho, '#') + 2)
+         ELSE substr(trecho, instr(trecho, '#') + 1) END AS anc
+  FROM unicas),
+numeradas AS (
+  SELECT caminho, trecho, doc, anc, instr(anc, '-') AS h,
+    (instr(anc, '-') > 1 AND substr(anc, 1, instr(anc, '-') - 1) NOT GLOB '*[^a-z]*'
+     AND substr(anc, instr(anc, '-') + 1) <> ''
+     AND substr(anc, instr(anc, '-') + 1) NOT GLOB '*[^0-9]*') AS num
+  FROM partes),
+ordenadas AS (
+  SELECT caminho, trecho, doc,
+    CASE WHEN num THEN substr(anc, 1, h - 1) ELSE anc END AS k1,
+    CASE WHEN num THEN CAST(substr(anc, h + 1) AS INTEGER) ELSE -1 END AS k2,
+    anc AS k3
+  FROM numeradas)
+SELECT caminho, trecho, COUNT(*) OVER () FROM ordenadas
+ORDER BY doc, k1, k2, k3, caminho LIMIT ?
+"""
 _MASCARA_CODIGO_PRIMARIO: Final = 0xFF
 
 _MENSAGEM_CORROMPIDO: Final = (
@@ -821,19 +862,26 @@ class IndiceEscrita:
         ).fetchone()
         return None if linha is None else str(linha[0])
 
-    def citacoes_da_entidade(self, id_no: str) -> tuple[tuple[str, str], ...]:
-        """``(caminho da nota, trecho de origem)`` de cada ocorrência da entidade, sem repetir,
-        em ordem de caminho e trecho. O trecho tem a forma ``<doc>#^<âncora>``, ``<doc>#b-NNNN``
-        ou ``<doc>#@autores``."""
+    def citacoes_da_entidade(
+        self, id_no: str, limite: int | None = None
+    ) -> tuple[tuple[str, str], ...]:
+        """``(caminho da nota, trecho de origem)`` de cada ocorrência da entidade, sem repetir
+        (um item por trecho), na ordem da nota: documento, âncora (``p-9`` antes de ``p-10``)
+        e caminho. O trecho tem a forma ``<doc>#^<âncora>``, ``<doc>#b-NNNN`` ou
+        ``<doc>#@autores``.
+
+        Dedupe, ordem e ``limite`` são do SQL: só o teto vira objeto Python, por maior que
+        seja o número de arestas (``total_de_citacoes_da_entidade`` conta o que passou do teto).
+        """
         linhas = self._conexao.execute(
-            "SELECT a.caminho, r.trecho_origem FROM arestas AS r "
-            "JOIN arquivos AS a ON a.id = r.arquivo_id WHERE r.destino = ? "
-            "UNION SELECT a.caminho, r.trecho_origem FROM arestas AS r "
-            "JOIN arquivos AS a ON a.id = r.arquivo_id WHERE r.origem = ? "
-            "ORDER BY 1, 2",
-            (id_no, id_no),
+            _SQL_CITACOES, (id_no, id_no, -1 if limite is None else max(limite, 0))
         ).fetchall()
-        return tuple((str(caminho), str(trecho)) for caminho, trecho in linhas)
+        return tuple((str(caminho), str(trecho)) for caminho, trecho, _ in linhas)
+
+    def total_de_citacoes_da_entidade(self, id_no: str) -> int:
+        """Quantos itens ``citacoes_da_entidade`` devolveria sem ``limite``, sem materializá-los."""
+        linha = self._conexao.execute(_SQL_CITACOES, (id_no, id_no, 1)).fetchone()
+        return 0 if linha is None else int(linha[2])
 
     # --- invariantes e limpeza ---
 

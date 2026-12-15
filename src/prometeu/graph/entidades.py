@@ -54,10 +54,15 @@ from prometeu.markdown.exporter import (
     escape_text,
     normalize_text,
 )
-from prometeu.vault.layout import ROOT_FOLDER, VaultLayout, check_name
-from prometeu.vault.publish import PublishStatus, publish_note
+from prometeu.vault.layout import ROOT_FOLDER, VaultLayout, check_name, is_link
+from prometeu.vault.publish import PublishStatus, _pinned, publish_note
 
 logger = logging.getLogger(__name__)
+
+_BINARIO: Final = getattr(os, "O_BINARY", 0)
+_SEM_LINK: Final = getattr(os, "O_NOFOLLOW", 0)  # POSIX: nunca abre o link trocado
+_SEM_BLOQUEIO: Final = getattr(os, "O_NONBLOCK", 0)  # POSIX: um FIFO não trava a leitura
+_PEDACO: Final = 1024 * 1024
 
 PASTAS_ENTIDADE: Final = ("normas", "julgados", "orgaos", "obras", "pessoas")
 _PASTA_DO_TIPO: Final = {
@@ -138,6 +143,7 @@ class NotaDeEntidade(TypedDict):
     titulo: str
     citacoes: Sequence[Citacao]
     orfa: NotRequired[bool]  # sem nenhuma citação no índice (P8)
+    total: NotRequired[int]  # citações no índice quando ``citacoes`` veio cortada no teto
 
 
 @dataclass(frozen=True, slots=True)
@@ -210,15 +216,21 @@ def montar_nota_entidade(
     citacoes: Iterable[Citacao],
     *,
     max_citado_em: int = limites.MAX_CITADO_EM,
+    total_citacoes: int | None = None,
 ) -> NotaMarkdown:
     """Nota de entidade completa (frontmatter com ``gerado_sha256``, "Citado em", sentinela e
-    ``## Notas`` vazio). Mesma entrada → mesmos bytes. ``InputError`` se o id não vale."""
+    ``## Notas`` vazio). Mesma entrada → mesmos bytes. ``InputError`` se o id não vale.
+
+    ``total_citacoes`` é o número de citações que o índice tem quando ``citacoes`` já veio
+    cortada no teto: o "… e mais N" sai dele (se for menor que o recebido, vale o recebido).
+    """
     _, nome = destino_da_entidade(id_entidade)
     ordenadas = _ordenadas(citacoes)
     exibidas = ordenadas[:max_citado_em]
     secao = "\n".join(_item(c) for c in exibidas) if exibidas else _SEM_CITACAO
-    if len(ordenadas) > len(exibidas):
-        secao += f"\n\n… e mais {len(ordenadas) - len(exibidas)}"
+    total = max(len(ordenadas), total_citacoes or 0)
+    if total > len(exibidas):
+        secao += f"\n\n… e mais {total - len(exibidas)}"
     titulo_da_nota = _titulo_limpo(titulo, id_entidade)
     meta: dict[str, Any] = {
         "prometeu": FORMAT_VERSION,
@@ -306,6 +318,7 @@ def _publicar(
             dados["titulo"],
             () if orfa else dados["citacoes"],
             max_citado_em=max_citado_em,
+            total_citacoes=None if orfa else dados.get("total"),
         )
         saida = publish_note(layout, pasta_do_tipo, nota)
     except PrometeuError as erro:
@@ -363,15 +376,65 @@ def _citacao(caminho: str, trecho: str) -> Citacao | None:
     return Citacao(documento, caminho, resto.removeprefix("^") or None)
 
 
+def _identidade(info: os.stat_result) -> tuple[int, int]:
+    return (info.st_dev, info.st_ino)
+
+
+def _regular(info: os.stat_result | None) -> bool:
+    return info is not None and not is_link(info) and stat.S_ISREG(info.st_mode)
+
+
+def _ler_nota_fixada(layout: VaultLayout, pasta: str, nome: str, limite: int) -> bytes | None:
+    """Bytes da nota ``prometeu/<pasta>/<nome>`` ou ``None`` (não existe, não é arquivo regular,
+    virou link no meio do caminho, passa de ``limite`` ou é outra coisa depois da leitura).
+
+    A pasta é aberta uma vez, sem seguir link (``O_DIRECTORY | O_NOFOLLOW``; no Windows a
+    identidade dela é conferida a cada operação) e o arquivo é aberto por ela, sem seguir link
+    no POSIX. O descritor aberto é conferido com ``fstat`` (arquivo regular, mesma identidade
+    que o ``lstat`` de antes) e o ``lstat`` de depois da leitura tem de ser do mesmo arquivo:
+    uma troca por link ou por outro arquivo descarta o que foi lido. Nunca lê mais que
+    ``limite + 1`` bytes. (No Windows não há ``O_NOFOLLOW``: a conferência de identidade depois
+    da leitura é o que pega o link trocado.)
+    """
+    with _pinned(layout, ROOT_FOLDER, pasta) as fixada:
+        antes = fixada.lstat(nome)
+        if antes is None or not _regular(antes) or antes.st_size > limite:
+            return None
+        flags = os.O_RDONLY | _BINARIO | _SEM_LINK | _SEM_BLOQUEIO
+        try:
+            if fixada.fd is None:
+                descritor = os.open(fixada.path / nome, flags)
+            else:
+                descritor = os.open(nome, flags, dir_fd=fixada.fd)
+        except OSError:  # inclusive ELOOP: o link trocado no lugar da nota
+            return None
+        try:
+            aberto = os.fstat(descritor)
+            if not _regular(aberto) or _identidade(aberto) != _identidade(antes):
+                return None
+            pedacos: list[bytes] = []
+            lidos = 0
+            while pedaco := os.read(descritor, min(_PEDACO, limite + 1 - lidos)):
+                lidos += len(pedaco)
+                if lidos > limite:
+                    return None
+                pedacos.append(pedaco)
+            depois = fixada.lstat(nome)
+            if depois is None or not _regular(depois) or _identidade(depois) != _identidade(aberto):
+                return None
+            return b"".join(pedacos)
+        finally:
+            os.close(descritor)
+
+
 def _titulo_da_nota_existente(layout: VaultLayout, id_entidade: str) -> str | None:
     """Título da nota que já está no disco (a entidade órfã não tem mais nó no índice)."""
     try:
         pasta, nome = destino_da_entidade(id_entidade)
-        caminho = layout.note_path(pasta, nome)
-        info = os.lstat(caminho)
-        if not stat.S_ISREG(info.st_mode) or info.st_size > limites.MAX_NOTA_BYTES:
+        dados = _ler_nota_fixada(layout, pasta, nome, limites.MAX_NOTA_BYTES)
+        if dados is None:
             return None
-        texto = caminho.read_bytes().decode("utf-8")
+        texto = dados.decode("utf-8")
         cabecalho = frontmatter.parse_tolerant(texto.removeprefix("\ufeff").replace("\r\n", "\n"))
     except (PrometeuError, OSError, UnicodeDecodeError):
         return None
@@ -404,10 +467,14 @@ def gerar_notas_entidade(
                 "orfa": True,
             }
             continue
-        achadas = (_citacao(c, t) for c, t in indice.citacoes_da_entidade(id_entidade))
+        achadas = (
+            _citacao(c, t)
+            for c, t in indice.citacoes_da_entidade(id_entidade, limite=max_citado_em)
+        )
         notas[id_entidade] = {
             "titulo": titulo,
             "citacoes": [c for c in achadas if c is not None],
+            "total": indice.total_de_citacoes_da_entidade(id_entidade),
         }
     resultado = publicar_notas_entidade(layout, notas, max_citado_em=max_citado_em)
     logger.info(
