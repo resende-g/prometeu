@@ -141,7 +141,6 @@ class TestSqlInjecaoAST:
             achados += violacoes_sql(arquivo.read_text(encoding="utf-8"), arquivo.name)
         assert achados == []
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9/G12 a varredura inclui store e consultas")
     def test_a_varredura_cobre_store_e_consultas(self) -> None:
         nomes = {a.name for a in _RAIZ_GRAFO.rglob("*.py")}
         assert {"store.py", "consultas.py", "indexer.py"} <= nomes
@@ -243,7 +242,6 @@ class TestSqlInjecaoDinamica:
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, payload: str
     ) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.modelo import TipoNo
 
         db = tmp_path / "indice.sqlite"
@@ -316,7 +314,6 @@ class TestSqlInjecaoMCPWeb:
 class TestCodigoQueryNotFound:
     """``QUERY_NOT_FOUND``: id bem formado e sem nó (``InputError``; HTTP 404; MCP isError)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 QUERY_NOT_FOUND para id inexistente")
     def test_consultas_levantam_QUERY_NOT_FOUND(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 

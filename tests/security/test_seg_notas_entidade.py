@@ -106,7 +106,6 @@ class TestNotasEntidadeNomeValidado:
 class TestNotasEntidadeIdDuplicado:
     """Id duplicado entre notas (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G11 INDEX_ID_DUPLICATE para id duplicado")
     def test_dois_arquivos_mesmo_id_primeiro_fica_segundo_avisa(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -135,6 +134,7 @@ class TestNotasEntidadeEditadaNaoReescrita:
     @pytest.mark.xfail(strict=True, reason="gate G: G11 INDEX_ENTITY_NOTE_EDITED")
     def test_nota_entidade_editada_nao_reescrita_avisa(self, tmp_path: Path) -> None:
         from prometeu.graph.entidades import publicar_notas_entidade
+
         from prometeu.graph.indexer import indexar_vault
 
         vault = tmp_path / "vault"

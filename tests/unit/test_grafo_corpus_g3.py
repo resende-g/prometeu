@@ -1,4 +1,7 @@
-"""Regras G3 (links, tags, URLs, estrutura) medidas sobre o corpus anotado da G1.
+"""Regras G3 a G8 medidas sobre o corpus anotado da G1 e comparadas com o baseline.
+
+G3 (links, tags, URLs, estrutura); G4 a G8 (normas, julgados, órgãos, obras, pessoas), cada uma
+com o escopo definido no seu ``test_grafo_corpus_gN.py`` (a medição vem de lá).
 
 Mede com ``tests/support/grafo_medidor.py`` e compara com ``tests/fixtures/grafo/baseline.json``
 (``tdd.md`` 5.2 a 5.4): precisão ≥ 0,98 por regra e "precisão não cai".
@@ -34,6 +37,11 @@ from tests.support.grafo_medidor import (
     medir,
     precisao_nao_cai,
 )
+from tests.unit.test_grafo_corpus_g4 import medir_g4
+from tests.unit.test_grafo_corpus_g5 import medir_g5
+from tests.unit.test_grafo_corpus_g6 import medir_g6
+from tests.unit.test_grafo_corpus_g7 import medir_g7
+from tests.unit.test_grafo_corpus_g8 import medir_g8
 
 import prometeu
 from prometeu.graph.modelo import LimitesIndice
@@ -46,6 +54,8 @@ CORPUS = FIXTURES / "corpus.jsonl"
 BASELINE = FIXTURES / "baseline.json"
 PRECISAO_MINIMA = 0.98
 REGRAS_G3 = ("links", "tags", "urls")
+REGRAS_G4_G8 = ("normas", "julgados", "orgaos", "obras", "pessoas")
+REGRAS_DO_BASELINE = (*REGRAS_G3, *REGRAS_G4_G8)
 
 
 def _regra_de(aresta: dict[str, Any]) -> str:
@@ -107,6 +117,25 @@ def medir_g3(registros: list[dict[str, Any]]) -> Medida:
     return medir(esperadas, extraidas)
 
 
+def medir_tudo(registros: list[dict[str, Any]]) -> Medida:
+    """G3 mais G4 a G8, cada regra com o escopo do seu teste de corpus."""
+    partes = [
+        medir_g3(registros),
+        medir_g4(registros),
+        medir_g5(registros),
+        medir_g6(registros),
+        medir_g7(registros),
+        medir_g8(registros),
+    ]
+    regras = {nome: m for parte in partes for nome, m in parte.regras.items()}
+    return Medida(
+        regras=regras,
+        total_tp=sum(p.total_tp for p in partes),
+        total_fp=sum(p.total_fp for p in partes),
+        total_fn=sum(p.total_fn for p in partes),
+    )
+
+
 @pytest.fixture(scope="module")
 def registros() -> list[dict[str, Any]]:
     return carregar_corpus(CORPUS)
@@ -114,11 +143,11 @@ def registros() -> list[dict[str, Any]]:
 
 @pytest.fixture(scope="module")
 def medida(registros: list[dict[str, Any]]) -> Medida:
-    return medir_g3(registros)
+    return medir_tudo(registros)
 
 
-@pytest.mark.parametrize("regra", REGRAS_G3)
-def test_precisao_g3_no_corpus(medida: Medida, regra: str) -> None:
+@pytest.mark.parametrize("regra", REGRAS_DO_BASELINE)
+def test_precisao_g3_a_g8_no_corpus(medida: Medida, regra: str) -> None:
     m = medida.regras[regra]
     assert m.tp > 0, f"{regra}: o corpus não exercita a regra"
     assert m.precisao >= PRECISAO_MINIMA, (
@@ -126,16 +155,16 @@ def test_precisao_g3_no_corpus(medida: Medida, regra: str) -> None:
     )
 
 
-def test_baseline_g3_cobre_as_regras_medidas() -> None:
+def test_baseline_cobre_as_regras_medidas() -> None:
     baseline = carregar_baseline(BASELINE)
     assert baseline.versao_prometeu == prometeu.__version__
-    assert set(baseline.regras) == set(REGRAS_G3)
+    assert set(baseline.regras) == set(REGRAS_DO_BASELINE)
     texto = BASELINE.read_text(encoding="utf-8")
     assert "\r" not in texto
     assert texto == Baseline.from_json(texto).to_json()  # JSON canônico
 
 
-def test_precisao_nao_cai_g3(medida: Medida) -> None:
+def test_precisao_nao_cai(medida: Medida) -> None:
     baseline = carregar_baseline(BASELINE)
     assert precisao_nao_cai(baseline, medida) == []
     for regra, anterior in baseline.regras.items():
@@ -146,7 +175,7 @@ def test_precisao_nao_cai_g3(medida: Medida) -> None:
 
 def gerar_baseline(registros: list[dict[str, Any]]) -> Baseline:
     """Baseline da medição atual; só entra em commit explícito, com a medição no corpo."""
-    medida = medir_g3(registros)
+    medida = medir_tudo(registros)
     return Baseline(
         versao_prometeu=prometeu.__version__,
         regras={
@@ -157,12 +186,12 @@ def gerar_baseline(registros: list[dict[str, Any]]) -> Baseline:
                 "fp": medida.regras[nome].fp,
                 "fn": medida.regras[nome].fn,
             }
-            for nome in REGRAS_G3
+            for nome in REGRAS_DO_BASELINE
         },
     )
 
 
-def test_baseline_g3_confere_com_a_medicao(registros: list[dict[str, Any]]) -> None:
+def test_baseline_confere_com_a_medicao(registros: list[dict[str, Any]]) -> None:
     """O baseline só muda por commit explícito: a medição atual tem de bater com o arquivo."""
     atual = json.loads(gerar_baseline(registros).to_json())
     assert atual == json.loads(BASELINE.read_text(encoding="utf-8"))

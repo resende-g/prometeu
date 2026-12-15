@@ -43,6 +43,8 @@ MAX_NOS_GRAFO: Final = 10_000
 
 MAX_CANDIDATOS_RELACIONADOS: Final = 1_000  # documentos comparados por Jaccard
 TETO_INTENSIDADE_OCORRENCIAS: Final = 64  # intensidade = log2(1 + n) / log2(1 + 64)
+MAX_TEXTO_NOTA: Final = 4_000  # caracteres de `texto` por página de ler_nota (arquitetura 3.5)
+MAX_TRECHO_BUSCA: Final = 200  # caracteres do `trecho` (snippet) de cada resultado de buscar
 
 # --- respostas e prazos ------------------------------------------------------------------------
 TETO_RESPOSTA_MCP_BYTES: Final = 32 * KIB

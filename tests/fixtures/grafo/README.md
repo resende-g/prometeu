@@ -59,8 +59,12 @@ Campos de cada aresta:
   tribunal (`Súmula 123 do STJ`, `Súmula Vinculante 44 do STF`).
 - **Órgãos**: a sigla entre parênteses quando existe (`Supremo Tribunal Federal (STF)` → `STF`);
   sem sigla no texto, o nome (`Congresso Nacional`).
-- **Obras**: o `ISBN <número>` (rótulo incluso). **Pessoas**: a referência da obra
-  (`Título (ISBN …)`), porque o nome do autor não aparece no trecho.
+- **Obras**: o `ISBN <número>` (rótulo incluso), em referência de seção Referências/Bibliografia/
+  Obras Citadas; só ISBN com dígito verificador válido liga, e o alvo é `obra-isbn-<13 dígitos>`
+  (ISBN-10 convertido). **Pessoas**: `autor_de` da referência ABNT; o texto é o autor como escrito
+  na entrada (`DINIZ, Maria Helena`) e o `alvo` é a obra do ISBN dessa entrada. O campo
+  informativo `origem` guarda o id da pessoa (`pessoa-<slug>-<8 hex>`, §4.2), calculado com o id
+  do documento e o nome; o medidor não o compara.
 - **Links**: o texto visível do link no texto plano (o apelido, ou o alvo com `#âncora` se não
   há apelido), igual ao `inicio`/`fim` do `Link` do parser.
 - **URLs**: `menciona` cobre a URL solta; `linka` para URL (link Markdown) cobre o texto visível.

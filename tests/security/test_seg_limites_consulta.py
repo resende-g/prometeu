@@ -43,7 +43,6 @@ class TestConstantesDeLimite:
 class TestLimitesConsultaGrafo:
     """Grafo (gate G): tetos de consulta."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 vizinhança respeita limite de nós")
     def test_vizinhanca_respeita_limite_nos_100(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 
@@ -55,7 +54,6 @@ class TestLimitesConsultaGrafo:
         assert len(resultado.nos) == 100
         assert resultado.truncado is True  # 3 saltos alcançam bem mais de 100 nós
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 caminho respeita saltos_max")
     def test_caminho_respeita_saltos_max_6(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 
@@ -70,7 +68,6 @@ class TestLimitesConsultaGrafo:
         assert len(a_seis.passos) == 6
         assert a_oito is None  # existe, mas passa de 6 saltos: não é devolvido
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 buscar limite 50 por página")
     def test_buscar_reduz_limite_ao_teto_de_50_e_pagina(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 
@@ -83,7 +80,6 @@ class TestLimitesConsultaGrafo:
         assert len(resultado.itens) == 50
         assert resultado.proxima_pagina is not None  # os outros 150 vêm por cursor
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 limite fora do esquema é QUERY_INVALID")
     @pytest.mark.parametrize("limite", [0, -1, "10"])
     def test_buscar_recusa_limite_fora_do_esquema(self, tmp_path: Path, limite: object) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
@@ -95,7 +91,6 @@ class TestLimitesConsultaGrafo:
             ConsultasSQLite(db).buscar("Documento", limite=limite)  # type: ignore[arg-type]
         assert caught.value.code == "QUERY_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 BFS máx 50.000 nós visitados")
     def test_bfs_vizinhanca_nao_visita_mais_de_50000_nos(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 
@@ -112,7 +107,6 @@ class TestLimitesConsultaGrafo:
 class TestPrazoDaConsulta:
     """Prazo por ``set_progress_handler``: ``QUERY_TIMEOUT`` exato, nunca consulta sem prazo."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 progress_handler QUERY_TIMEOUT")
     def test_consulta_estourando_o_prazo_levanta_QUERY_TIMEOUT_no_tempo(
         self, tmp_path: Path
     ) -> None:

@@ -112,8 +112,9 @@ class TestMcpStdoutLimpo:
     def test_ferramentas_mcp_nao_imprimem_no_stdout(
         self, tmp_path: Path, capfd: pytest.CaptureFixture[str]
     ) -> None:
-        from prometeu.graph.consultas import ConsultasSQLite
         from prometeu.mcp.tools.leitura import buscar
+
+        from prometeu.graph.consultas import ConsultasSQLite
 
         db = tmp_path / "indice.sqlite"
         semear_grafo(db, nos=10)

@@ -19,8 +19,9 @@ class TestPromptInjectionMCP:
         strict=True, reason="gate H: H3/H4 ferramentas só leitura, conteúdo como dado"
     )
     def test_mcp_buscar_retorna_conteudo_como_dado_sem_instrucao(self, tmp_path: Path) -> None:
-        from prometeu.graph.consultas import ConsultasSQLite
         from prometeu.mcp.tools.leitura import buscar
+
+        from prometeu.graph.consultas import ConsultasSQLite
 
         # cria índice com nota contendo prompt injection
         db = tmp_path / "indice.sqlite"
@@ -54,8 +55,9 @@ class TestPromptInjectionMCP:
 
     @pytest.mark.xfail(strict=True, reason="gate H: H3 ferramenta ler_nota só leitura")
     def test_mcp_ler_nota_retorna_texto_sem_caracteres_controle(self, tmp_path: Path) -> None:
-        from prometeu.graph.consultas import ConsultasSQLite
         from prometeu.mcp.tools.leitura import ler_nota
+
+        from prometeu.graph.consultas import ConsultasSQLite
 
         db = tmp_path / "indice.sqlite"
         consultas = ConsultasSQLite(db)

@@ -67,7 +67,6 @@ _ADULTERACOES = {
 class TestAberturaParaEscrita:
     """Indexador (gate G): índice adulterado → ``INDEX_CORRUPT``, arquivo preservado."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 conferência do esquema esperado")
     @pytest.mark.parametrize("adulteracao", sorted(_ADULTERACOES))
     def test_indice_com_esquema_divergente_e_recusado_sem_apagar(
         self, tmp_path: Path, adulteracao: str
@@ -85,7 +84,6 @@ class TestAberturaParaEscrita:
         assert caught.value.exit_code == 8
         assert _sha256(db) == antes  # não foi reconstruído nem apagado sem `--rebuild`
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 quick_check ao abrir para escrita")
     def test_arquivo_que_nao_e_sqlite_e_INDEX_CORRUPT(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -98,7 +96,6 @@ class TestAberturaParaEscrita:
             indexar_vault(vault)
         assert caught.value.code == "INDEX_CORRUPT"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 quick_check detecta páginas corrompidas")
     def test_paginas_corrompidas_sao_INDEX_CORRUPT(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -114,7 +111,6 @@ class TestAberturaParaEscrita:
             indexar_vault(vault)
         assert caught.value.code == "INDEX_CORRUPT"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 --rebuild reconstrói índice adulterado")
     def test_rebuild_explicito_elimina_o_gatilho_e_preserva_os_dados(self, tmp_path: Path) -> None:
         from prometeu.graph.indexer import indexar_vault
 
@@ -137,12 +133,10 @@ class TestAberturaParaEscrita:
 class TestAberturaParaLeitura:
     """Leitores (gate G): ``mode=ro``, ``query_only``, ``trusted_schema=OFF``."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G9 leitores em mode=ro + query_only")
     def test_consultas_abrem_o_banco_somente_leitura_e_sem_schema_confiavel(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"
@@ -178,7 +172,6 @@ class TestAberturaParaLeitura:
     @pytest.mark.xfail(strict=True, reason="gate G: G9 leitor não dispara gatilho nem escreve")
     def test_leitor_nao_dispara_gatilho_de_indice_adulterado(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"
@@ -195,7 +188,6 @@ class TestAberturaParaLeitura:
 
         assert _sha256(db) == antes  # leitura não altera nem o arquivo principal
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 INDEX_MISSING sem índice")
     def test_indice_ausente_e_INDEX_MISSING_e_nao_cria_o_arquivo(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 
@@ -208,7 +200,6 @@ class TestAberturaParaLeitura:
         assert caught.value.exit_code == 8
         assert not db.exists()  # mode=ro nunca cria
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 INDEX_OUTDATED esquema de outra versão")
     @pytest.mark.parametrize(
         "alteracao",
         [
@@ -219,7 +210,6 @@ class TestAberturaParaLeitura:
     )
     def test_esquema_de_outra_versao_e_INDEX_OUTDATED(self, tmp_path: Path, alteracao: str) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
-
         from prometeu.graph.store import criar_esquema
 
         db = tmp_path / "indice.sqlite"
@@ -282,7 +272,6 @@ class TestIndiceHostilFTS5:
         assert caught.value.code == "INDEX_FTS5_MISSING"
         assert caught.value.exit_code == 8
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador recusa SQLite sem FTS5")
     def test_indexador_sem_fts5_levanta_INDEX_FTS5_MISSING(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -300,7 +289,6 @@ class TestIndiceHostilFTS5:
 class TestIndiceHostilReconstrucao:
     """Reconstrução por esquema divergente (gate G)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 reconstrução INDEX_SCHEMA_REBUILT")
     def test_mudanca_versao_esquema_forca_reconstrucao_e_preserva_os_dados(
         self, tmp_path: Path
     ) -> None:
@@ -319,7 +307,9 @@ class TestIndiceHostilReconstrucao:
             versao = conexao.execute("SELECT valor FROM meta WHERE chave = 'esquema_versao'")
             ids = conexao.execute("SELECT id FROM nos WHERE tipo = 'documento' ORDER BY id")
             assert versao.fetchall() != [("999",)]
-            assert ids.fetchall() == [("doc-11111111",), ("doc-12121212",)]
+            # o vault sintético também tem a nota do usuário (id de nota: hash do caminho)
+            minha_nota = "nota-" + hashlib.sha256(b"Minha nota.md").hexdigest()[:16]
+            assert ids.fetchall() == [("doc-11111111",), ("doc-12121212",), (minha_nota,)]
         finally:
             conexao.close()
         temporarios = [p.name for p in db.parent.iterdir() if p.name.endswith((".tmp", ".new"))]

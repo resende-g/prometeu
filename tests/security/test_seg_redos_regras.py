@@ -197,7 +197,6 @@ _SCRIPT_REGRAS = textwrap.dedent(
 class TestRedosRegras:
     """Regras de extração (gate G): sem ReDoS, medido em subprocesso com prazo."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G3-G8 regras sem ReDoS (subprocesso com prazo)")
     def test_todas_as_regras_terminam_no_prazo_com_texto_repetitivo(self) -> None:
         linhas = _rodar_filho(_SCRIPT_REGRAS)
 
@@ -206,11 +205,9 @@ class TestRedosRegras:
             assert float(segundos) < 0.5, f"regra {nome}: {segundos} s"
             assert invalidas == "0", f"regra {nome}: {invalidas} evidências fora do texto"
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G4 regra de normas devolve Extracao")
     def test_regra_normas_devolve_extracao_com_arestas_e_evidencia_validas(self) -> None:
-        from prometeu.graph.regras.normas import RegraNormas
-
         from prometeu.graph.regras import Extracao
+        from prometeu.graph.regras.normas import RegraNormas
 
         texto = "Nos termos do art. 7º da Lei 13.709/2018, o tratamento exige base legal."
         nota = _nota_de_teste(texto)
@@ -231,7 +228,6 @@ class TestRedosRegras:
 class TestRedosFTS5:
     """FTS5 consulta (gate G): compilador sem ReDoS e com teto de termos."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 compilador FTS5 sem ReDoS")
     def test_compilador_fts5_recusa_consulta_maliciosa_depressa(self) -> None:
         from prometeu.graph.consultas import _compilar_fts5
 

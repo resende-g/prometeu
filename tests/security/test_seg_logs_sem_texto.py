@@ -141,7 +141,6 @@ class TestLogsSemTextoDocumento:
 class TestLogsSegurosIndexadorEConsultas:
     """Indexador e consultas (gate G): o canário passa pelo código e não sai em log."""
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G10 indexador não loga texto de documento")
     def test_indexador_nao_vaza_canario(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
     ) -> None:
@@ -165,7 +164,6 @@ class TestLogsSegurosIndexadorEConsultas:
         for texto in (caplog.text, saida.out, saida.err, texto_diagnosticos, repr(avisos)):
             assert CANARIO not in texto
 
-    @pytest.mark.xfail(strict=True, reason="gate G: G12 consultas não logam nem ecoam texto")
     def test_consultas_nao_vazam_canario_em_log_nem_em_erro(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
     ) -> None:
