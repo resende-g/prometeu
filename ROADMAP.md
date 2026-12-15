@@ -8,7 +8,7 @@ Porta de entrada curta. O plano detalhado, tarefa por tarefa e com o teste que f
 |---|---|---|
 | A–E | Conversão de PDF textual em EPUB 3 (MVP) | Concluído em 2026-09-11; `v0.1.0` |
 | F | Ingestão de PDF, EPUB e DOCX como Markdown com proveniência no vault | Concluído em 2026-12-13; versão 0.2.1 na `main` |
-| G | Grafo determinístico: SQLite + FTS5, regras, indexador, consultas, `prometeu index` | Em andamento (parte na `main`, parte na `feat/grafo-sinapses`) |
+| G | Grafo determinístico: SQLite + FTS5, regras, indexador, consultas, `prometeu index` | Em andamento: G0–G10 e G12 na `main`; faltam G11, G13 e G14 |
 | H | Servidor MCP somente leitura (stdio) | Planejado; começa depois do G |
 | I | Interface web local (`127.0.0.1`), grafo navegável | Planejado; começa depois do G, pode andar junto com o H |
 
@@ -20,11 +20,11 @@ Os gates G, H e I fechados, integrados na `main`, formam a versão 0.3.0 (plano,
 - [x] G1 corpus anotado e medidor de precisão
 - [x] G2 parser de nota Markdown
 - [x] G3 regras de estrutura, links, tags e URLs
-- [ ] G4–G8 regras de normas, julgados, órgãos, obras e pessoas (feitas na `feat/grafo-sinapses`, sem merge)
+- [x] G4–G8 regras de normas, julgados, órgãos, obras e pessoas
 - [x] G9 store SQLite + FTS5
-- [ ] G10 indexação incremental (feita na `feat/grafo-sinapses`, sem merge)
+- [x] G10 indexação incremental
 - [ ] G11 notas de entidade
-- [ ] G12 consultas (feitas na `feat/grafo-sinapses`, sem merge)
+- [x] G12 consultas
 - [ ] G13 comando `prometeu index`
 - [ ] G14 fechamento ponta a ponta, CI nos três sistemas
 

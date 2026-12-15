@@ -17,7 +17,7 @@
 O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
 > [!NOTE]
-> **Estado atual (2026-12-15):** a versão **0.2.1** na `main` converte PDF textual em EPUB (`prometeu convert`) e ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), com CI verde em Linux, macOS e Windows. O **grafo** (gate G) está em construção: parser, store SQLite + FTS5 e as primeiras regras já estão na `main`; as demais regras, o indexador e as consultas estão na branch `feat/grafo-sinapses`; o comando `prometeu index` e as notas de entidade ainda não existem. O **servidor MCP** (gate H) e a **interface web** (gate I) são planejados e ainda não têm código. Detalhes em [STATUS.md](STATUS.md).
+> **Estado atual (2026-12-15):** a versão **0.2.1** na `main` converte PDF textual em EPUB (`prometeu convert`) e ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), com CI verde em Linux, macOS e Windows. O **grafo** (gate G) está em construção: parser, store SQLite + FTS5, todas as regras (estrutura, links, tags, URLs, normas, julgados, órgãos, obras e pessoas), o indexador incremental e as consultas já estão na `main` como biblioteca; ainda faltam as notas de entidade, o comando `prometeu index` e o fechamento do gate, então o grafo ainda não se usa pela linha de comando. O **servidor MCP** (gate H) e a **interface web** (gate I) são planejados e ainda não têm código. Detalhes em [STATUS.md](STATUS.md).
 
 ## Arquitetura
 
@@ -44,7 +44,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | `prometeu convert` | PDF textual simples, em uma coluna → EPUB 3 reflowable validado | Funciona (gates A–E, `v0.1.0`) |
 | `prometeu ingest` | PDF, EPUB e DOCX → nota Markdown com proveniência no vault | Funciona (gate F, 0.2.1) |
 | Worker supervisionado | Lê documentos hostis em subprocesso, sem rede e com limites | Funciona (Linux, macOS; Windows com Job Objects) |
-| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, consultas | Em construção (gate G) |
+| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, consultas | Em construção (gate G): biblioteca na `main`, sem comando ainda |
 | `prometeu index` | Comando para indexar o vault | Planejado (tarefa G13) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Planejado (gate H) |
 | Interface web | Grafo navegável em `127.0.0.1` | Planejada (gate I) |
