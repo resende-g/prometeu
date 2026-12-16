@@ -786,3 +786,35 @@ dele. Uma linha por decisão, com o commit. Nada acima foi reescrito.
 - **Instrumentação de segurança do SQL**: o teste dinâmico de injeção observa só as conexões
   do leitor ao arquivo do índice, e não a conexão `:memory:` com que o store calcula a
   assinatura esperada do esquema; `abrir_leitura` não mudou (commit desta consolidação).
+
+## Consolidação do gate H (2026-12-16)
+
+Onde a implementação do gate H decidiu algo que este documento deixava aberto ou divergiu
+dele. Nada acima foi reescrito. Branch `feat/mcp-local`; o CI nos três sistemas ainda não rodou.
+
+- **Servidor** (`mcp/server.py`, `4a13551`): `prometeu mcp serve --vault <pasta>` fala stdio,
+  indexa uma vez ao iniciar e abre o índice em `mode=ro`; não vira indexador contínuo. O SDK
+  `mcp` (extra `[mcp]`, `mcp==2.3.0`, travado por hash em `requirements-mcp.lock`, `e35b187`)
+  só é importado dentro de `prometeu.mcp`; sem o extra, `MCP_UNAVAILABLE` (saída 2).
+- **Ferramentas** (`bc9e953`, `126a83c`, `4b43f97`): `buscar`, `ler_nota`, `vizinhanca`,
+  `caminho`, `listar_entidades`, `listar_tags` e `estatisticas`, em `mcp/tools/` (`leitura.py`,
+  `grafo.py`, `listas.py`) e registradas em `mcp/ferramentas.py`. A 8ª, `ingerir`, só existe
+  com `--permitir-ingestao`. Todas as demais levam `readOnlyHint: true`.
+- **Tetos fixos** (`d6db1f5`, `mcp/paginas.py`): `Pagina` uniforme com `proxima_pagina`
+  sempre presente; JSON compacto; a resposta é reduzida até caber em 32 KiB e, se nem um item
+  cabe, `MCP_RESPONSE_TOO_LARGE`. Limites: `buscar` 20/50, trecho ≤ 200, `vizinhanca` 3
+  saltos e 100 nós, `caminho` 6 saltos, `listar_*` 50/100.
+- **Ingestão** (`79f0eb0`, `mcp/tools/ingestao.py`): só um nome simples dentro de `_entrada/`;
+  barra, barra invertida, `..` e NUL são recusados com `MCP_INGEST_NAME_INVALID`; sem a opção,
+  `MCP_INGEST_DISABLED`. Usa `IngestPipeline`, sem atalho.
+- **Códigos `MCP_*`** em uso: `MCP_ARGS_INVALID`, `MCP_INGEST_DISABLED`,
+  `MCP_INGEST_NAME_INVALID`, `MCP_INTERNAL`, `MCP_RESPONSE_TOO_LARGE`, `MCP_TOOL_UNKNOWN` e
+  `MCP_UNAVAILABLE`. Erros de ferramenta voltam como `isError: true` com `{codigo, mensagem}`.
+- **stdout limpo (T21)**: logs só em stderr (`mcp/logging.py`); o teste do cliente real
+  (`e982408`) falha se o stdout tiver lixo.
+- **Verificação ponta a ponta** (H8 `e982408`, H10): cliente real do SDK por stdio lista e chama
+  cada ferramenta; `tests/integration/test_mcp_e2e.py` gera um DOCX sintético, roda
+  `prometeu ingest` e acha a nota por `buscar` e `ler_nota`. O CI tem o job `mcp`
+  (ubuntu, macos e windows), ainda sem execução.
+- **Documentação para o usuário** (`74989b5`): o README traz a configuração para Claude
+  Code, Claude Desktop, Codex e Hermes.

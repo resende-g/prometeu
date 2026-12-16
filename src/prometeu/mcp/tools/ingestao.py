@@ -10,9 +10,9 @@ from typing import Any, Protocol
 from prometeu.application.ingest import IngestPipeline
 from prometeu.document.contracts import InputError, PrometeuError
 from prometeu.document.ingest import IngestRequest, IngestResult, IngestStatus
-from prometeu.vault.layout import VaultLayout
+from prometeu.vault.layout import VaultLayout, check_name
 
-__all__ = ["ingerir_arquivo"]
+__all__ = ["ingerir_arquivo", "validar_nome_ingestao"]
 
 _NOME_INVALIDO = "MCP_INGEST_NAME_INVALID"
 
@@ -25,9 +25,18 @@ def _recusar(mensagem: str) -> InputError:
     return InputError(_NOME_INVALIDO, mensagem)
 
 
-def _caminho_em_entrada(nome: str, vault: Path) -> Path:
+def validar_nome_ingestao(nome: str) -> None:
+    """Recusa com ``MCP_INGEST_NAME_INVALID`` tudo que não seja um nome simples de arquivo."""
     if not nome or nome in {".", ".."} or any(c in nome for c in "/\\\x00") or ".." in nome:
         raise _recusar("Informe só o nome de um arquivo de _entrada/, sem pastas nem '..'.")
+    try:
+        check_name(nome)
+    except PrometeuError:
+        raise _recusar("Nome de arquivo inválido para _entrada/.") from None
+
+
+def _caminho_em_entrada(nome: str, vault: Path) -> Path:
+    validar_nome_ingestao(nome)
     try:
         caminho = VaultLayout(vault).entrada_path(nome)
         existe = caminho.is_file()
