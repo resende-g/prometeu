@@ -92,6 +92,47 @@ def criar_servidor(consultas: ConsultasGrafo, *, permitir_ingestao: bool = False
         return _resultado("ler_nota", {"id": id, "cursor": cursor})
 
     @servidor.tool(
+        name="vizinhanca",
+        description=(
+            "Vizinhos de uma nota ou entidade: até 3 saltos e 100 nós por página; continue com"
+            " `proxima_pagina` em `cursor`." + aviso
+        ),
+        annotations=somente_leitura,
+        structured_output=False,
+    )
+    def vizinhanca(
+        id: str,
+        saltos: int = 1,
+        tipos_aresta: list[str] | None = None,
+        limite: int = 50,
+        cursor: str | None = None,
+    ) -> CallToolResult:
+        return _resultado(
+            "vizinhanca",
+            {
+                "id": id,
+                "saltos": saltos,
+                "tipos_aresta": tipos_aresta,
+                "limite": limite,
+                "cursor": cursor,
+            },
+        )
+
+    @servidor.tool(
+        name="caminho",
+        description=(
+            "Caminho mínimo, não dirigido, entre dois nós com a evidência de cada passo: até 6"
+            " saltos; `passos` é null quando não há caminho." + aviso
+        ),
+        annotations=somente_leitura,
+        structured_output=False,
+    )
+    def caminho(origem: str, destino: str, saltos_max: int = 4) -> CallToolResult:
+        return _resultado(
+            "caminho", {"origem": origem, "destino": destino, "saltos_max": saltos_max}
+        )
+
+    @servidor.tool(
         name="estatisticas",
         description="Contagens de nós, arestas, arquivos e avisos do índice local.",
         annotations=ToolAnnotations(

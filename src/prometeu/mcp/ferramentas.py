@@ -14,7 +14,7 @@ from typing import Any, Final
 
 from prometeu.document.contracts import PrometeuError
 from prometeu.graph.consultas import ConsultasGrafo
-from prometeu.mcp.tools import leitura
+from prometeu.mcp.tools import grafo, leitura
 
 __all__ = ["FERRAMENTAS_LEITURA", "ResultadoFerramenta", "chamar_ferramenta", "compactar"]
 
@@ -23,6 +23,8 @@ logger = logging.getLogger(__name__)
 FERRAMENTAS_LEITURA: Final[Mapping[str, Callable[..., dict[str, Any]]]] = {
     "buscar": leitura.buscar,
     "ler_nota": leitura.ler_nota,
+    "vizinhanca": grafo.vizinhanca,
+    "caminho": grafo.caminho,
 }
 
 

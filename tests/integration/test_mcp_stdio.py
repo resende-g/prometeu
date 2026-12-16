@@ -178,3 +178,82 @@ def test_ler_nota_4000_cursor(tmp_path: Path) -> None:
     erro, ausente = _chamar(vault, [("ler_nota", {"id": "doc-deadbeef"})])[0]
     assert erro is True
     assert ausente["codigo"] == "QUERY_NOT_FOUND"
+
+
+def _id_da_nota(vault: Path, termo: str) -> str:
+    _, achados = _chamar(vault, [("buscar", {"consulta": termo})])[0]
+    return str(achados["itens"][0]["id"]).split("#")[0]
+
+
+def test_vizinhanca_3_saltos_100(tmp_path: Path) -> None:
+    """``vizinhanca``: no máximo 3 saltos e 100 nós; ``proxima_pagina`` sempre presente."""
+    pytest.importorskip("mcp")
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    ligacoes = " ".join(f"[[Satélite {n:03d}]]" for n in range(130))
+    (vault / "Centro.md").write_text(
+        f"# Centro\n\nHub zirconio. {ligacoes}\n", encoding="utf-8", newline="\n"
+    )
+    for n in range(130):
+        (vault / f"Satélite {n:03d}.md").write_text(
+            f"# Satélite {n:03d}\n\nTexto simples.\n", encoding="utf-8", newline="\n"
+        )
+    centro = _id_da_nota(vault, "zirconio")
+
+    erro, corpo = _chamar(vault, [("vizinhanca", {"id": centro, "saltos": 3, "limite": 500})])[0]
+    assert erro is False
+    assert corpo["limite_aplicado"] <= 100
+    assert 0 < len(corpo["nos"]) <= 100
+    assert "proxima_pagina" in corpo
+    assert corpo["proxima_pagina"]
+
+    erro_saltos, corpo_saltos = _chamar(vault, [("vizinhanca", {"id": centro, "saltos": 4})])[0]
+    assert erro_saltos is True
+    assert corpo_saltos["codigo"] == "QUERY_INVALID"
+
+    erro_id, corpo_id = _chamar(vault, [("vizinhanca", {"id": "doc-deadbeef"})])[0]
+    assert erro_id is True
+    assert corpo_id["codigo"] == "QUERY_NOT_FOUND"
+
+
+def test_caminho_6_saltos(tmp_path: Path) -> None:
+    """``caminho``: no máximo 6 saltos; devolve passos com evidência ou ``null`` sem caminho."""
+    pytest.importorskip("mcp")
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    for n in range(8):
+        seguinte = f"[[Elo {n + 1}]]" if n < 7 else ""
+        (vault / f"Elo {n}.md").write_text(
+            f"# Elo {n}\n\nMarcador cadeia{n}x. {seguinte}\n", encoding="utf-8", newline="\n"
+        )
+    (vault / "Isolada.md").write_text("# Isolada\n\nMarcador solitaria.\n", encoding="utf-8")
+    ids = [_id_da_nota(vault, f"cadeia{n}x") for n in range(8)]
+    isolada = _id_da_nota(vault, "solitaria")
+
+    erro, curto = _chamar(vault, [("caminho", {"origem": ids[0], "destino": ids[3]})])[0]
+    assert erro is False
+    assert len(curto["passos"]) == 3
+    assert curto["origem"] == ids[0] and curto["destino"] == ids[3]
+    assert "proxima_pagina" in curto and curto["proxima_pagina"] is None
+
+    erro, seis = _chamar(
+        vault, [("caminho", {"origem": ids[0], "destino": ids[6], "saltos_max": 6})]
+    )[0]
+    assert erro is False
+    assert len(seis["passos"]) == 6
+
+    erro, longe = _chamar(
+        vault, [("caminho", {"origem": ids[0], "destino": ids[7], "saltos_max": 6})]
+    )[0]
+    assert erro is False
+    assert longe["passos"] is None and longe["proxima_pagina"] is None
+
+    erro, nenhum = _chamar(vault, [("caminho", {"origem": ids[0], "destino": isolada})])[0]
+    assert erro is False
+    assert nenhum["passos"] is None
+
+    erro, alto = _chamar(
+        vault, [("caminho", {"origem": ids[0], "destino": ids[7], "saltos_max": 7})]
+    )[0]
+    assert erro is True
+    assert alto["codigo"] == "QUERY_INVALID"
