@@ -390,3 +390,144 @@ def test_ingerir_so_com_flag(tmp_path: Path) -> None:
     assert dicas["ingerir"] is False
     # habilitado: a recusa passa a ser a validação do nome (a.pdf não existe em _entrada/)
     assert chamadas == [(True, "MCP_INGEST_NAME_INVALID")] * 2
+
+
+_FERRAMENTAS_LEITURA = {
+    "buscar",
+    "ler_nota",
+    "vizinhanca",
+    "caminho",
+    "listar_entidades",
+    "listar_tags",
+    "estatisticas",
+}
+
+
+def _parametros(vault: Path, *extra: str) -> object:
+    from mcp import StdioServerParameters
+
+    ambiente = os.environ.copy()
+    ambiente["PYTHONPATH"] = os.pathsep.join(
+        filter(None, (str(_RAIZ / "src"), ambiente.get("PYTHONPATH")))
+    )
+    return StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "prometeu", "mcp", "serve", "--vault", str(vault), *extra],
+        env=ambiente,
+    )
+
+
+def _vault_do_cliente(tmp_path: Path) -> Path:
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "Alfa.md").write_text(
+        "---\ntags: [rotulo]\n---\n# Alfa\n\nTermo magnolia. Art. 5 da Lei 13.709/2018. [[Beta]]\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    (vault / "Beta.md").write_text(
+        "# Beta\n\nOutra nota, termo magnolia. [[Alfa]]\n", encoding="utf-8", newline="\n"
+    )
+    return vault
+
+
+def test_cliente_real_lista_ferramentas(tmp_path: Path) -> None:
+    """Cliente real do SDK: lista as ferramentas, só leitura por padrão, sem lixo no stdout."""
+    pytest.importorskip("mcp")
+    from mcp import ClientSession
+    from mcp.client.stdio import stdio_client
+
+    vault = _vault_do_cliente(tmp_path)
+    lixo: list[str] = []
+
+    async def tratar(mensagem: object) -> None:
+        if isinstance(mensagem, Exception):  # linha fora do JSON-RPC chega como exceção
+            lixo.append(repr(mensagem)[:80])
+
+    async def exercitar(extra: list[str]) -> dict[str, bool | None]:
+        parametros = _parametros(vault, *extra)
+        async with stdio_client(parametros) as (leitura, escrita):  # type: ignore[arg-type]
+            async with ClientSession(leitura, escrita, message_handler=tratar) as cliente:
+                await asyncio.wait_for(cliente.initialize(), timeout=20)
+                listadas = await asyncio.wait_for(cliente.list_tools(), timeout=20)
+                for ferramenta in listadas.tools:
+                    assert ferramenta.description
+                    assert ferramenta.input_schema["type"] == "object"
+                return {
+                    t.name: (t.annotations.read_only_hint if t.annotations else None)
+                    for t in listadas.tools
+                }
+
+    dicas = asyncio.run(asyncio.wait_for(exercitar([]), timeout=60))
+    assert set(dicas) == _FERRAMENTAS_LEITURA
+    assert all(dica is True for dica in dicas.values())
+
+    dicas = asyncio.run(asyncio.wait_for(exercitar(["--permitir-ingestao"]), timeout=60))
+    assert set(dicas) == _FERRAMENTAS_LEITURA | {"ingerir"}
+    assert dicas["ingerir"] is False
+    assert lixo == []
+
+
+def test_cliente_real_chama_cada_uma(tmp_path: Path) -> None:
+    """Chama cada ferramenta pelo cliente real: tetos, paginação e recusa fora de ``_entrada/``."""
+    pytest.importorskip("mcp")
+    vault = _vault_do_cliente(tmp_path)
+    (vault / "Longa.md").write_text(
+        "# Longa\n\n" + "\n\n".join(f"Parágrafo {n:03d} " + "y" * 400 for n in range(20)) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    achados = _chamar(vault, [("buscar", {"consulta": "magnolia", "limite": 500})])[0][1]
+    assert achados["limite_aplicado"] == 50  # teto da busca
+    assert {i["nota"] for i in achados["itens"]} >= {"Alfa.md", "Beta.md"}
+    alfa = next(i for i in achados["itens"] if i["nota"] == "Alfa.md")["id"].split("#")[0]
+    beta = next(i for i in achados["itens"] if i["nota"] == "Beta.md")["id"].split("#")[0]
+    longa = _id_da_nota(vault, "Parágrafo")
+
+    resultados = _chamar(
+        vault,
+        [
+            ("ler_nota", {"id": longa}),
+            ("vizinhanca", {"id": alfa, "saltos": 2}),
+            ("caminho", {"origem": alfa, "destino": beta}),
+            ("listar_entidades", {"tipo": "norma"}),
+            ("listar_tags", {}),
+            ("estatisticas", {}),
+            ("ingerir", {"nome": "a.pdf"}),
+        ],
+    )
+    for erro, corpo in resultados[:6]:
+        assert erro is False
+        assert len(json.dumps(corpo, ensure_ascii=False).encode()) <= 32 * 1024
+    ler, viz, cam, ents, tags, stats, ingerir = (corpo for _, corpo in resultados)
+    assert 0 < len(ler["texto"]) <= 4000 and ler["proxima_pagina"]  # paginação por cursor
+    assert viz["nos"] and "proxima_pagina" in viz
+    assert cam["passos"] and "proxima_pagina" in cam
+    assert ents["itens"] and "proxima_pagina" in ents
+    assert any(t["tag"] == "rotulo" for t in tags["itens"])
+    assert stats["arquivos"] == 3
+    # recusa: sem --permitir-ingestao a ferramenta está desabilitada
+    assert resultados[6][0] is True and ingerir["codigo"] == "MCP_INGEST_DISABLED"
+
+    # com a opção, nomes fora de _entrada/ continuam recusados com código estável
+    from mcp import ClientSession
+    from mcp.client.stdio import stdio_client
+    from mcp.types import TextContent
+
+    async def recusas() -> list[tuple[bool, str]]:
+        saida: list[tuple[bool, str]] = []
+        parametros = _parametros(vault, "--permitir-ingestao")
+        async with stdio_client(parametros) as (leitura, escrita):  # type: ignore[arg-type]
+            async with ClientSession(leitura, escrita) as cliente:
+                await asyncio.wait_for(cliente.initialize(), timeout=20)
+                for nome in ("../Alfa.md", "..\\Alfa.md", "sub/Alfa.md", str(vault / "Alfa.md")):
+                    r = await asyncio.wait_for(cliente.call_tool("ingerir", {"nome": nome}), 20)
+                    conteudo = r.content[0]
+                    assert isinstance(conteudo, TextContent)
+                    saida.append((bool(r.is_error), json.loads(conteudo.text)["codigo"]))
+        return saida
+
+    assert (
+        asyncio.run(asyncio.wait_for(recusas(), timeout=60))
+        == [(True, "MCP_INGEST_NAME_INVALID")] * 4
+    )

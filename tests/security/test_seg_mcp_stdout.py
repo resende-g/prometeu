@@ -189,13 +189,12 @@ class TestMcpClienteReal:
         finally:
             encerrar(proc)
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H8 cliente real do SDK (ClientSession)")
     def test_clientsession_do_sdk_nao_recebe_lixo_do_servidor(self, tmp_path: Path) -> None:
         pytest.importorskip("mcp")  # só o SDK externo; sem ele o teste é pulado
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
 
-        import prometeu.mcp  # noqa: F401  (import tardio: hoje falha com ModuleNotFoundError)
+        import prometeu.mcp  # noqa: F401
 
         vault = vault_sintetico(tmp_path)
         lixo: list[str] = []
@@ -216,7 +215,7 @@ class TestMcpClienteReal:
                     chamada = await asyncio.wait_for(
                         cliente.call_tool("estatisticas", {}), timeout=15
                     )
-                    return {f.name for f in listadas.tools}, bool(chamada.isError)
+                    return {f.name for f in listadas.tools}, bool(chamada.is_error)
 
         nomes, erro = asyncio.run(asyncio.wait_for(sessao(), timeout=45))
 
