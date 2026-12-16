@@ -133,6 +133,46 @@ def criar_servidor(consultas: ConsultasGrafo, *, permitir_ingestao: bool = False
         )
 
     @servidor.tool(
+        name="listar_entidades",
+        description=(
+            "Entidades de um tipo (norma, julgado, orgao, obra, pessoa, url) por `peso` ou"
+            " `nome`, com `prefixo` opcional: 50 por página (máx. 100); continue com"
+            " `proxima_pagina` em `cursor`." + aviso
+        ),
+        annotations=somente_leitura,
+        structured_output=False,
+    )
+    def listar_entidades(
+        tipo: str,
+        prefixo: str | None = None,
+        ordem: str = "peso",
+        limite: int = 50,
+        cursor: str | None = None,
+    ) -> CallToolResult:
+        return _resultado(
+            "listar_entidades",
+            {
+                "tipo": tipo,
+                "prefixo": prefixo,
+                "ordem": ordem,
+                "limite": limite,
+                "cursor": cursor,
+            },
+        )
+
+    @servidor.tool(
+        name="listar_tags",
+        description=(
+            "Tags do índice com o número de documentos: 50 por página (máx. 100); continue com"
+            " `proxima_pagina` em `cursor`." + aviso
+        ),
+        annotations=somente_leitura,
+        structured_output=False,
+    )
+    def listar_tags(limite: int = 50, cursor: str | None = None) -> CallToolResult:
+        return _resultado("listar_tags", {"limite": limite, "cursor": cursor})
+
+    @servidor.tool(
         name="estatisticas",
         description="Contagens de nós, arestas, arquivos e avisos do índice local.",
         annotations=ToolAnnotations(

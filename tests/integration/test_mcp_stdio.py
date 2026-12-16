@@ -257,3 +257,87 @@ def test_caminho_6_saltos(tmp_path: Path) -> None:
     )[0]
     assert erro is True
     assert alto["codigo"] == "QUERY_INVALID"
+
+
+def _vault_de_listas(tmp_path: Path) -> Path:
+    """120 notas, cada uma com uma tag própria e um artigo próprio da mesma lei."""
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    for n in range(1, 121):
+        (vault / f"Lista {n:03d}.md").write_text(
+            f"---\ntags: [etiqueta{n:03d}]\n---\n# Lista {n:03d}\n\n"
+            f"Conforme o art. {n} da Lei 13.709/2018.\n",
+            encoding="utf-8",
+            newline="\n",
+        )
+    return vault
+
+
+def test_listar_entidades_paginado(tmp_path: Path) -> None:
+    """``listar_entidades``: 50 por página, teto 100, ordem ``peso``/``nome``, cursor uniforme."""
+    pytest.importorskip("mcp")
+    vault = _vault_de_listas(tmp_path)
+
+    erro, primeira = _chamar(vault, [("listar_entidades", {"tipo": "norma"})])[0]
+    assert erro is False
+    assert len(primeira["itens"]) == 50
+    assert primeira["limite_aplicado"] == 50
+    assert primeira["proxima_pagina"]
+    assert {"id", "titulo", "documentos", "ocorrencias"} <= set(primeira["itens"][0])
+
+    (erro_a, alta), (erro_b, seguinte) = _chamar(
+        vault,
+        [
+            ("listar_entidades", {"tipo": "norma", "limite": 500, "ordem": "nome"}),
+            (
+                "listar_entidades",
+                {"tipo": "norma", "cursor": primeira["proxima_pagina"]},
+            ),
+        ],
+    )
+    assert erro_a is False and erro_b is False
+    assert alta["limite_aplicado"] == 100
+    assert len(alta["itens"]) == 100
+    assert alta["proxima_pagina"]
+    assert [i["titulo"] for i in alta["itens"]] == sorted(i["titulo"] for i in alta["itens"])
+    ids_primeira = {i["id"] for i in primeira["itens"]}
+    assert seguinte["itens"] and ids_primeira.isdisjoint(i["id"] for i in seguinte["itens"])
+
+    erro_tipo, corpo_tipo = _chamar(vault, [("listar_entidades", {"tipo": "documento"})])[0]
+    assert erro_tipo is True and corpo_tipo["codigo"] == "QUERY_INVALID"
+    erro_ordem, corpo_ordem = _chamar(
+        vault, [("listar_entidades", {"tipo": "norma", "ordem": "idade"})]
+    )[0]
+    assert erro_ordem is True and corpo_ordem["codigo"] == "QUERY_INVALID"
+
+
+def test_listar_tags_paginado(tmp_path: Path) -> None:
+    """``listar_tags``: 50 por página, teto 100, cursor até esgotar, ``proxima_pagina`` sempre."""
+    pytest.importorskip("mcp")
+    vault = _vault_de_listas(tmp_path)
+
+    erro, primeira = _chamar(vault, [("listar_tags", {})])[0]
+    assert erro is False
+    assert len(primeira["itens"]) == 50
+    assert primeira["limite_aplicado"] == 50
+    assert primeira["proxima_pagina"]
+    assert {"tag", "documentos"} <= set(primeira["itens"][0])
+
+    (_, alta), (_, resto) = _chamar(
+        vault,
+        [
+            ("listar_tags", {"limite": 500}),
+            ("listar_tags", {"limite": 100, "cursor": None}),
+        ],
+    )
+    assert alta["limite_aplicado"] == 100 and len(alta["itens"]) == 100
+    assert alta["proxima_pagina"]
+    final = _chamar(vault, [("listar_tags", {"limite": 100, "cursor": alta["proxima_pagina"]})])[0][
+        1
+    ]
+    assert len(final["itens"]) == 20
+    assert "proxima_pagina" in final and final["proxima_pagina"] is None
+    assert resto["itens"] == alta["itens"]
+
+    erro_cursor, corpo_cursor = _chamar(vault, [("listar_tags", {"cursor": "lixo"})])[0]
+    assert erro_cursor is True and corpo_cursor["codigo"] == "QUERY_CURSOR_INVALID"

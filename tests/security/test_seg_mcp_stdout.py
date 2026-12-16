@@ -146,7 +146,6 @@ class TestMcpStdoutLimpo:
 class TestMcpClienteReal:
     """Servidor MCP real em subprocesso, com prazo e encerramento garantido (gate H)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H8 stdout limpo após initialize e tools/list")
     def test_stdout_limpo_apos_initialize_e_listar_ferramentas(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         arquivo_stderr = tmp_path / "stderr.log"
