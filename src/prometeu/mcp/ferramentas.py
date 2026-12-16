@@ -10,15 +10,17 @@ import inspect
 import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Final
 
 from prometeu.document.contracts import PrometeuError
 from prometeu.graph.consultas import ConsultasGrafo
 from prometeu.mcp.paginas import compactar, limitar_resposta
-from prometeu.mcp.tools import grafo, leitura, listas
+from prometeu.mcp.tools import grafo, ingestao, leitura, listas
 
 __all__ = [
     "AVISO_CONTEUDO",
+    "DESCRICAO_INGERIR",
     "DESCRICOES",
     "FERRAMENTAS_LEITURA",
     "DescritorFerramenta",
@@ -80,6 +82,12 @@ DESCRICOES: Final[Mapping[str, str]] = {
 }
 
 
+DESCRICAO_INGERIR: Final = (
+    "Ingere um arquivo (PDF, EPUB ou DOCX) já colocado em `_entrada/` do vault, informado só"
+    " pelo nome, sem pastas; grava a nota gerada. Disponível apenas com --permitir-ingestao."
+)
+
+
 @dataclass(frozen=True, slots=True)
 class DescritorFerramenta:
     name: str
@@ -88,12 +96,14 @@ class DescritorFerramenta:
 
 
 def listar_ferramentas(*, permitir_ingestao: bool = False) -> tuple[DescritorFerramenta, ...]:
-    """Ferramentas registradas, todas ``readOnlyHint: true``; ``ingerir`` só entra na H7."""
-    _ = permitir_ingestao
-    return tuple(
+    """Ferramentas registradas: leitura com ``readOnlyHint: true``; ``ingerir`` só com a opção."""
+    leitura = tuple(
         DescritorFerramenta(nome, texto + AVISO_CONTEUDO, True)
         for nome, texto in DESCRICOES.items()
     )
+    if not permitir_ingestao:
+        return leitura
+    return (*leitura, DescritorFerramenta("ingerir", DESCRICAO_INGERIR + AVISO_CONTEUDO, False))
 
 
 def _erro(codigo: str, mensagem: str) -> ResultadoFerramenta:
@@ -116,14 +126,36 @@ def _executar(
     )
 
 
+def _ingerir(vault: Path | None, argumentos: Mapping[str, Any]) -> ResultadoFerramenta:
+    nome = argumentos.get("nome")
+    if not isinstance(nome, str) or vault is None:
+        raise TypeError("argumentos inválidos")
+    corpo = ingestao.ingerir_arquivo(nome, vault)
+    if corpo["codigo"] is not None:
+        return _erro(str(corpo["codigo"]), "A ingestão do arquivo falhou.")
+    return ResultadoFerramenta(False, compactar(corpo))
+
+
 def chamar_ferramenta(
-    consultas: ConsultasGrafo, nome: str, argumentos: Mapping[str, Any]
+    consultas: ConsultasGrafo,
+    nome: str,
+    argumentos: Mapping[str, Any],
+    *,
+    vault: Path | None = None,
+    permitir_ingestao: bool = False,
 ) -> ResultadoFerramenta:
     """Executa a ferramenta ``nome``; erros viram resultado ``isError``, nunca exceção."""
+    if nome == "ingerir" and not permitir_ingestao:
+        return _erro(
+            "MCP_INGEST_DISABLED",
+            "A ingestão está desligada; use --permitir-ingestao para ligá-la.",
+        )
     ferramenta = FERRAMENTAS_LEITURA.get(nome)
-    if ferramenta is None:
+    if ferramenta is None and nome != "ingerir":
         return _erro("MCP_TOOL_UNKNOWN", "Ferramenta desconhecida.")
     try:
+        if ferramenta is None:
+            return _ingerir(vault, argumentos)
         texto = _executar(consultas, ferramenta, argumentos)
     except PrometeuError as erro:
         return _erro(erro.code, str(erro))

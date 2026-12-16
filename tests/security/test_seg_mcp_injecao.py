@@ -65,7 +65,6 @@ class TestPromptInjectionMCP:
         for f in ferramentas:
             assert f.readOnlyHint is True
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir só com --permitir-ingestao")
     def test_mcp_ingerir_existe_somente_com_flag(self) -> None:
         from prometeu.mcp.server import listar_ferramentas
 
@@ -76,7 +75,6 @@ class TestPromptInjectionMCP:
         assert "ingerir" in nomes_com
         assert "ingerir" not in nomes_sem
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir valida nome simples")
     def test_mcp_ingerir_recusa_nome_com_traversal(self) -> None:
         from prometeu.mcp.tools.ingestao import ingerir_arquivo
 

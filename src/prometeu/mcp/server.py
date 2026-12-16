@@ -11,6 +11,7 @@ from prometeu.graph.consultas import ConsultasGrafo, ConsultasSQLite
 from prometeu.graph.indexer import NOME_INDICE, indexar_vault
 from prometeu.mcp.ferramentas import (
     AVISO_CONTEUDO,
+    DESCRICAO_INGERIR,
     DESCRICOES,
     chamar_ferramenta,
     listar_ferramentas,
@@ -52,7 +53,9 @@ def estatisticas(consultas: ConsultasGrafo) -> str:
     return json.dumps(asdict(consultas.estatisticas()), ensure_ascii=False, separators=(",", ":"))
 
 
-def criar_servidor(consultas: ConsultasGrafo, *, permitir_ingestao: bool = False) -> Any:
+def criar_servidor(
+    consultas: ConsultasGrafo, *, permitir_ingestao: bool = False, vault: Path | None = None
+) -> Any:
     """Cria o servidor da SDK 2.x e registra as ferramentas já entregues neste gate."""
     servidor = _classe_servidor()(name="prometeu", version=prometeu.__version__)
     from mcp.types import CallToolResult, TextContent, ToolAnnotations
@@ -65,7 +68,9 @@ def criar_servidor(consultas: ConsultasGrafo, *, permitir_ingestao: bool = False
     )
 
     def _resultado(nome: str, argumentos: dict[str, Any]) -> CallToolResult:
-        resposta = chamar_ferramenta(consultas, nome, argumentos)
+        resposta = chamar_ferramenta(
+            consultas, nome, argumentos, vault=vault, permitir_ingestao=permitir_ingestao
+        )
         return CallToolResult(
             content=[TextContent(type="text", text=resposta.conteudo)], is_error=resposta.isError
         )
@@ -179,8 +184,38 @@ def criar_servidor(consultas: ConsultasGrafo, *, permitir_ingestao: bool = False
     def obter_estatisticas() -> str:
         return estatisticas(consultas)
 
-    # A opção já faz parte da CLI da H2; o registro de `ingerir` é entregue separadamente na H7.
-    _ = permitir_ingestao
+    if permitir_ingestao:
+
+        @servidor.tool(
+            name="ingerir",
+            description=DESCRICAO_INGERIR + AVISO_CONTEUDO,
+            annotations=ToolAnnotations(
+                read_only_hint=False,
+                destructive_hint=False,
+                idempotent_hint=True,
+                open_world_hint=False,
+            ),
+            structured_output=False,
+        )
+        def ingerir(nome: str) -> CallToolResult:
+            return _resultado("ingerir", {"nome": nome})
+
+    else:
+        chamar_original = servidor.call_tool
+
+        async def chamar_sem_ingestao(
+            nome: str, argumentos: dict[str, Any], contexto: Any = None
+        ) -> Any:
+            """``ingerir`` não é listada sem a opção; chamá-la devolve o código estável."""
+            if nome == "ingerir":
+                resposta = chamar_ferramenta(consultas, nome, argumentos)
+                return CallToolResult(
+                    content=[TextContent(type="text", text=resposta.conteudo)],
+                    is_error=resposta.isError,
+                )
+            return await chamar_original(nome, argumentos, contexto)
+
+        servidor.call_tool = chamar_sem_ingestao  # type: ignore[method-assign,assignment]
     return servidor
 
 
@@ -207,6 +242,8 @@ def servir(vault: Path, *, permitir_ingestao: bool = False) -> None:
 
     consultas = ConsultasSQLite(Path(vault) / INDEX_FOLDER / NOME_INDICE)
     try:
-        criar_servidor(consultas, permitir_ingestao=permitir_ingestao).run("stdio")
+        criar_servidor(consultas, permitir_ingestao=permitir_ingestao, vault=Path(vault)).run(
+            "stdio"
+        )
     finally:
         consultas.fechar()

@@ -47,10 +47,8 @@ class TestMcpSomenteLeitura:
         nomes = {f.name for f in ferramentas}
         assert "ingerir" not in nomes
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir restrito a _entrada/")
     def test_ingerir_so_aceita_nome_em_entrada(self, tmp_path: Path) -> None:
         from prometeu.mcp.tools.ingestao import ingerir_arquivo
-
         from prometeu.vault.layout import VaultLayout
 
         vault = tmp_path / "vault"
@@ -66,7 +64,6 @@ class TestMcpSomenteLeitura:
             ingerir_arquivo("fora.pdf", vault)
         assert caught.value.code == "MCP_INGEST_NAME_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir valida nome simples")
     def test_ingerir_recusa_nome_com_barra(self, tmp_path: Path) -> None:
         from prometeu.mcp.tools.ingestao import ingerir_arquivo
 
@@ -93,7 +90,6 @@ class TestMcpSomenteLeitura:
 class TestMcpCodigosDeDisponibilidade:
     """``MCP_INGEST_DISABLED`` e ``MCP_UNAVAILABLE``: ``InputError`` (exit 2) com código estável."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 MCP_INGEST_DISABLED sem --permitir-ingestao")
     def test_chamar_ingerir_sem_a_opcao_e_isError_MCP_INGEST_DISABLED(self, tmp_path: Path) -> None:
         import json
         import subprocess

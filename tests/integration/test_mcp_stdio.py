@@ -341,3 +341,52 @@ def test_listar_tags_paginado(tmp_path: Path) -> None:
 
     erro_cursor, corpo_cursor = _chamar(vault, [("listar_tags", {"cursor": "lixo"})])[0]
     assert erro_cursor is True and corpo_cursor["codigo"] == "QUERY_CURSOR_INVALID"
+
+
+def test_ingerir_so_com_flag(tmp_path: Path) -> None:
+    """Sem a opção a ferramenta não aparece e a chamada é recusada com código estável."""
+    pytest.importorskip("mcp")
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    from mcp.types import TextContent
+
+    vault = tmp_path / "vault"
+    vault.mkdir()
+    (vault / "Nota.md").write_text("# Nota\n\nTexto.\n", encoding="utf-8", newline="\n")
+    ambiente = os.environ.copy()
+    ambiente["PYTHONPATH"] = os.pathsep.join(
+        filter(None, (str(_RAIZ / "src"), ambiente.get("PYTHONPATH")))
+    )
+
+    async def exercitar(extra: list[str]) -> tuple[dict[str, bool | None], list[tuple[bool, str]]]:
+        parametros = StdioServerParameters(
+            command=sys.executable,
+            args=["-m", "prometeu", "mcp", "serve", "--vault", str(vault), *extra],
+            env=ambiente,
+        )
+        async with stdio_client(parametros) as (leitura, escrita):
+            async with ClientSession(leitura, escrita) as cliente:
+                await asyncio.wait_for(cliente.initialize(), timeout=20)
+                listadas = await asyncio.wait_for(cliente.list_tools(), timeout=20)
+                dicas = {
+                    t.name: (t.annotations.read_only_hint if t.annotations else None)
+                    for t in listadas.tools
+                }
+                chamadas: list[tuple[bool, str]] = []
+                for nome in ("a.pdf", "../a.pdf"):
+                    resposta = await asyncio.wait_for(
+                        cliente.call_tool("ingerir", {"nome": nome}), timeout=20
+                    )
+                    conteudo = resposta.content[0]
+                    assert isinstance(conteudo, TextContent)
+                    chamadas.append((bool(resposta.is_error), json.loads(conteudo.text)["codigo"]))
+                return dicas, chamadas
+
+    dicas, chamadas = asyncio.run(asyncio.wait_for(exercitar([]), timeout=60))
+    assert "ingerir" not in dicas
+    assert chamadas == [(True, "MCP_INGEST_DISABLED")] * 2
+
+    dicas, chamadas = asyncio.run(asyncio.wait_for(exercitar(["--permitir-ingestao"]), timeout=60))
+    assert dicas["ingerir"] is False
+    # habilitado: a recusa passa a ser a validação do nome (a.pdf não existe em _entrada/)
+    assert chamadas == [(True, "MCP_INGEST_NAME_INVALID")] * 2

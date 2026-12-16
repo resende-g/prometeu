@@ -121,7 +121,6 @@ class TestMcpStdoutLimpo:
 
         assert capfd.readouterr().out == ""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir não imprime no stdout")
     def test_ingerir_nao_imprime_no_stdout(
         self, tmp_path: Path, capfd: pytest.CaptureFixture[str]
     ) -> None:
@@ -169,7 +168,6 @@ class TestMcpClienteReal:
         finally:
             encerrar(proc)
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7/H8 ingerir não suja o stdout")
     def test_ingerir_via_protocolo_mantem_stdout_limpo(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         write_pdf(

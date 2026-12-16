@@ -297,7 +297,6 @@ class TestUploadHostilMCPWeb:
     nunca é formato aceito e é recusado por formato (MCP: ``INPUT_FORMAT_UNKNOWN``; web: 415).
     """
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir MCP usa IngestPipeline")
     def test_mcp_ingerir_epub_hostil_falha_com_ZIP_LIMIT_e_nao_escreve_nota(
         self, tmp_path: Path
     ) -> None:
@@ -325,7 +324,6 @@ class TestUploadHostilMCPWeb:
         notas = [p.name for p in (vault / "prometeu" / "documentos").glob("*.md")]
         assert notas == ["doc-11111111.md"]  # só a nota-sentinela do vault sintético
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir MCP recusa .zip cru por formato")
     def test_mcp_ingerir_zip_cru_e_recusado_por_formato(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         archive.write_zip(VaultLayout(vault).entrada_path("pacote.zip"), [("a.txt", b"x")])
