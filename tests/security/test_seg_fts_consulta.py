@@ -113,7 +113,6 @@ class TestFtsNoIndice:
 class TestFtsConsultaMCPWeb:
     """MCP (gate H) e Web (gate I) repassam a consulta como dado e validam só o formato."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H3 buscar trata operadores como texto")
     def test_mcp_buscar_aceita_operadores_como_texto_e_recusa_vazio_e_teto(
         self, tmp_path: Path
     ) -> None:

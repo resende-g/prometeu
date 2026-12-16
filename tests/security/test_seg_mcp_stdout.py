@@ -107,13 +107,11 @@ class TestMcpStdoutLimpo:
             encerrar(proc)
         assert arquivo_stderr.read_bytes().strip()  # o servidor loga, e só no stderr
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H3/H4 ferramentas não imprimem no stdout")
     def test_ferramentas_mcp_nao_imprimem_no_stdout(
         self, tmp_path: Path, capfd: pytest.CaptureFixture[str]
     ) -> None:
-        from prometeu.mcp.tools.leitura import buscar
-
         from prometeu.graph.consultas import ConsultasSQLite
+        from prometeu.mcp.tools.leitura import buscar
 
         db = tmp_path / "indice.sqlite"
         semear_grafo(db, nos=10)

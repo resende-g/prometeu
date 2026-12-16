@@ -126,7 +126,7 @@ class TestPrazoDaConsulta:
         assert duracao < 2.0  # interrompida pelo prazo, não ao fim da consulta
 
     @pytest.mark.xfail(
-        strict=True, reason="gate H: H3 erros do MCP viram isError {codigo, mensagem}"
+        strict=True, reason="gate H: H4 vizinhança do MCP vira isError {codigo, mensagem}"
     )
     def test_mcp_devolve_isError_com_codigo_QUERY_TIMEOUT(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
