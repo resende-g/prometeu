@@ -252,6 +252,11 @@ def conversar_mcp(
 
 def linhas_jsonrpc_restantes(proc: subprocess.Popen[bytes], prazo_s: float = 5.0) -> list[bytes]:
     """Fecha o stdin, espera o servidor sair e devolve o que sobrou no stdout (sem lixo)."""
+    if proc.stdin is not None:
+        proc.stdin.close()
+        # `communicate()` chama `stdin.flush()` se `proc.stdin` existir; no POSIX isso levanta
+        # "flush of closed file" num stdin já fechado. Sem o atributo, só espera e lê.
+        proc.stdin = None
     saida, _ = proc.communicate(timeout=prazo_s)
     restantes = [linha for linha in saida.splitlines() if linha.strip()]
     for linha in restantes:

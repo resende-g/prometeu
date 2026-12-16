@@ -197,7 +197,10 @@ def criar_servidor(
             ),
             structured_output=False,
         )
-        def ingerir(nome: str) -> CallToolResult:
+        async def ingerir(nome: str) -> CallToolResult:
+            # `async` de propósito: o SDK roda ferramentas síncronas numa thread de trabalho,
+            # e o prazo da ingestão (`deadline`, SIGALRM) só existe na thread principal no
+            # POSIX. Na corrotina a ingestão roda na thread principal, no laço do servidor.
             return _resultado("ingerir", {"nome": nome})
 
     else:
