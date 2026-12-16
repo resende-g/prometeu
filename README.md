@@ -128,6 +128,66 @@ prometeu index --vault ~/brain
 prometeu index --vault ~/brain --watch --intervalo 5
 ```
 
+### Conectar com IA (MCP)
+
+`prometeu mcp serve` expõe o grafo do vault a um cliente de IA pelo Model Context Protocol, por stdio, sem rede. As ferramentas são somente leitura. A ingestão só existe com `--permitir-ingestao`. Para usar o servidor, instale o extra `[mcp]`:
+
+```sh
+python -m pip install -c constraints.txt -e '.[mcp]'
+```
+
+Em todos os exemplos abaixo, troque `<caminho-do-vault>` pelo caminho absoluto do seu vault. O servidor não envia nada pela rede; o cliente de IA que você configurar decide o que envia ao provedor dele.
+
+#### Claude Code
+
+Pela linha de comando, com a [documentação oficial do Claude Code](https://code.claude.com/docs/en/mcp):
+
+```sh
+claude mcp add --transport stdio prometeu -- prometeu mcp serve --vault <caminho-do-vault>
+```
+
+Para compartilhar a configuração com o time, use `--scope project`, que grava no `.mcp.json` do projeto.
+
+#### Claude Desktop
+
+Edite o arquivo `claude_desktop_config.json` (no Windows, `%APPDATA%\Claude\claude_desktop_config.json`; no macOS, `~/Library/Application Support/Claude/claude_desktop_config.json`), conforme a [documentação oficial do MCP](https://modelcontextprotocol.io/docs/develop/connect-local-servers). No Windows, escreva as barras invertidas do caminho como `\\`. Reinicie o Claude Desktop depois de salvar.
+
+```json
+{
+  "mcpServers": {
+    "prometeu": {
+      "command": "prometeu",
+      "args": ["mcp", "serve", "--vault", "<caminho-do-vault>"]
+    }
+  }
+}
+```
+
+Se o Claude Desktop não encontrar o comando `prometeu`, use o caminho completo do executável instalado no venv.
+
+#### Codex
+
+O Codex guarda a configuração de MCP em `~/.codex/config.toml`, conforme a [documentação oficial do Codex](https://developers.openai.com/codex/mcp). Também dá para registrar pela linha de comando: `codex mcp add prometeu -- prometeu mcp serve --vault <caminho-do-vault>`.
+
+```toml
+[mcp_servers.prometeu]
+command = "prometeu"
+args = ["mcp", "serve", "--vault", "<caminho-do-vault>"]
+```
+
+#### Hermes
+
+Adicione o servidor em `~/.hermes/config.yaml`, conforme a [documentação oficial do Hermes](https://hermes-agent.nousresearch.com/docs/user-guide/features/mcp):
+
+```yaml
+mcp_servers:
+  prometeu:
+    command: "prometeu"
+    args: ["mcp", "serve", "--vault", "<caminho-do-vault>"]
+```
+
+Depois, rode `hermes chat` e peça para usar as ferramentas do Prometeu.
+
 ### Converter PDF em EPUB
 
 Conversão de PDF textual simples, em uma coluna, pelos modelos físico e semântico. Inspeção e extração em subprocessos supervisionados; parágrafos reflowable, continuidade conservadora entre páginas, headings H1/H2/H3, capítulos e sumário hierárquico. A limpeza remove margens recorrentes e paginação simples ou decorada sequenciada, desfaz hifenização ASCII corroborada e aplica NFC somente ao texto dos runs semânticos. O EPUB 3 passa por validação interna antes da publicação atômica.
