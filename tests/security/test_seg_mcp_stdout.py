@@ -92,7 +92,6 @@ class TestHarnessDoCliente:
 class TestMcpStdoutLimpo:
     """MCP (gate H): stdout só carrega JSON-RPC."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 logs só no stderr")
     def test_servidor_mcp_stdout_so_jsonrpc_e_stderr_com_logs(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         arquivo_stderr = tmp_path / "stderr.log"
@@ -198,9 +197,10 @@ class TestMcpClienteReal:
     @pytest.mark.xfail(strict=True, reason="gate H: H8 cliente real do SDK (ClientSession)")
     def test_clientsession_do_sdk_nao_recebe_lixo_do_servidor(self, tmp_path: Path) -> None:
         pytest.importorskip("mcp")  # só o SDK externo; sem ele o teste é pulado
-        import prometeu.mcp  # noqa: F401  (import tardio: hoje falha com ModuleNotFoundError)
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
+
+        import prometeu.mcp  # noqa: F401  (import tardio: hoje falha com ModuleNotFoundError)
 
         vault = vault_sintetico(tmp_path)
         lixo: list[str] = []
@@ -246,7 +246,6 @@ def _chamadas_print(arquivo: Path) -> list[int]:
 class TestPrintAcidental:
     """Nenhum ``print()`` para o stdout no pacote ``prometeu.mcp`` (análise estática)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 pacote prometeu.mcp sem print() no stdout")
     def test_nenhum_print_no_pacote_mcp(self) -> None:
         arquivos = sorted(_RAIZ_MCP.rglob("*.py"))
         assert arquivos, f"o pacote {_RAIZ_MCP} ainda não existe"
@@ -264,7 +263,6 @@ class TestPrintAcidental:
 class TestLoggingConfig:
     """Configuração de logging do MCP (gate H)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 logging configurado para stderr")
     def test_mcp_logging_handler_aponta_para_stderr(self) -> None:
         from prometeu.mcp.server import configurar_logging
 

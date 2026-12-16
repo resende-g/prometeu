@@ -23,31 +23,23 @@ class TestMcpSomenteLeitura:
             if f.name != "ingerir":
                 assert f.readOnlyHint is True, f"ferramenta {f.name} não é readOnlyHint"
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 banco aberto mode=ro + query_only")
     def test_consultas_abrem_banco_mode_ro_query_only(self, tmp_path: Path) -> None:
+        import sqlite3
+
+        from seg_apoio import semear_grafo
+
         from prometeu.graph.consultas import ConsultasSQLite
 
         db = tmp_path / "indice.sqlite"
-        # cria esquema mínimo
-        import sqlite3
+        semear_grafo(db, nos=1)
 
-        with sqlite3.connect(db) as conn:
-            conn.executescript("""
-                CREATE TABLE meta (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
-                INSERT INTO meta VALUES ('esquema_versao', '1');
-                CREATE VIRTUAL TABLE trechos_fts USING fts5(texto, titulo);
-            """)
-
-        # ConsultasSQLite deve abrir com uri=True, mode=ro, query_only=ON
+        # ConsultasSQLite deve abrir com uri=True, mode=ro, query_only=ON.
         consultas = ConsultasSQLite(db)
-        # verifica que a conexão interna usa os pragmas corretos
-        assert consultas._conexao is not None
-        # não testa diretamente a conexão privada, mas o comportamento:
-        # qualquer tentativa de escrita deve falhar
-        import sqlite3
-
+        conexao = consultas._conexao_da_thread()
+        assert conexao.execute("PRAGMA query_only").fetchone()[0] == 1
         with pytest.raises(sqlite3.OperationalError):
-            consultas._conexao.execute("INSERT INTO meta VALUES ('x', 'y')")
+            conexao.execute("INSERT INTO meta VALUES ('x', 'y')")
+        consultas.fechar()
 
     @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir só com --permitir-ingestao")
     def test_ingerir_ausente_sem_flag(self) -> None:
@@ -84,27 +76,20 @@ class TestMcpSomenteLeitura:
             ingerir_arquivo("sub/arquivo.pdf", tmp_path / "vault")
         assert caught.value.code == "MCP_INGEST_NAME_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 banco mode=ro impede escrita")
     def test_consultas_nao_podem_escrever_no_banco(self, tmp_path: Path) -> None:
-        import sqlite3
+        from seg_apoio import semear_grafo
 
         from prometeu.graph.consultas import ConsultasSQLite
 
         db = tmp_path / "indice.sqlite"
-        with sqlite3.connect(db) as conn:
-            conn.executescript("""
-                CREATE TABLE meta (chave TEXT PRIMARY KEY, valor TEXT NOT NULL);
-                INSERT INTO meta VALUES ('esquema_versao', '1');
-                CREATE TABLE nos (id TEXT PRIMARY KEY, tipo TEXT, titulo TEXT);
-                CREATE VIRTUAL TABLE trechos_fts USING fts5(texto, titulo);
-            """)
+        semear_grafo(db, nos=1)
 
         consultas = ConsultasSQLite(db)
-        # qualquer operação de escrita via métodos públicos deve falhar ou ser ignorada
-        # (não há métodos de escrita públicos em ConsultasGrafo)
+        # Não há métodos de escrita públicos em ConsultasGrafo.
         assert not hasattr(consultas, "inserir")
         assert not hasattr(consultas, "atualizar")
         assert not hasattr(consultas, "deletar")
+        consultas.fechar()
 
 
 class TestMcpCodigosDeDisponibilidade:
@@ -141,7 +126,6 @@ class TestMcpCodigosDeDisponibilidade:
         assert resultado["isError"] is True
         assert json.loads(resultado["content"][0]["text"])["codigo"] == "MCP_INGEST_DISABLED"
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 MCP_UNAVAILABLE sem o extra [mcp]")
     def test_mcp_serve_sem_o_sdk_sai_com_2_e_MCP_UNAVAILABLE_no_stderr(
         self, tmp_path: Path
     ) -> None:

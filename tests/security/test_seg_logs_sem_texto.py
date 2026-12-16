@@ -197,7 +197,7 @@ class TestLogsSegurosIndexadorEConsultas:
 class TestLogsSegurosMCP:
     """MCP (gate H): logs só no stderr e sem texto de documento."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 MCP não loga texto de documento")
+    @pytest.mark.xfail(strict=True, reason="gate H: H3 ferramentas não logam texto de documento")
     def test_mcp_nao_vaza_canario_em_stderr_nem_em_resposta_de_erro(self, tmp_path: Path) -> None:
         vault = _vault_hostil_com_canario(tmp_path)
         arquivo_stderr = tmp_path / "stderr.log"  # arquivo, não pipe: sem risco de travar cheio

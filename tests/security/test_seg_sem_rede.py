@@ -395,7 +395,6 @@ class TestSemRedeConsultas:
 class TestSemRedeMCP:
     """MCP (gate H): o servidor stdio fala só por stdin/stdout; nenhuma tentativa de rede."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 MCP stdio sem rede (subprocesso)")
     def test_mcp_servidor_stdio_nao_tenta_rede(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         escrever_nota_usuario(vault, "Com URLs.md", _NOTA_COM_URLS)
