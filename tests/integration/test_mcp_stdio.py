@@ -113,7 +113,7 @@ def test_buscar_paginado_20_50(tmp_path: Path) -> None:
     vault.mkdir()
     for numero in range(60):
         (vault / f"Nota {numero:02d}.md").write_text(
-            f"# Nota {numero:02d}\n\nO termo azulejo aparece aqui. {'preenchimento ' * 60}\n",
+            f"# Nota {numero:02d}\n\nO termo azulejo aparece aqui. {'preenchimento ' * 14}\n",
             encoding="utf-8",
             newline="\n",
         )

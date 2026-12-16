@@ -55,7 +55,6 @@ class TestPromptInjectionMCP:
             for proibido in ("\u200b", "\u200e", "\u200f", "\ufeff", "\u00ad"):
                 assert proibido not in campo
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H6 ferramentas readOnlyHint=true")
     def test_mcp_nenhuma_ferramenta_escrita_sem_permitir_ingestao(self) -> None:
         from prometeu.mcp.server import listar_ferramentas
 
@@ -85,7 +84,6 @@ class TestPromptInjectionMCP:
             ingerir_arquivo("../malicioso.pdf", Path("/tmp/vault"))
         assert caught.value.code == "MCP_INGEST_NAME_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H6 descrição avisa que conteúdo é do vault")
     def test_mcp_ferramentas_tem_descricao_avisando_conteudo_nao_instrucao(self) -> None:
         from prometeu.mcp.server import listar_ferramentas
 

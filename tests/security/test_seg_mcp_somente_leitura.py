@@ -14,7 +14,6 @@ from prometeu.document.contracts import InputError
 class TestMcpSomenteLeitura:
     """MCP (gate H): ferramentas são só leitura."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H6 todas ferramentas readOnlyHint=true")
     def test_todas_ferramentas_tem_readonly_hint_true(self) -> None:
         from prometeu.mcp.server import listar_ferramentas
 
@@ -41,7 +40,6 @@ class TestMcpSomenteLeitura:
             conexao.execute("INSERT INTO meta VALUES ('x', 'y')")
         consultas.fechar()
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir só com --permitir-ingestao")
     def test_ingerir_ausente_sem_flag(self) -> None:
         from prometeu.mcp.server import listar_ferramentas
 
