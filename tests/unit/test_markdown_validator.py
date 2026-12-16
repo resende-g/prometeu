@@ -124,7 +124,7 @@ def test_live_syntax_in_the_body_is_refused(needle, replacement):
     tampered = replace(note, text=note.text.replace(needle, replacement, 1))
     result = _validate(tampered, document)
     assert result.status is ValidationStatus.FAILED
-    assert not any("Seção" in d.message or "x.org" in d.message for d in result.diagnostics)
+    assert not any(replacement in d.message for d in result.diagnostics)
 
 
 def test_missing_attachment_in_the_note_is_refused():
