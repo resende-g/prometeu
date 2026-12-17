@@ -10,7 +10,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "perf:10k": "npm run build && node perf/fps.mjs"
   },
   "dependencies": {
     "graphology": "0.26.0",

@@ -25,6 +25,20 @@ function ehResposta(d: unknown): d is Resposta {
   return typeof d === "object" && d !== null && "posicoes" in d;
 }
 
+/**
+ * Aplica as posições num único lote: um evento do graphology para o grafo todo, em vez de
+ * 2 × N `setNodeAttribute` (cada um agendava reprocessamento no sigma: ~10 s com 10⁴ nós).
+ */
+export function aplicarPosicoes(grafo: Graph, posicoes: Resposta["posicoes"]): void {
+  grafo.updateEachNodeAttributes(
+    (id, atributos) => {
+      const p = posicoes[id];
+      return p === undefined ? atributos : { ...atributos, x: p.x, y: p.y };
+    },
+    { attributes: ["x", "y"] },
+  );
+}
+
 /** Envia o grafo ao worker e aplica as posições devolvidas. Retorna a função que encerra o worker. */
 export function iniciarLayout(
   grafo: Graph,
@@ -34,11 +48,7 @@ export function iniciarLayout(
   const worker = criar();
   worker.onmessage = (e) => {
     if (!ehResposta(e.data)) return;
-    for (const [id, p] of Object.entries(e.data.posicoes)) {
-      if (!grafo.hasNode(id)) continue;
-      grafo.setNodeAttribute(id, "x", p.x);
-      grafo.setNodeAttribute(id, "y", p.y);
-    }
+    aplicarPosicoes(grafo, e.data.posicoes);
     aoAplicar();
   };
   worker.postMessage({

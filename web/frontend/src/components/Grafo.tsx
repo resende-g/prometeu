@@ -1,13 +1,16 @@
+import type Graph from "graphology";
 import type Sigma from "sigma";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  COR_DESMAIADA,
   ROTULO_TIPO,
   TIPOS_NO,
+  aplicarEstadoVisual,
   buscarNos,
-  estadoVisual,
+  type ContextoVisual,
+  LIMITE_MODO_LEVE,
   nosVisiveis,
   tagsDisponiveis,
+  vizinhosDe,
 } from "../grafo/modelo";
 import { FILTROS_VAZIOS, type Filtros, type RespostaGrafo, type TipoNo } from "../grafo/tipos";
 import { useGrafo, useLayout, type CriarTrabalhador, criarTrabalhadorPadrao } from "../hooks/useGrafo";
@@ -28,38 +31,59 @@ export function Grafo({ dados, criarTrabalhador = criarTrabalhadorPadrao }: Prop
   const visiveis = useMemo(() => nosVisiveis(dados, filtros), [dados, filtros]);
   const busca = useMemo(() => buscarNos(dados, filtros.busca), [dados, filtros.busca]);
   const tags = useMemo(() => tagsDisponiveis(dados), [dados]);
-  // O sigma lê o contexto mais recente por ref: reducers não recriam a instância.
-  const contexto = useRef({ grafo, visiveis, hover, busca });
 
   const redesenhar = useCallback(() => sigma.current?.refresh(), []);
   useLayout(grafo, redesenhar, criarTrabalhador);
+  // A aparência (esmaecer, esconder) vive nos atributos do graphology, não em reducers:
+  // o sigma 4 reaplica 10⁴ nós a cada zoom/pan se houver reducer (I13, ui-ux.md §9).
+  const anterior = useRef<{
+    grafo: Graph | null;
+    visiveis: ReadonlySet<string> | null;
+    busca: ReadonlySet<string> | null;
+  }>({ grafo: null, visiveis: null, busca: null });
+
+  useEffect(() => {
+    const vizinhosHover = hover === null ? undefined : vizinhosDe(grafo, hover);
+    const modoLeve = grafo.order > LIMITE_MODO_LEVE;
+    const ctx: ContextoVisual = { grafo, visiveis, hover, busca, vizinhosHover, modoLeve };
+    const antes = anterior.current;
+    const soHover = antes.grafo === grafo && antes.visiveis === visiveis && antes.busca === busca;
+    anterior.current = { grafo, visiveis, busca };
+    // Grafo grande: o hover é só o realce do próprio sigma; reescrever 10⁴ nós a cada passagem
+    // do mouse derrubaria os quadros.
+    if (soHover && modoLeve) return;
+    aplicarEstadoVisual(grafo, ctx);
+    // `hidden` só vale depois de reindexar.
+    sigma.current?.refresh();
+  }, [grafo, visiveis, hover, busca]);
 
   useEffect(() => {
     const alvo = contêiner.current;
     if (alvo === null || dados.nos.length === 0) return;
     let vivo = true;
     let instancia: Sigma | null = null;
-    void import("sigma").then(({ default: SigmaClasse }) => {
+    void import("sigma").then(({ default: SigmaClasse, DEFAULT_STYLES }) => {
       if (!vivo) return;
       instancia = new SigmaClasse(grafo, alvo, {
-        settings: { renderEdgeLabels: false },
-        nodeReducer: (id, atributos) => {
-          const e = estadoVisual(id, contexto.current);
-          return {
-            ...atributos,
-            hidden: e.hidden,
-            color: e.esmaecido ? COR_DESMAIADA : atributos.color,
-            label: e.esmaecido ? "" : atributos.label,
-            zIndex: e.destaque ? 1 : 0,
-          };
+        // Estilo por atributos (dependência estática): sem reducers, o zoom e o pan
+        // não reaplicam os 10⁴ nós. `hidden` e `zIndex` vêm dos atributos gravados por
+        // aplicarEstadoVisual.
+        styles: {
+          nodes: {
+            ...DEFAULT_STYLES.nodes,
+            visibility: { whenData: "hidden", then: "hidden", else: "visible" },
+            zIndex: { attribute: "zIndex", defaultValue: 0 },
+          },
+          edges: {
+            ...DEFAULT_STYLES.edges,
+            visibility: { whenData: "hidden", then: "hidden", else: "visible" },
+          },
         },
-        edgeReducer: (aresta, atributos) => {
-          const [o, d] = grafo.extremities(aresta);
-          const ctx = contexto.current;
-          const oculta = !ctx.visiveis.has(o) || !ctx.visiveis.has(d);
-          const ativo = ctx.hover;
-          const fora = ativo !== null && o !== ativo && d !== ativo;
-          return { ...atributos, hidden: oculta || fora };
+        settings: {
+          renderEdgeLabels: false,
+          // LOD: durante zoom/pan o sigma não desenha rótulos nem arestas.
+          hideLabelsOnMove: true,
+          hideEdgesOnMove: true,
         },
       });
       instancia.on("enterNode", ({ node }) => setHover(node));
@@ -72,11 +96,6 @@ export function Grafo({ dados, criarTrabalhador = criarTrabalhadorPadrao }: Prop
       sigma.current = null;
     };
   }, [grafo, dados.nos.length]);
-
-  useEffect(() => {
-    contexto.current = { grafo, visiveis, hover, busca };
-    sigma.current?.refresh();
-  }, [grafo, visiveis, hover, busca]);
 
   const alternarTipo = (tipo: TipoNo) =>
     setFiltros((f) => {

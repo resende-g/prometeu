@@ -1,0 +1,15 @@
+{
+  "nos": 10000,
+  "orcamento_fps": 30,
+  "carga_ms": 25000,
+  "decisao": "Q7 (suposição do CHIEF, 2026-12-17, a confirmar pelo Gabriel): avgFps >= 30 com 10 mil nós e painéis abertos (ui-ux.md §9.1); hardware de referência = o PC de desenvolvimento.",
+  "hardware_referencia": {
+    "cpu": "AMD Ryzen 3 3300X 4-Core (8 threads)",
+    "gpu": "NVIDIA GeForce GTX 1050 Ti (ANGLE Direct3D 11)",
+    "navegador": "Chromium do Playwright 1.66.0, headless, 1440x900"
+  },
+  "medido_2026_12_17": {
+    "antes_da_otimizacao": { "avgFps": 21.2, "zoom_fps": 4.5, "pan_fps": 60, "hover_fps": 60, "clique_fps": 60 },
+    "depois_da_otimizacao": { "avgFps": 60, "zoom_fps": 60, "pan_fps": 60, "hover_fps": 60, "clique_fps": 60, "carga_fps": 56.2, "pior_quadro_carga_ms": 1467 }
+  }
+}

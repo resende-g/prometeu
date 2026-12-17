@@ -45,6 +45,8 @@ export function construirGrafo(dados: RespostaGrafo): Graph {
     const angulo = (2 * Math.PI * i) / total;
     grafo.addNode(no.id, {
       label: no.titulo,
+      tituloBase: no.titulo,
+      corBase: COR_TIPO[no.tipo],
       tipo: no.tipo,
       tags: no.tags ?? [],
       size: 4 + Math.min(Math.sqrt(no.grau), 10),
@@ -100,7 +102,14 @@ export interface ContextoVisual {
   visiveis: ReadonlySet<string>;
   hover: string | null;
   busca: ReadonlySet<string>;
+  /** Vizinhos do nó em hover, calculados uma vez por hover (não uma vez por nó desenhado). */
+  vizinhosHover?: ReadonlySet<string>;
+  /** Grafos grandes: o hover só destaca; não esmaece nem esconde o resto (evita reprocessar 10⁴ nós). */
+  modoLeve?: boolean;
 }
+
+/** Acima disto o hover usa o modo leve (LOD de I13). */
+export const LIMITE_MODO_LEVE = 2000;
 
 export interface EstadoVisual {
   hidden: boolean;
@@ -111,8 +120,9 @@ export interface EstadoVisual {
 export function estadoVisual(id: string, ctx: ContextoVisual): EstadoVisual {
   if (!ctx.visiveis.has(id)) return { hidden: true, destaque: false, esmaecido: false };
   if (ctx.hover !== null) {
-    const destaque = id === ctx.hover || vizinhosDe(ctx.grafo, ctx.hover).has(id);
-    return { hidden: false, destaque, esmaecido: !destaque };
+    const vizinhos = ctx.vizinhosHover ?? vizinhosDe(ctx.grafo, ctx.hover);
+    const destaque = id === ctx.hover || vizinhos.has(id);
+    return { hidden: false, destaque, esmaecido: !destaque && ctx.modoLeve !== true };
   }
   if (ctx.busca.size > 0) {
     const destaque = ctx.busca.has(id);
@@ -122,3 +132,33 @@ export function estadoVisual(id: string, ctx: ContextoVisual): EstadoVisual {
 }
 
 export { COR_DESMAIADA };
+
+/**
+ * Grava a aparência (hidden/cor/rótulo/zIndex) nos atributos do graphology, em um evento por tipo.
+ * O sigma 4 trata `nodeReducer`/`edgeReducer` como dependentes do estado do grafo e reaplica todos
+ * os nós e arestas a cada zoom, pan e hover; por atributos, o zoom e o pan custam só a GPU.
+ */
+export function aplicarEstadoVisual(grafo: Graph, ctx: ContextoVisual): void {
+  grafo.updateEachNodeAttributes(
+    (id, a) => {
+      const e = estadoVisual(id, ctx);
+      return {
+        ...a,
+        hidden: e.hidden,
+        color: e.esmaecido ? COR_DESMAIADA : a.corBase,
+        label: e.esmaecido ? "" : a.tituloBase,
+        zIndex: e.destaque ? 1 : 0,
+      };
+    },
+    { attributes: ["hidden", "color", "label", "zIndex"] },
+  );
+  const ativo = ctx.hover;
+  grafo.updateEachEdgeAttributes(
+    (_aresta, a, origem, destino) => {
+      const oculta = !ctx.visiveis.has(origem) || !ctx.visiveis.has(destino);
+      const fora = ativo !== null && origem !== ativo && destino !== ativo && ctx.modoLeve !== true;
+      return { ...a, hidden: oculta || fora };
+    },
+    { attributes: ["hidden"] },
+  );
+}
