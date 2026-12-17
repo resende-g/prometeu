@@ -4,6 +4,7 @@ import App from "./App";
 import "./styles/reset.css";
 import "./styles/tokens.css";
 import "./styles/glass.css";
+import "./styles/grafo.css";
 
 const raiz = document.getElementById("raiz");
 if (!raiz) throw new Error("elemento #raiz ausente");
