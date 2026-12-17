@@ -278,3 +278,66 @@ Contagem por gate (`pytest -rx` em `tests/security`, Windows): H 0, I 156, total
   antes do merge na `main`.
 - **Revisão da branch inteira** pelo Kimi (plano, seção 0).
 - Push, PR e merge: do Gabriel.
+
+
+---
+
+# Gate I — interface web local (branch `feat/interface-grafo`, 2026-12-17, versão 0.3.0)
+
+Estado: **código e testes locais prontos; CI hospedado (inclusive o job `web`) pendente, é do
+Gabriel**. Nada foi enviado ao remoto e nenhuma tag foi criada. A release é a **0.3.0**
+(gates F+G+H+I, decisão do Gabriel de 2026-12-17): `pyproject.toml`, `prometeu.__version__` e o
+baseline do grafo foram de 0.2.1 para 0.3.0.
+
+| Tarefa | Entrega | Commit |
+| --- | --- | --- |
+| I1/I2 | Kit Figma só como base, `NOTICE`; ícones `lucide-react` | `da4d475`, `3908cec` |
+| I3/I4 | Projeto React + Vite + TS; grafo sigma.js + graphology com ForceAtlas2 em worker | `3a08db7`, `50668a5` |
+| I5 | Servidor loopback com token, `Host` checado e cabeçalhos de segurança | `d6915ed8` |
+| I6/I7 | API de leitura com tetos e prazo; upload com formato por conteúdo | `b953b2e`, `2376337` |
+| I8/I9 | Páginas do wireframe; painel Markdown com HTML desligado | `9590c24`, `11e203d` |
+| I10 | `web/static` empacotado no wheel, `build:prod` | `9d5298e` |
+| I11 | CSRF por `Origin` e testes de segurança do servidor | `d1b8c66` |
+| I12 | Vitest, Testing Library, MSW e Playwright (dev) | `57eec47` |
+| I13 | 10 mil nós a 60 fps, sem reducers do sigma | `b32aa97` |
+| I14 | Job `web` no CI, e2e Python, zero `xfail`, versão 0.3.0 | este commit |
+
+## Evidência medida (2026-12-17, Windows 11 / Python 3.13, `.venv-win`)
+
+| Verificação | Resultado |
+| --- | --- |
+| `pytest -q` | 2986 passam, 44 pulados, 1 desmarcado, **0 xfailed**, 0 falhas |
+| `pytest tests/security -rx` | 427 passam, 11 pulados, 0 xfailed |
+| `ruff check`, `ruff format --check` | 0 achados; 244 arquivos formatados |
+| `mypy src/prometeu` (strict) | 88 arquivos, 0 erros |
+| `web/frontend`: `npm run lint`, `typecheck`, `test`, `build` | limpos; Vitest 169 passam; build ok |
+| `test_web_e2e.py` | upload DOCX → ingestão → índice → `/api/buscar` e `/api/no`, e app em `127.0.0.1` sem conexão externa (3 testes + 2 parametrizados de token) |
+| `npm run perf:10k` (I13, GTX 1050 Ti, Ryzen 3 3300X) | avgFps 60 com 10 mil nós e 19.998 arestas |
+
+## Fechamento (I14)
+
+- [x] Job `web` em `.github/workflows/ci.yml` (Node 22, `npm ci`, lint, typecheck, test, build em
+  `web/frontend`; actions fixadas por SHA, as mesmas do job `desktop`). **Não executou.**
+  `tests/unit/test_fechamento_gate_i.py` confere o job e que todo `uses:` tem SHA.
+- [x] Zero `xfail` de segurança em `tests/security` (eram 6, todos do gate I, I9). Cinco esperavam
+  `sanitizar_para_frontend`, `sanitizar_links` e `obter_nota_para_frontend` em `prometeu.web.api`,
+  funções que o design nunca previu (a sanitização é do front). Foram trocados por
+  `test_seg_web_frontend_xss.py`, que trava o contrato no repositório (nenhum canal de HTML bruto
+  no front, `rel="noopener noreferrer"` só nos links externos, casos do Vitest, corpus XSS); o
+  comportamento em si é medido pelo Vitest. O sexto, `test_titulo_hostil_sai_em_json_com_nosniff`,
+  foi corrigido e passa. Decisão a confirmar pelo Gabriel: ver o relatório da tarefa.
+- [x] App em `127.0.0.1` sem requisição externa: `test_web_e2e.py` (Python, conexões não
+  loopback registradas e recusadas; estáticos sem URL externa) e `rede_externa.spec.ts` (Playwright).
+- [x] Atribuição `NOTICE` presente (I1).
+- [x] `ROADMAP.md`, `STATUS.md`, `README.md` e `CHANGELOG.md` (entrada 0.3.0): gates H e I concluídos.
+- [ ] `ruff`, `mypy`, `pytest` e o job `web` verdes nos três sistemas **no CI** (só no PR).
+- [ ] Revisão da branch inteira pelo Kimi (plano, seção 0).
+
+Contagem por gate (`pytest -rx` em `tests/security`, Windows): G 0, H 0, I 0, total 0.
+
+## Pendências
+
+- **CI hospedado** (job `web` e `check`/`mcp` nos três sistemas) a conferir no PR.
+- Q7 (orçamento de quadros) segue como suposição a confirmar pelo Gabriel; licença do kit Figma
+  desconhecida (ele é só base, nenhum ativo copiado).
+- Push, PR, merge e a tag `v0.3.0`: do Gabriel.

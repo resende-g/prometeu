@@ -17,7 +17,7 @@
 O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
 > [!NOTE]
-> **Estado atual (2026-12-15):** a versão **0.2.1** na `main` converte PDF textual em EPUB (`prometeu convert`) e ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), com CI verde em Linux, macOS e Windows. O **grafo** (gate G) está concluído nesta branch e aguarda o merge do PR #18: parser, store SQLite + FTS5, todas as regras (estrutura, links, tags, URLs, normas, julgados, órgãos, obras e pessoas), o indexador incremental, as consultas, as notas de entidade e o comando `prometeu index` (com `--watch` e `--rebuild`). A verificação dos checks do PR no CI e o smoke test manual das notas no Obsidian ainda estão pendentes. O **servidor MCP** (gate H) e a **interface web** (gate I) são planejados e ainda não têm código. Detalhes em [STATUS.md](STATUS.md).
+> **Estado atual (2026-12-17):** a versão **0.3.0** (gates F, G, H e I; a tag só sai depois do merge) converte PDF textual em EPUB (`prometeu convert`), ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), indexa o **grafo** (`prometeu index`, gate G), serve o vault a clientes de IA por **MCP** somente leitura (`prometeu mcp serve`, gate H) e abre a **interface web** local com o grafo navegável em `127.0.0.1` (`prometeu graph serve`, gate I). A interface web e o fechamento da 0.3.0 estão na branch `feat/interface-grafo` e aguardam PR; o CI hospedado do gate I ainda não rodou, e o smoke test manual das notas no Obsidian segue pendente. Detalhes em [STATUS.md](STATUS.md).
 
 ## Arquitetura
 
@@ -46,8 +46,8 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | Worker supervisionado | Lê documentos hostis em subprocesso, sem rede e com limites | Funciona (Linux, macOS; Windows com Job Objects) |
 | Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, notas de entidade, consultas | Concluído no gate G, nesta branch; aguarda merge do PR #18 |
 | `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (G13, PR #18, aguarda merge) |
-| Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Planejado (gate H) |
-| Interface web | Grafo navegável em `127.0.0.1` | Planejada (gate I) |
+| Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
+| Interface web | Grafo navegável em `127.0.0.1` | Funciona (gate I, 0.3.0); aguarda PR |
 | Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
 
 ## Documentação
@@ -243,7 +243,7 @@ A CLI continua independente de Node, React e Rust. Consulte as [instruções do 
 
 Não há conta, serviço remoto, telemetria nem download durante a conversão ou a ingestão. Documentos de entrada são tratados como hostis; o worker supervisionado não é sandbox, e os testes não provam ausência de vulnerabilidades. O repositório contém só código, documentação e fixtures sintéticas: não versione livros, documentos reais, notas do seu vault, índices nem logs com conteúdo.
 
-Um cliente de IA que você ligar ao futuro servidor MCP decide, por conta própria, o que envia ao provedor dele; o Prometeu não envia nada.
+Um cliente de IA que você ligar ao servidor MCP decide, por conta própria, o que envia ao provedor dele; o Prometeu não envia nada.
 
 Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Não há canal privado de reporte configurado: combine um canal com o mantenedor antes de divulgar uma vulnerabilidade.
 

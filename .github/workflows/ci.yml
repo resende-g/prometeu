@@ -43,6 +43,26 @@ jobs:
       - run: python -m pip install --no-deps -e '.[dev,mcp]'
       - run: python -m pytest tests/integration/test_mcp_stdio.py tests/integration/test_mcp_e2e.py tests/security/test_seg_mcp_stdout.py tests/security/test_seg_mcp_injecao.py tests/security/test_seg_mcp_somente_leitura.py -v
 
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - run: npm ci
+        working-directory: web/frontend
+      - run: npm run lint
+        working-directory: web/frontend
+      - run: npm run typecheck
+        working-directory: web/frontend
+      - run: npm run test
+        working-directory: web/frontend
+      - run: npm run build
+        working-directory: web/frontend
+
   desktop:
     runs-on: macos-latest
     steps:

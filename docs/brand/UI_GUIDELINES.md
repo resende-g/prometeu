@@ -1,7 +1,7 @@
 # Prometeu — Diretrizes de interface
 
 **Versão:** 1.0
-**Status:** CLI e notas do Obsidian descrevem o que existe na `main` (0.2.1); a interface web é planejada (gate I) e tem design aprovado próprio em `docs/design/ui-ux.md`
+**Status:** CLI e notas do Obsidian descrevem o que existe na `main` (0.2.1); a interface web (gate I, 0.3.0) já tem código nesta branch e tem design aprovado próprio em `docs/design/ui-ux.md`
 
 ## 1. Princípios
 

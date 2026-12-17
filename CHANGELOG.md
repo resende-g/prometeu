@@ -2,6 +2,23 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [0.3.0] — 2026-12-17 — Gates F, G, H e I: grafo, MCP e interface web
+
+Release que reúne os gates F (ingestão, 0.2.1), G (grafo), H (MCP) e I (interface web). Versão do pacote: 0.2.1 → 0.3.0. A tag não foi criada; o PR e o merge são do Gabriel.
+
+### Adicionado
+- Gate H: servidor MCP somente leitura por stdio (`prometeu mcp serve`), com `buscar`, `ler_nota`, `vizinhanca`, `caminho`, `listar_entidades`, `listar_tags`, `estatisticas`, `relacionados` e `ingerir` (só com `--permitir-ingestao`); teto de resposta de 32 KiB; extra opcional `[mcp]` travado por hash.
+- Gate I: interface web local (`prometeu graph serve`) em `127.0.0.1`, com token, `Host` checado, CSP estrita, sem CORS e sem requisição externa: API de leitura do grafo (`/api/grafo`, `/api/no`, `/api/buscar`, `/api/estatisticas`), upload (`POST /api/upload`) com formato decidido pelo conteúdo, e CSRF por `Origin`.
+- Gate I, front (`web/frontend`): React + Vite + TypeScript, grafo com sigma.js e graphology (ForceAtlas2 em worker), páginas do wireframe, painel lateral de Markdown com HTML bruto desligado e links seguros, ícones lucide-react e estilo glassmorphism com tokens próprios (nenhum ativo do kit Figma foi copiado).
+- Build do front empacotado no wheel (`src/prometeu/web/static`, `npm run build:prod`).
+- Testes: Vitest + Testing Library + MSW, Playwright (sem rede externa), medição de desempenho com 10 mil nós a 60 fps (`npm run perf:10k`) e ponta a ponta Python `tests/integration/test_web_e2e.py`.
+- CI: job `web` (Node 22: `npm ci`, lint, typecheck, test e build), com actions fixadas por SHA.
+
+### Alterado
+- Zero `xfail` de segurança em `tests/security`. Os 6 últimos eram do gate I (I9) e esperavam funções Python de sanitização que o design não prevê: a sanitização é do front. Um teste foi corrigido (título hostil entre aspas, resposta do nó) e passou; os outros cinco foram trocados por `test_seg_web_frontend_xss.py`, que trava o contrato no repositório (nenhum canal de HTML bruto no front, links externos com `rel="noopener noreferrer"`, casos do Vitest e corpus XSS).
+- Versão 0.3.0 em `pyproject.toml`, `prometeu.__version__` e no baseline do grafo (`tests/fixtures/grafo/baseline.json`).
+- `ROADMAP.md`, `STATUS.md`, `README.md` e `docs/execution-status.md`: gates H e I concluídos.
+
 ## [2026-12-15] — Gate G: notas de entidade, prometeu index e ponta a ponta
 
 PR #18, commits de `aed3889` a `5cca560`, aguardando merge.

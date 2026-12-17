@@ -296,3 +296,13 @@ também — siga o padrão (`seg_apoio.py` é importado como módulo de topo: a 
 - `docs/design/arquitetura.md` — seções 3 (contratos), 4.4 (esquema/PRAGMAs), 5 (indexador), 6 (ameaças T1–T23), 7 (tetos), 8 (códigos).
 - `docs/design/grafo-mcp.md` — seções 10 (MCP), 11 (Web), 12 (erros).
 - `docs/plans/2026-12-13-grafo-mcp.md` — tarefas G1–G14, H1–H10, I1–I14 (a partir da linha 2823).
+
+## Fechamento do gate I (I14, 2026-12-17)
+
+`pytest tests/security -rx` no Windows: 427 passam, 11 pulados, **0 xfailed**. Os 6 últimos `xfail`
+eram do gate I (I9): `test_titulo_hostil_sai_em_json_com_nosniff` (corrigido: o frontmatter só
+aceita um subconjunto de YAML, então o título hostil vai entre aspas, e a resposta de
+`/api/no/<id>` é o nó, não `{"no": ...}`) e cinco que importavam `sanitizar_para_frontend`,
+`sanitizar_links` e `obter_nota_para_frontend` de `prometeu.web.api`. Essas funções nunca foram
+do design: a sanitização é do front (Markdown vira elementos React, sem HTML bruto). Os cinco
+foram trocados por `test_seg_web_frontend_xss.py`, que trava esse contrato no repositório.

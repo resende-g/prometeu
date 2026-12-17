@@ -1,10 +1,10 @@
 # STATUS — Estado verificável do Prometeu
 
-- **Data desta revisão:** 2026-12-15
+- **Data desta revisão:** 2026-12-17
 - **Repositório:** `resende-g/prometeu`
 - **Branch de referência:** `main` em `917544d` (merge do PR #16, logo depois do PR #15 em `d7342ca`, que trouxe as regras G4–G8, o indexador e as consultas)
-- **Versão do pacote:** 0.2.1 (`pyproject.toml`)
-- **Estado geral:** conversão PDF → EPUB e ingestão PDF/EPUB/DOCX → Markdown funcionam e estão testadas; o grafo (gate G) está concluído nesta branch e aguarda o merge do PR #18; MCP e interface web são planejados.
+- **Versão do pacote:** 0.3.0 (`pyproject.toml`; gates F+G+H+I; sem tag até o merge)
+- **Estado geral:** conversão PDF → EPUB e ingestão PDF/EPUB/DOCX → Markdown funcionam e estão testadas; o grafo (gate G) está concluído nesta branch e aguarda o merge do PR #18; o MCP (gate H) está na `main` e a interface web (gate I) está concluída na branch `feat/interface-grafo`, aguardando PR.
 - **Limite desta revisão:** lê o repositório, o `git log` da `main` e o CI hospedado pelo GitHub. Não reexecuta a suíte de testes nem o smoke test manual no Obsidian. Os detalhes e as contagens de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md), que continuam sendo os registros detalhados.
 
 ## 1. Estado por componente
@@ -17,8 +17,8 @@
 | Smoke test das notas no Obsidian | Pendente | Verificação manual de headings e âncoras ainda não feita |
 | Grafo: parser, corpus, regras, store SQLite + FTS5, indexador incremental, consultas e notas de entidade (tarefas G0–G12) | Concluído nesta branch; aguarda merge do PR #18 | G0–G10 e G12 já estavam na `main` (PRs #13, #14 e #15); G11 em `aed3889`. Testes locais do commit `5cca560` (G14-r1): Windows 2687 passam, 43 pulados, 192 xfailed, 0 falhas; Linux 2711 passam, 21 pulados, 191 xfailed, 0 falhas. Nenhum `xfail` do gate G em `tests/security` |
 | Comando `prometeu index` (`--watch`, `--rebuild`) e fechamento E2E (tarefas G13 e G14) | Concluído nesta branch; aguarda merge do PR #18 | G13 `2b7ecc1` e G14 `5319b07` (e2e `tests/integration/test_grafo_e2e.py`, 2 de 2 passam no Windows e no Linux); correções de segurança `5d260a7`. CI: checks do [PR #18](https://github.com/resende-g/prometeu/pull/18). Pendente: CI nos três sistemas neste PR e smoke test manual das notas de entidade no Obsidian |
-| Servidor MCP somente leitura | Planejado (gate H) | Começa depois do gate G; dependência do SDK `mcp` já aprovada ([arquitetura §10](docs/design/arquitetura.md)). Nenhum código |
-| Interface web local | Planejada (gate I) | Design aprovado em [`docs/design/ui-ux.md`](docs/design/ui-ux.md). Nenhum código |
+| Servidor MCP somente leitura | Concluído (gate H) | `prometeu mcp serve`; 8 ferramentas de leitura e `ingerir` opcional; cliente real do SDK no teste; job `mcp` no CI ([execution-status.md](docs/execution-status.md), seção do gate H) |
+| Interface web local | Concluída nesta branch (gate I); aguarda PR | `prometeu graph serve` em `127.0.0.1` com token; front React + sigma.js em `web/frontend`; 10 mil nós a 60 fps; zero `xfail` de segurança; job `web` no CI, ainda não executado no GitHub ([execution-status.md](docs/execution-status.md), seção do gate I) |
 | Desktop (`apps/desktop`) | Alpha experimental | Tauri + React; testado em macOS arm64; só o caminho `convert` ([apps/desktop/README.md](apps/desktop/README.md)) |
 | CI hospedado | Verde na `main` | Run [49606261439](https://github.com/resende-g/prometeu/actions/runs/49606261439) em `917544d` (merge do PR #16, que já contém o PR #15): 10 de 10 jobs com sucesso (ubuntu, macos e windows × Python 3.11–3.13, mais o job do desktop) |
 | Identidade visual | Documentada | [`docs/brand/`](docs/brand/README.md); herói e marca desenhados por código; aprovação visual final pendente |
@@ -32,6 +32,6 @@
 
 ## 3. O que este documento não afirma
 
-- Que o MCP ou a interface web funcionem: não existem ainda.
+- Que o MCP e a interface web funcionem em outros ambientes: os testes locais passaram no Windows; o CI hospedado do gate I ainda não rodou.
 - Que o grafo extraia corretamente o conteúdo das obras citadas: ele liga obras, doutrina, normas e julgados **citados** nos documentos, não o conteúdo deles.
 - Que os testes provem ausência de vulnerabilidades ([SECURITY.md](SECURITY.md)).
