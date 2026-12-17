@@ -237,7 +237,6 @@ class TestLogsSegurosMCP:
 class TestLogsSegurosWeb:
     """Web (gate I): erros HTTP e log de acesso sem texto de documento."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 erro HTTP só com código e mensagem fixa")
     def test_erro_http_e_log_nao_contem_canario(
         self, tmp_path: Path, caplog: pytest.LogCaptureFixture, capfd: pytest.CaptureFixture[str]
     ) -> None:

@@ -89,7 +89,6 @@ class TestWebEstaticosTravessia:
         """Garante que o teste não é vazio: o arquivo que a travessia tentaria ler existe."""
         assert b"[project]" in _PYPROJECT.read_bytes()
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 estáticos por tabela fixa, sem caminho")
     def test_assets_com_travessia_e_recusado_e_nao_entrega_nenhum_byte_de_fora(
         self, tmp_path: Path
     ) -> None:
@@ -104,7 +103,6 @@ class TestWebEstaticosTravessia:
             _sem_bytes_de_fora(resposta)
         _recusada(com_token)
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 estáticos por tabela fixa, sem caminho")
     def test_assets_legitimo_continua_servido_pela_tabela_fixa(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             raiz = requisitar(servidor, "GET", "/", token=False)
@@ -113,7 +111,6 @@ class TestWebEstaticosTravessia:
         assert raiz.cabecalhos["content-type"].startswith("text/html")
         assert b"<script" in raiz.corpo or b"<div" in raiz.corpo  # é o front empacotado
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 estáticos só respondem GET/HEAD")
     @pytest.mark.parametrize("metodo", ["POST", "PUT", "DELETE", "PATCH"])
     def test_assets_nao_aceita_metodos_de_escrita(self, tmp_path: Path, metodo: str) -> None:
         with servidor_web(tmp_path) as servidor:
@@ -137,7 +134,7 @@ _NOMES_INVALIDOS = [
     "a%00.png",
     "CON.png",
     "NUL.png",
-    "a b.png",
+    "a%20b.png",  # o http.client recusa o espaço cru na URL: vai codificado
     "C:%5cfigura.png",
     "%2fetc%2fpasswd.png",
     "a" * 300 + ".png",
@@ -155,7 +152,6 @@ _DOCS_INVALIDOS = [
 class TestWebAnexoNome:
     """``/api/anexo/<doc>/<nome>``: nome e documento validados antes de tocar o disco."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I7 /api/anexo valida o nome (400)")
     @pytest.mark.parametrize("nome", _NOMES_INVALIDOS)
     def test_nome_de_anexo_invalido_e_400(self, tmp_path: Path, nome: str) -> None:
         with servidor_web(tmp_path, preparar=_preparar_anexos) as servidor:
@@ -165,7 +161,6 @@ class TestWebAnexoNome:
         assert resposta.json()["codigo"] == "WEB_REQUEST_INVALID"
         _sem_bytes_de_fora(resposta)
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I7 /api/anexo valida o documento (400)")
     @pytest.mark.parametrize("doc", _DOCS_INVALIDOS)
     def test_documento_do_anexo_invalido_e_400(self, tmp_path: Path, doc: str) -> None:
         with servidor_web(tmp_path, preparar=_preparar_anexos) as servidor:
@@ -175,7 +170,6 @@ class TestWebAnexoNome:
         assert resposta.json()["codigo"] == "WEB_REQUEST_INVALID"
         _sem_bytes_de_fora(resposta)
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I7 /api/anexo serve só imagem do vault")
     def test_anexo_valido_e_servido_e_inexistente_e_404(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path, preparar=_preparar_anexos) as servidor:
             existe = requisitar(servidor, "GET", f"/api/anexo/{_DOC}/figura.png")
@@ -193,7 +187,6 @@ class TestWebAnexoNome:
 class TestWebAnexoLinks:
     """Link simbólico ou junção dentro de ``prometeu/anexos/`` nunca é seguido."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I7 /api/anexo recusa link (is_link)")
     def test_arquivo_que_e_symlink_para_fora_nao_e_entregue(self, tmp_path: Path) -> None:
         fora = tmp_path / "fora-do-vault.png"
         fora.write_bytes(_PNG + SENTINELA.encode())
@@ -206,7 +199,6 @@ class TestWebAnexoLinks:
 
         _recusada(resposta)
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I7 /api/anexo recusa pasta que é link")
     def test_pasta_do_documento_que_e_symlink_para_fora_nao_e_entregue(
         self, tmp_path: Path
     ) -> None:
@@ -224,7 +216,6 @@ class TestWebAnexoLinks:
 
         _recusada(resposta)
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I7 /api/anexo recusa junção do Windows")
     @pytest.mark.skipif(sys.platform != "win32", reason="junção é do Windows")
     def test_pasta_do_documento_que_e_juncao_nao_e_entregue(self, tmp_path: Path) -> None:
         fora = tmp_path / "pasta-fora"
@@ -250,7 +241,6 @@ class TestWebAnexoLinks:
 class TestWebSemFrontEmpacotado:
     """``WEB_UNAVAILABLE``: instalação de desenvolvimento, sem ``web/static/`` (gate I)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 WEB_UNAVAILABLE sem o front empacotado")
     def test_graph_serve_sem_web_static_sai_com_2_e_WEB_UNAVAILABLE(self, tmp_path: Path) -> None:
         import shutil
 

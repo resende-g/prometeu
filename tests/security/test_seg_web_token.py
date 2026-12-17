@@ -43,14 +43,12 @@ def _import_web_api():
 class TestWebToken:
     """Web (gate I): autenticação por token."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 servidor bind 127.0.0.1 com token")
     def test_servidor_bind_apenas_loopback(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             assert servidor.host == "127.0.0.1"
             assert servidor.porta > 0
             assert requisitar(servidor, "GET", "/", token=False).status == 200
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 token 32 bytes no fragmento URL")
     def test_token_gerado_32_bytes_aleatorios(self) -> None:
         _, gerar_token, _ = _import_web_server()
         tokens = {gerar_token() for _ in range(50)}
@@ -59,14 +57,12 @@ class TestWebToken:
         alfabeto = set(string.ascii_letters + string.digits + "-_")
         assert all(set(t) <= alfabeto for t in tokens)
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 token no fragmento #t= não vai a logs")
     def test_token_no_fragmento_url_inicial(self) -> None:
         _, _, construir_url_inicial = _import_web_server()
         url = construir_url_inicial("127.0.0.1", 8080, "token123")
         # fragmento: o navegador não o envia ao servidor nem a logs
         assert url == "http://127.0.0.1:8080/#t=token123"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 compare_digest no header X-Prometeu-Token")
     def test_requisicao_sem_token_retorna_401(self) -> None:
         verificar_token = _import_web_api()
         with pytest.raises(Exception) as caught:
@@ -74,7 +70,6 @@ class TestWebToken:
         assert caught.value.status == 401
         assert caught.value.codigo == "WEB_TOKEN_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 compare_digest no header X-Prometeu-Token")
     def test_requisicao_com_token_errado_retorna_401(self) -> None:
         verificar_token = _import_web_api()
         with pytest.raises(Exception) as caught:
@@ -82,7 +77,6 @@ class TestWebToken:
         assert caught.value.status == 401
         assert caught.value.codigo == "WEB_TOKEN_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 compare_digest no header X-Prometeu-Token")
     def test_requisicao_com_token_correto_passa(self) -> None:
         verificar_token = _import_web_api()
         # contrato: token igual não lança e não devolve valor
@@ -92,7 +86,6 @@ class TestWebToken:
 class TestWebTokenEmHttp:
     """Toda rota ``/api/*`` exige o token; os estáticos não (HTTP real)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 toda rota /api exige o token")
     @pytest.mark.parametrize(("metodo", "caminho"), _ROTAS_DA_API)
     def test_api_sem_token_ou_com_token_errado_e_401(
         self, tmp_path: Path, metodo: str, caminho: str
@@ -128,7 +121,6 @@ class TestWebTokenEmHttp:
             assert resposta.status == 401  # nunca 500 por token com bytes estranhos
             assert resposta.json()["codigo"] == "WEB_TOKEN_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 estáticos não exigem token")
     def test_estaticos_nao_exigem_token_e_nao_contem_o_token(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             raiz = requisitar(servidor, "GET", "/", token=False)
@@ -140,7 +132,6 @@ class TestWebTokenEmHttp:
         assert token.encode() not in raiz.corpo  # o token só chega ao front pelo fragmento
         assert token.encode() not in config.corpo
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 token guardado em memória")
     def test_token_nao_e_gravado_em_arquivo_algum(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path, indexar=True) as servidor:
             requisitar(servidor, "GET", "/api/config")
@@ -156,7 +147,6 @@ class TestWebTokenEmHttp:
                 assert token.encode() not in arquivo.read_bytes(), arquivo.name
         assert varridos > 0  # a varredura de fato leu o vault sintético
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 token comparado com hmac.compare_digest")
     def test_o_pacote_web_compara_o_token_com_compare_digest(self) -> None:
         arquivos = sorted(_RAIZ_WEB.rglob("*.py"))
         assert arquivos, f"o pacote {_RAIZ_WEB} ainda não existe"

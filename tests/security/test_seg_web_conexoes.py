@@ -63,7 +63,6 @@ def _servidor_segue_atendendo(servidor: Any) -> None:
 class TestSlowloris:
     """Prazo de leitura desde o aceite: conexão lenta ou muda é fechada."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 prazo de cabeçalho contra slowloris")
     def test_cabecalhos_enviados_a_conta_gotas_fecham_no_prazo(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path, prazo_cabecalho=_PRAZO) as servidor:
             with _abrir(servidor) as sock:
@@ -73,7 +72,6 @@ class TestSlowloris:
 
         assert duracao < _PRAZO + _FOLGA_S
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 prazo de cabeçalho contra conexão muda")
     def test_conexao_aberta_sem_enviar_nada_fecha_no_prazo(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path, prazo_cabecalho=_PRAZO) as servidor:
             with _abrir(servidor) as sock:
@@ -82,7 +80,6 @@ class TestSlowloris:
 
         assert duracao < _PRAZO + _FOLGA_S
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I7 prazo de corpo contra upload lento")
     def test_corpo_enviado_a_conta_gotas_fecha_no_prazo_do_corpo(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path, prazo_cabecalho=5.0, prazo_corpo=_PRAZO) as servidor:
             with _abrir(servidor) as sock:
@@ -100,7 +97,6 @@ class TestSlowloris:
 class TestCabecalhoGrande:
     """Teto de linhas e de bytes de cabeçalho: 431 ou 400, nunca atendido nem travado."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 cabeçalho acima de 16 KiB é recusado")
     @pytest.mark.parametrize(
         "extras",
         [
@@ -120,7 +116,6 @@ class TestCabecalhoGrande:
 
         assert status_de(resposta) in (400, 431)
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 mais de 100 linhas de cabeçalho")
     def test_mais_de_100_linhas_de_cabecalho_e_431_ou_400(self, tmp_path: Path) -> None:
         extras = [f"X-N{i}: v" for i in range(150)]
         with servidor_web(tmp_path) as servidor:
@@ -130,7 +125,6 @@ class TestCabecalhoGrande:
 
         assert status_de(resposta) in (400, 431)
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 cabeçalho dentro do teto continua válido")
     def test_cabecalho_dentro_do_teto_e_atendido(self, tmp_path: Path) -> None:
         extras = [f"X-N{i}: {'v' * 60}" for i in range(50)]  # ~3,5 KiB em 50 linhas
         with servidor_web(tmp_path) as servidor:
@@ -139,7 +133,6 @@ class TestCabecalhoGrande:
 
         assert status_de(resposta) == 200
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 linha de requisição gigante")
     def test_linha_de_requisicao_gigante_e_recusada(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             pedido = (
@@ -152,7 +145,6 @@ class TestCabecalhoGrande:
 
 
 class TestEnquadramentoAmbiguoEmGet:
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 Transfer-Encoding recusado em qualquer rota")
     @pytest.mark.parametrize(
         ("extras", "esperado"),
         [
@@ -176,7 +168,6 @@ class TestEnquadramentoAmbiguoEmGet:
 class TestMuitasConexoes:
     """No máx. 8 conexões simultâneas; as ociosas expiram e a requisição válida é atendida."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 limite de 8 conexões simultâneas")
     def test_nona_requisicao_valida_e_atendida_depois_que_as_ociosas_expiram(
         self, tmp_path: Path
     ) -> None:
@@ -199,7 +190,6 @@ class TestMuitasConexoes:
         assert espera < _PRAZO + _FOLGA_S + 3  # esperou uma vaga, não ficou travada
         assert len(fechadas) == 8  # todas as ociosas foram fechadas pelo servidor
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 mais de 8 conexões não derrubam o servidor")
     def test_doze_conexoes_ociosas_expiram_e_o_servidor_volta_ao_normal(
         self, tmp_path: Path
     ) -> None:

@@ -78,7 +78,6 @@ class TestWebUploadEnquadramentoHttp:
         assert status_de(resposta) == 411
         assert _corpo_json(resposta)["codigo"] == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 Transfer-Encoding chunked é recusado (411)")
     def test_upload_chunked_e_411(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             resposta = _upload_bruto(
@@ -88,7 +87,6 @@ class TestWebUploadEnquadramentoHttp:
         assert status_de(resposta) == 411
         assert _corpo_json(resposta)["codigo"] == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 enquadramento ambíguo é recusado (400)")
     @pytest.mark.parametrize(
         "cabecalhos",
         [

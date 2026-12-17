@@ -1,0 +1,420 @@
+"""Servidor ``http.server`` local: só ``127.0.0.1``, token por execução, sem CORS.
+
+Uma requisição por conexão (``Connection: close``), no máximo ``max_conexoes`` ao mesmo tempo,
+prazo para o cabeçalho completo contado desde o aceite e teto de 16 KiB / 100 linhas de
+cabeçalho. Estáticos saem de uma tabela fixa (caminho exato → bytes) montada ao iniciar a
+partir de ``web/static/``: nenhum arquivo é escolhido pelo caminho da URL.
+"""
+
+import json
+import select
+import socket
+import threading
+import time
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+from prometeu.document.contracts import InputError
+from prometeu.web.api import (
+    ErroWeb,
+    RespostaApi,
+    config,
+    ler_anexo,
+    verificar_host,
+    verificar_host_estatico,
+    verificar_token,
+)
+from prometeu.web.middleware import CABECALHOS_DE_SEGURANCA, HOST_LOOPBACK
+from prometeu.web.token import gerar_token
+
+__all__ = ["ServidorWeb", "construir_url_inicial", "gerar_token", "servir"]
+
+PRAZO_CABECALHO_S = 10.0
+PRAZO_CORPO_S = 30.0
+MAX_CONEXOES = 8
+MAX_BYTES_CABECALHO = 16 * 1024
+_PASTA_ESTATICA = Path(__file__).resolve().parent / "static"
+_PREFIXO_API = "/api/"
+_PREFIXO_ANEXO = "/api/anexo/"
+_TIPOS = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".json": "application/json",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".ico": "image/x-icon",
+    ".woff2": "font/woff2",
+    ".txt": "text/plain; charset=utf-8",
+}
+_MENSAGENS_HTTP = {
+    400: ("WEB_REQUEST_INVALID", "Requisição inválida."),
+    404: ("WEB_NOT_FOUND", "Recurso não encontrado."),
+    405: ("WEB_METHOD_NOT_ALLOWED", "Método não permitido."),
+    411: ("WEB_REQUEST_INVALID", "Corpo sem Content-Length."),
+    414: ("WEB_REQUEST_INVALID", "Endereço longo demais."),
+    431: ("WEB_REQUEST_INVALID", "Cabeçalho grande demais."),
+}
+
+
+def construir_url_inicial(host: str, porta: int, token: str) -> str:
+    """URL com o token no fragmento: o navegador não o envia ao servidor nem a logs."""
+    return f"http://{host}:{porta}/#t={token}"
+
+
+def _montar_estaticos(pasta: Path) -> dict[str, tuple[bytes, str]]:
+    """Tabela fixa ``/caminho`` → (bytes, tipo); ignora links e exige ``index.html``."""
+    tabela: dict[str, tuple[bytes, str]] = {}
+    if pasta.is_dir() and not pasta.is_symlink():
+        for arquivo in sorted(pasta.rglob("*")):
+            if arquivo.is_symlink() or not arquivo.is_file():
+                continue
+            relativo = arquivo.relative_to(pasta).as_posix()
+            tipo = _TIPOS.get(arquivo.suffix.lower(), "application/octet-stream")
+            tabela["/" + relativo] = (arquivo.read_bytes(), tipo)
+    if "/index.html" not in tabela:
+        raise InputError(
+            "WEB_UNAVAILABLE",
+            "A interface web não está empacotada nesta instalação (instalação de desenvolvimento).",
+        )
+    tabela["/"] = tabela["/index.html"]
+    return tabela
+
+
+class _CabecalhoGrande(Exception):
+    """O cabeçalho passou do teto de bytes."""
+
+
+class _PrazoVencido(Exception):
+    """O cliente não entregou o que faltava dentro do prazo."""
+
+
+class _Leitor:
+    """Leitura do socket com prazo absoluto e teto de bytes no cabeçalho.
+
+    Espera com ``select`` em passos curtos, então o prazo vale mesmo com o cliente pingando
+    um byte por vez e não depende de acordar um ``recv`` bloqueado de outra thread.
+    """
+
+    def __init__(self, sock: socket.socket, prazo_s: float) -> None:
+        self._sock = sock
+        self._buffer = bytearray()
+        self._fim = time.monotonic() + prazo_s
+        self._limitar = True
+        self._lidos = 0
+
+    def definir_prazo(self, prazo_s: float) -> None:
+        self._fim = time.monotonic() + prazo_s
+
+    def liberar_teto(self) -> None:
+        self._limitar = False
+
+    def _encher(self) -> bool:
+        """Lê mais bytes; ``False`` no fim da conexão. Levanta ``_PrazoVencido`` no prazo."""
+        while True:
+            falta = self._fim - time.monotonic()
+            if falta <= 0:
+                raise _PrazoVencido
+            pronto, _, _ = select.select([self._sock], [], [], min(0.05, falta))
+            if pronto:
+                try:
+                    dados = self._sock.recv(65536)
+                except OSError:
+                    return False
+                self._buffer += dados
+                return bool(dados)
+
+    def readline(self, tamanho: int = -1) -> bytes:
+        while True:
+            fim_da_linha = self._buffer.find(b"\n") + 1
+            if fim_da_linha or (tamanho >= 0 and len(self._buffer) >= tamanho):
+                corte = fim_da_linha if fim_da_linha else tamanho
+                if 0 <= tamanho < corte:
+                    corte = tamanho
+                break
+            if self._limitar and len(self._buffer) > MAX_BYTES_CABECALHO:
+                raise _CabecalhoGrande
+            if not self._encher():
+                corte = len(self._buffer)
+                break
+        linha = bytes(self._buffer[:corte])
+        del self._buffer[:corte]
+        if self._limitar:
+            self._lidos += len(linha)
+            if self._lidos > MAX_BYTES_CABECALHO:
+                raise _CabecalhoGrande
+        return linha
+
+    def read(self, tamanho: int = -1) -> bytes:
+        while tamanho < 0 or len(self._buffer) < tamanho:
+            if not self._encher():
+                break
+        corte = len(self._buffer) if tamanho < 0 else min(tamanho, len(self._buffer))
+        dados = bytes(self._buffer[:corte])
+        del self._buffer[:corte]
+        return dados
+
+    def drenar(self, limite_s: float = 1.0) -> None:
+        """Descarta o que o cliente ainda envia (até EOF ou ``limite_s``)."""
+        fim = time.monotonic() + limite_s
+        while time.monotonic() < fim:
+            pronto, _, _ = select.select([self._sock], [], [], 0.2)
+            if not pronto:
+                return
+            try:
+                if not self._sock.recv(65536):
+                    return
+            except OSError:
+                return
+
+    def close(self) -> None:
+        """Nada a fechar: o socket é do servidor."""
+
+
+class _Http(ThreadingHTTPServer):
+    daemon_threads = True
+    block_on_close = False
+    allow_reuse_address = False  # no Windows, reutilizar deixaria outro processo ocupar a porta
+    request_queue_size = 32
+
+    def __init__(self, web: "ServidorWeb") -> None:
+        self.web = web
+        self._vagas = threading.BoundedSemaphore(web.max_conexoes)
+        self._parando = threading.Event()
+        super().__init__((HOST_LOOPBACK, web.porta_pedida), _Tratador)
+
+    def server_bind(self) -> None:
+        exclusivo = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+        if exclusivo is not None:
+            self.socket.setsockopt(socket.SOL_SOCKET, exclusivo, 1)
+        super().server_bind()
+
+    def process_request(self, request: Any, client_address: Any) -> None:
+        while not self._parando.is_set():
+            if self._vagas.acquire(timeout=0.1):
+                super().process_request(request, client_address)
+                return
+        self.shutdown_request(request)
+
+    def process_request_thread(self, request: Any, client_address: Any) -> None:
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._vagas.release()
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """Sem pilha na saída: ela poderia carregar texto de requisição."""
+
+    def parar(self) -> None:
+        self._parando.set()
+        self.shutdown()
+        self.server_close()
+
+
+class _Tratador(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server: _Http
+
+    def setup(self) -> None:
+        super().setup()
+        self._leitor = _Leitor(self.connection, self.server.web.prazo_cabecalho)
+        self.rfile = self._leitor  # type: ignore[assignment]
+        self._vencido = False
+
+    def finish(self) -> None:
+        super().finish()
+        if not self._vencido:
+            try:  # deixa o cliente ler a resposta antes de o servidor fechar
+                self.connection.shutdown(socket.SHUT_WR)
+            except OSError:
+                return
+            self._leitor.drenar()
+
+    def version_string(self) -> str:
+        return "Prometeu"
+
+    def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+        """Sem log de acesso: o caminho da requisição não vai a lugar nenhum."""
+
+    def handle(self) -> None:
+        try:
+            super().handle()
+        except _PrazoVencido:
+            self._vencido = True  # conexão lenta ou muda: fecha sem responder
+        except _CabecalhoGrande:
+            self.request_version = "HTTP/1.1"
+            self.command = ""
+            self.requestline = ""
+            self._erro(ErroWeb(431, *_MENSAGENS_HTTP[431]))
+
+    def parse_request(self) -> bool:
+        pronto = super().parse_request()
+        self._leitor.liberar_teto()
+        self._leitor.definir_prazo(self.server.web.prazo_corpo)
+        return pronto
+
+    # --- respostas -------------------------------------------------------------------------
+
+    def send_error(self, code: int, message: str | None = None, explain: str | None = None) -> None:
+        padrao = _MENSAGENS_HTTP.get(code, _MENSAGENS_HTTP[400])
+        self._erro(ErroWeb(code if code in _MENSAGENS_HTTP else 400, *padrao))
+
+    def _erro(self, erro: ErroWeb) -> None:
+        corpo = json.dumps(
+            {"codigo": erro.codigo, "mensagem": erro.mensagem}, ensure_ascii=False
+        ).encode("utf-8")
+        extras = (("Allow", "GET, HEAD"),) if erro.status == 405 else ()
+        self._enviar(erro.status, corpo, "application/json", extras)
+
+    def _enviar(
+        self,
+        status: int,
+        corpo: bytes,
+        tipo: str,
+        extras: tuple[tuple[str, str], ...] = (),
+        *,
+        estatico: bool = False,
+    ) -> None:
+        self.close_connection = True
+        self.send_response(status)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(corpo)))
+        self.send_header("Connection", "close")
+        for nome, valor in (*CABECALHOS_DE_SEGURANCA, *extras):
+            self.send_header(nome, valor)
+        if not (estatico and status == 200):
+            self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(corpo)
+
+    # --- despacho --------------------------------------------------------------------------
+
+    def _despachar(self) -> None:
+        try:
+            self._rotear()
+        except ErroWeb as erro:
+            self._erro(erro)
+        except Exception:  # noqa: BLE001  (resposta fixa, sem texto da exceção)
+            self._erro(ErroWeb(500, "WEB_INTERNAL", "Falha interna."))
+
+    def _rotear(self) -> None:
+        web = self.server.web
+        verificar_host(self.headers.get("Host"), web.porta)
+        self._conferir_enquadramento()
+        caminho = self.path.split("?", 1)[0].split("#", 1)[0]
+        if caminho.startswith(_PREFIXO_API):
+            verificar_token(self.headers.get("X-Prometeu-Token"), web.token)
+            self._rotear_api(caminho)
+            return
+        verificar_host_estatico(self.headers.get("Host"), web.porta)
+        entrada = web.estaticos.get(caminho)
+        if entrada is None:
+            raise ErroWeb(404, *_MENSAGENS_HTTP[404])
+        if self.command not in ("GET", "HEAD"):
+            raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+        self._enviar(200, entrada[0], entrada[1], estatico=True)
+
+    def _conferir_enquadramento(self) -> None:
+        """Recusa ``Transfer-Encoding`` e ``Content-Length`` duplicado, torto ou ambíguo."""
+        tamanhos = self.headers.get_all("Content-Length") or []
+        if self.headers.get("Transfer-Encoding") is not None:
+            status = 400 if tamanhos else 411
+            raise ErroWeb(status, *_MENSAGENS_HTTP[status])
+        if len(tamanhos) > 1 or any(not t.isascii() or not t.isdigit() for t in tamanhos):
+            raise ErroWeb(400, *_MENSAGENS_HTTP[400])
+
+    def _rotear_api(self, caminho: str) -> None:
+        web = self.server.web
+        if caminho == "/api/config":
+            if self.command not in ("GET", "HEAD"):
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            corpo = json.dumps(
+                config(web.vault, watch=web.watch), ensure_ascii=False, separators=(",", ":")
+            ).encode("utf-8")
+            self._enviar(200, corpo, "application/json")
+        elif caminho.startswith(_PREFIXO_ANEXO):
+            if self.command not in ("GET", "HEAD"):
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            resposta: RespostaApi = ler_anexo(web.vault, caminho[len(_PREFIXO_ANEXO) :])
+            self._enviar(200, resposta.corpo, resposta.tipo)
+        else:
+            raise ErroWeb(404, *_MENSAGENS_HTTP[404])
+
+    do_GET = do_HEAD = do_POST = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _despachar
+
+
+class ServidorWeb:
+    """Servidor loopback do app web. ``porta=0`` escolhe uma porta livre."""
+
+    host = HOST_LOOPBACK
+
+    def __init__(
+        self,
+        *,
+        vault: Path,
+        porta: int = 0,
+        prazo_cabecalho: float = PRAZO_CABECALHO_S,
+        prazo_corpo: float = PRAZO_CORPO_S,
+        max_conexoes: int = MAX_CONEXOES,
+        watch: bool = False,
+    ) -> None:
+        self.estaticos = _montar_estaticos(_PASTA_ESTATICA)
+        if not vault.is_dir():
+            raise InputError("INPUT_VAULT_NOT_FOUND", "A pasta do vault não existe.")
+        self.vault = vault
+        self.porta_pedida = porta
+        self.prazo_cabecalho = prazo_cabecalho
+        self.prazo_corpo = prazo_corpo  # usado pelo upload (I7)
+        self.max_conexoes = max_conexoes
+        self.watch = watch
+        self.token = gerar_token()
+        self.porta = 0
+        self._http: _Http | None = None
+        self._thread: threading.Thread | None = None
+
+    def iniciar(self) -> None:
+        """Abre a porta (só 127.0.0.1) e atende em segundo plano."""
+        self._http = _Http(self)
+        self.porta = int(self._http.server_address[1])
+        self._thread = threading.Thread(
+            target=self._http.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
+        )
+        self._thread.start()
+
+    def endereco_escuta(self) -> tuple[str, int]:
+        assert self._http is not None
+        host, porta = self._http.server_address[:2]
+        return str(host), int(porta)
+
+    def parar(self) -> None:
+        if self._http is not None:
+            self._http.parar()
+            self._http = None
+        if self._thread is not None:
+            self._thread.join(timeout=5)
+            self._thread = None
+
+    @property
+    def url_inicial(self) -> str:
+        return construir_url_inicial(self.host, self.porta, self.token)
+
+
+def servir(vault: Path, *, porta: int = 0, abrir_navegador: bool = True) -> None:
+    """``prometeu graph serve``: sobe o servidor e espera Ctrl+C."""
+    servidor = ServidorWeb(vault=vault, porta=porta)
+    servidor.iniciar()
+    try:
+        print(f"Prometeu em {servidor.url_inicial}", flush=True)
+        print("Ctrl+C encerra.", flush=True)
+        if abrir_navegador:
+            webbrowser.open(servidor.url_inicial)
+        while True:
+            time.sleep(0.5)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        servidor.parar()

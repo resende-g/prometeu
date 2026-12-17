@@ -56,7 +56,6 @@ def _respostas_de_varios_tipos(servidor: Any) -> dict[str, Resposta]:
 class TestWebCSP:
     """Web (gate I): cabeçalhos de segurança em toda resposta (HTTP real)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 CSP estrita em toda resposta")
     def test_toda_resposta_tem_a_csp_exata_da_arquitetura(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             respostas = _respostas_de_varios_tipos(servidor)
@@ -71,7 +70,6 @@ class TestWebCSP:
                 assert proibido not in csp.split(), f"{nome}: {proibido} na CSP"
         assert len({r.cabecalhos["content-security-policy"] for r in respostas.values()}) == 1
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 worker-src nunca é curinga")
     def test_worker_src_do_forceatlas2_nao_e_curinga(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             resposta = requisitar(servidor, "GET", "/", token=False)
@@ -81,7 +79,6 @@ class TestWebCSP:
         assert set(worker) <= {"'self'", "blob:"}
         assert "*" not in worker
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 nosniff e Referrer-Policy em toda resposta")
     def test_toda_resposta_tem_nosniff_e_referrer_policy_no_referrer(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             respostas = _respostas_de_varios_tipos(servidor)
@@ -90,7 +87,6 @@ class TestWebCSP:
             assert resposta.cabecalhos.get("x-content-type-options") == "nosniff", nome
             assert resposta.cabecalhos.get("referrer-policy") == "no-referrer", nome
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 Cache-Control no-store em /api/*")
     def test_respostas_da_api_tem_cache_control_no_store(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             respostas = _respostas_de_varios_tipos(servidor)
@@ -98,7 +94,6 @@ class TestWebCSP:
         for nome in ("api_200", "api_401", "api_404", "api_405"):
             assert respostas[nome].cabecalhos.get("cache-control") == "no-store", nome
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 nenhum cabeçalho CORS")
     def test_nenhuma_resposta_tem_cabecalho_cors_nem_para_preflight(self, tmp_path: Path) -> None:
         origem = {"Origin": "http://evil.example"}
         with servidor_web(tmp_path) as servidor:
