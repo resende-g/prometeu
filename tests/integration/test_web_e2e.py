@@ -21,7 +21,9 @@ _CANARIO = "paradigmaxyzwebe2e"
 _LOOPBACK = {"127.0.0.1", "::1", "localhost"}
 _URL_EXTERNA = re.compile(r"""(?:https?:)?//(?!127\.0\.0\.1|localhost)[\w.-]+\.[a-z]{2,}""", re.I)
 # URIs de namespace (SVG, XHTML) são identificadores, não requisições.
-_NAMESPACES = ("www.w3.org/",)
+# O React de produção monta ``https://react.dev/errors/<código>`` só como texto
+# de mensagem de erro; nunca é buscado. Lista fechada: qualquer outro host falha.
+_NAMESPACES = ("www.w3.org/", "react.dev/errors/")
 
 
 @contextmanager
