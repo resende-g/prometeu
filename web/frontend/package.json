@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:prod": "tsc --noEmit && vite build --outDir ../../src/prometeu/web/static --emptyOutDir",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",

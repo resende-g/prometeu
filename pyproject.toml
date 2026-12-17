@@ -19,6 +19,9 @@ mcp = ["mcp==2.3.0"]
 [project.scripts]
 prometeu = "prometeu.cli:main"
 
+[tool.setuptools.package-data]
+prometeu = ["web/static/**"]
+
 [tool.setuptools.packages.find]
 where = ["src"]
 
