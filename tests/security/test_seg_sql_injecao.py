@@ -277,7 +277,6 @@ class TestSqlInjecaoDinamica:
 class TestSqlInjecaoMCPWeb:
     """MCP (gate H) e Web (gate I) passam o payload adiante como dado."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H3 buscar e ler_nota tratam payload como dado")
     @pytest.mark.parametrize("payload", _PAYLOADS, ids=["or_1_1", "drop_table"])
     def test_mcp_payload_e_dado(self, tmp_path: Path, payload: str) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
@@ -340,7 +339,6 @@ class TestCodigoQueryNotFound:
             assert caught.value.code == "QUERY_NOT_FOUND"
             assert caught.value.exit_code == 2
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H3 QUERY_NOT_FOUND vira isError no MCP")
     def test_mcp_devolve_isError_QUERY_NOT_FOUND(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 

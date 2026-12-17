@@ -165,7 +165,6 @@ class TestCaminhosIngestao:
 class TestCaminhosMCP:
     """MCP: ferramenta ingerir só aceita nome simples em _entrada/ (gate H)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir MCP valida nome simples")
     def test_mcp_ingerir_recusa_nome_com_barra(self, tmp_path: Path) -> None:
         from prometeu.mcp.tools.ingestao import validar_nome_ingestao
 
@@ -173,7 +172,6 @@ class TestCaminhosMCP:
             validar_nome_ingestao("sub/pasta.md")
         assert caught.value.code == "MCP_INGEST_NAME_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir MCP valida nome simples")
     def test_mcp_ingerir_recusa_nome_com_pontos(self, tmp_path: Path) -> None:
         from prometeu.mcp.tools.ingestao import validar_nome_ingestao
 
@@ -181,7 +179,6 @@ class TestCaminhosMCP:
             validar_nome_ingestao("..md")
         assert caught.value.code == "MCP_INGEST_NAME_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir MCP valida nome simples")
     def test_mcp_ingerir_recusa_unidade_windows(self, tmp_path: Path) -> None:
         from prometeu.mcp.tools.ingestao import validar_nome_ingestao
 
@@ -189,7 +186,6 @@ class TestCaminhosMCP:
             validar_nome_ingestao("C:x.md")
         assert caught.value.code == "MCP_INGEST_NAME_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir MCP valida nome simples")
     def test_mcp_ingerir_recusa_nome_reservado(self, tmp_path: Path) -> None:
         from prometeu.mcp.tools.ingestao import validar_nome_ingestao
 

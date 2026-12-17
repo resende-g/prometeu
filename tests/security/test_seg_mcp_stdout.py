@@ -92,7 +92,6 @@ class TestHarnessDoCliente:
 class TestMcpStdoutLimpo:
     """MCP (gate H): stdout só carrega JSON-RPC."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 logs só no stderr")
     def test_servidor_mcp_stdout_so_jsonrpc_e_stderr_com_logs(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         arquivo_stderr = tmp_path / "stderr.log"
@@ -108,13 +107,11 @@ class TestMcpStdoutLimpo:
             encerrar(proc)
         assert arquivo_stderr.read_bytes().strip()  # o servidor loga, e só no stderr
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H3/H4 ferramentas não imprimem no stdout")
     def test_ferramentas_mcp_nao_imprimem_no_stdout(
         self, tmp_path: Path, capfd: pytest.CaptureFixture[str]
     ) -> None:
-        from prometeu.mcp.tools.leitura import buscar
-
         from prometeu.graph.consultas import ConsultasSQLite
+        from prometeu.mcp.tools.leitura import buscar
 
         db = tmp_path / "indice.sqlite"
         semear_grafo(db, nos=10)
@@ -124,7 +121,6 @@ class TestMcpStdoutLimpo:
 
         assert capfd.readouterr().out == ""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7 ingerir não imprime no stdout")
     def test_ingerir_nao_imprime_no_stdout(
         self, tmp_path: Path, capfd: pytest.CaptureFixture[str]
     ) -> None:
@@ -149,7 +145,6 @@ class TestMcpStdoutLimpo:
 class TestMcpClienteReal:
     """Servidor MCP real em subprocesso, com prazo e encerramento garantido (gate H)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H8 stdout limpo após initialize e tools/list")
     def test_stdout_limpo_apos_initialize_e_listar_ferramentas(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         arquivo_stderr = tmp_path / "stderr.log"
@@ -173,7 +168,6 @@ class TestMcpClienteReal:
         finally:
             encerrar(proc)
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H7/H8 ingerir não suja o stdout")
     def test_ingerir_via_protocolo_mantem_stdout_limpo(self, tmp_path: Path) -> None:
         vault = vault_sintetico(tmp_path)
         write_pdf(
@@ -195,12 +189,12 @@ class TestMcpClienteReal:
         finally:
             encerrar(proc)
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H8 cliente real do SDK (ClientSession)")
     def test_clientsession_do_sdk_nao_recebe_lixo_do_servidor(self, tmp_path: Path) -> None:
         pytest.importorskip("mcp")  # só o SDK externo; sem ele o teste é pulado
-        import prometeu.mcp  # noqa: F401  (import tardio: hoje falha com ModuleNotFoundError)
         from mcp import ClientSession, StdioServerParameters
         from mcp.client.stdio import stdio_client
+
+        import prometeu.mcp  # noqa: F401
 
         vault = vault_sintetico(tmp_path)
         lixo: list[str] = []
@@ -221,7 +215,7 @@ class TestMcpClienteReal:
                     chamada = await asyncio.wait_for(
                         cliente.call_tool("estatisticas", {}), timeout=15
                     )
-                    return {f.name for f in listadas.tools}, bool(chamada.isError)
+                    return {f.name for f in listadas.tools}, bool(chamada.is_error)
 
         nomes, erro = asyncio.run(asyncio.wait_for(sessao(), timeout=45))
 
@@ -246,7 +240,6 @@ def _chamadas_print(arquivo: Path) -> list[int]:
 class TestPrintAcidental:
     """Nenhum ``print()`` para o stdout no pacote ``prometeu.mcp`` (análise estática)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 pacote prometeu.mcp sem print() no stdout")
     def test_nenhum_print_no_pacote_mcp(self) -> None:
         arquivos = sorted(_RAIZ_MCP.rglob("*.py"))
         assert arquivos, f"o pacote {_RAIZ_MCP} ainda não existe"
@@ -264,7 +257,6 @@ class TestPrintAcidental:
 class TestLoggingConfig:
     """Configuração de logging do MCP (gate H)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H2 logging configurado para stderr")
     def test_mcp_logging_handler_aponta_para_stderr(self) -> None:
         from prometeu.mcp.server import configurar_logging
 

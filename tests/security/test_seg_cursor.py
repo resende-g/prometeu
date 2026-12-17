@@ -159,7 +159,6 @@ class TestCursorNaConsulta:
 class TestCursorMCP:
     """MCP (gate H): erro de cursor volta como ``isError`` com o ``codigo`` exato."""
 
-    @pytest.mark.xfail(strict=True, reason="gate H: H3/H4/H5 cursor inválido e obsoleto no MCP")
     def test_mcp_devolve_isError_com_codigo_do_cursor(self, tmp_path: Path) -> None:
         from prometeu.graph.consultas import ConsultasSQLite
 

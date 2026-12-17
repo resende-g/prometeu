@@ -231,3 +231,50 @@ Contagem por gate (`pytest -rx` em `tests/security`, Windows): G 0, H 36, I 156,
 - **Smoke manual no Obsidian** das notas de entidade (`## Citado em`, aliases e links entre
   as cinco pastas).
 - **Revisão da branch inteira** pelo Kimi no fechamento (plano, seção 0).
+
+
+---
+
+# Gate H — MCP local (branch `feat/mcp-local`, 2026-12-16)
+
+Estado: **código e testes locais prontos; CI nos três sistemas pendente (é do Gabriel)**.
+Nada foi enviado ao remoto.
+
+| Tarefa | Entrega | Commit |
+| --- | --- | --- |
+| H0 | Extra opcional `[mcp]` (`mcp==2.3.0`) travado por hash em `requirements-mcp.lock` | `e35b187` |
+| H2 | Servidor stdio com índice somente leitura (`prometeu mcp serve`) | `4a13551` |
+| H3 | `buscar` e `ler_nota`; erros viram `isError` com código | `bc9e953` |
+| H4 | `vizinhanca` e `caminho` | `126a83c` |
+| H5 | `listar_entidades` e `listar_tags` | `4b43f97` |
+| H6 | Teto de 32 KiB, `readOnlyHint`, `Pagina` uniforme | `d6db1f5` |
+| H7 | `ingerir` só com `--permitir-ingestao`, nome simples em `_entrada/` | `79f0eb0` |
+| H8 | Cliente real do SDK por stdio lista e chama cada ferramenta | `e982408` |
+| H9 | README com Claude Code, Claude Desktop, Codex e Hermes | `74989b5` |
+| H10 | Teste ponta a ponta, job `mcp` no CI, consolidação, zero `xfail` do gate H | este commit |
+
+## Fechamento (H10)
+
+- [x] `tests/integration/test_mcp_e2e.py::test_ingestao_indice_cliente_mcp`: DOCX sintético →
+  `prometeu ingest` → `mcp serve` com cliente real do SDK → `buscar` e `ler_nota` devolvem a nota
+  (`pytest.importorskip("mcp")` sem o extra). Visto falhar (ferramenta trocada por uma
+  inexistente) e passar.
+- [x] Job `mcp` em `.github/workflows/ci.yml` para ubuntu, macos e windows (Python 3.12,
+  `requirements-mcp.lock` com hashes). **Não executou.**
+- [x] `docs/design/arquitetura.md`: seção "Consolidação do gate H (2026-12-16)".
+- [x] Zero `xfail` do gate H em `tests/security`: os 4 de `test_seg_caminhos.py::TestCaminhosMCP`
+  (H7) foram liberados com `validar_nome_ingestao` em `mcp/tools/ingestao.py`; `test_seg_mcp_*.py`
+  (T6, T7, T21) não tem nenhum do gate H.
+- [ ] `ruff`, `mypy` e `pytest` verdes nos três sistemas **no CI** (só no PR).
+
+Em `tests/security/test_seg_mcp_injecao.py` resta 1 `xfail` de **gate I** (I9: painel lateral
+sanitiza HTML); ele pertence ao gate I, não ao H.
+
+Contagem por gate (`pytest -rx` em `tests/security`, Windows): H 0, I 156, total 156.
+
+## Pendências
+
+- **CI hospedado**: rodar o job `mcp` e o `check` em ubuntu, macos e windows e conferir verde
+  antes do merge na `main`.
+- **Revisão da branch inteira** pelo Kimi (plano, seção 0).
+- Push, PR e merge: do Gabriel.

@@ -1,13 +1,14 @@
 """CLI: argumentos e apresentação, sem heurísticas ou XML."""
 
 import argparse
+import sys
 import unicodedata
 from pathlib import Path
 
 from prometeu.application.ingest import IngestPipeline
 from prometeu.application.pipeline import ConversionPipeline
 from prometeu.cli import index as index_command
-from prometeu.document.contracts import ConversionRequest
+from prometeu.document.contracts import ConversionRequest, PrometeuError
 from prometeu.document.ingest import IngestRequest, IngestResult, IngestStatus
 
 
@@ -64,7 +65,27 @@ def main(argv: list[str] | None = None) -> int:
         "a nota antiga vai antes para .prometeu/backup/",
     )
     index_command.registrar(subcommands)
+    mcp_parser = subcommands.add_parser(
+        "mcp", help="Expor o grafo local pelo Model Context Protocol."
+    )
+    mcp_commands = mcp_parser.add_subparsers(dest="mcp_command", required=True)
+    serve = mcp_commands.add_parser("serve", help="Servir o vault por stdio, sem rede.")
+    serve.add_argument("--vault", type=Path, required=True, help="Pasta do vault (já existente)")
+    serve.add_argument(
+        "--permitir-ingestao",
+        action="store_true",
+        help="habilita a ferramenta de ingestão (entregue na tarefa H7)",
+    )
     args = parser.parse_args(argv)
+    if args.command == "mcp":
+        try:
+            from prometeu.mcp.server import servir
+
+            servir(args.vault, permitir_ingestao=args.permitir_ingestao)
+        except PrometeuError as erro:
+            print(_escape(f"erro: {erro.code}: {erro}"), file=sys.stderr)
+            return erro.exit_code
+        return 0
     if args.command == "index":
         index_command.validar(parser, args)
         return index_command.executar(args, _escape)
