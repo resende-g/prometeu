@@ -1,0 +1,16 @@
+Prometeu — avisos de terceiros
+
+Identidade visual da interface web (gate I)
+
+A paleta e as escalas de cor da interface foram inspiradas no kit de interface
+"Minimal Landing Page Design" (Figma). Esse kit é usado apenas como base de
+design, sem ativos copiados: nenhum ativo dele (SVG, imagem, ilustração ou
+fonte) foi copiado, exportado ou incluído neste repositório. A licença do kit não foi confirmada;
+por isso, nenhuma atribuição é feita em nome dela e nenhum ativo do kit deve
+ser adicionado sem verificação prévia.
+
+Ícones da interface
+
+Os ícones virão do pacote aberto lucide-react (licença ISC), que será instalado
+pelo npm e travado em web/frontend/package-lock.json quando o I3 for feito.
+A licença ISC é distribuída junto com o pacote instalado.
