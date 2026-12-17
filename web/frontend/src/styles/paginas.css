@@ -110,3 +110,36 @@ dd {
     animation: none;
   }
 }
+
+/* Painel lateral Markdown (I9) */
+.painel-md {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  max-height: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.painel-md__cabecalho h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.painel-md__corpo pre {
+  overflow: auto;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: rgba(38, 50, 56, 0.08);
+}
+.painel-md__corpo code {
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+.painel-md__corpo blockquote {
+  margin: 0;
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--glass-border);
+}
+.painel-md__corpo a {
+  color: #237d31;
+  text-decoration: underline;
+}
