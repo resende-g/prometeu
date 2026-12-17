@@ -1,0 +1,41 @@
+import type { RespostaGrafo } from "./tipos";
+
+// Dados de exemplo no formato de /api/grafo, usados até a página ler a API real.
+export const GRAFO_EXEMPLO: RespostaGrafo = {
+  centro: null,
+  nos: [
+    { id: "d1", tipo: "documento", titulo: "Direito Constitucional", distancia: 0, grau: 4, peso: 9, tags: ["constitucional"] },
+    { id: "d2", tipo: "documento", titulo: "Processo Civil", distancia: 0, grau: 3, peso: 5, tags: ["processo"] },
+    { id: "s1", tipo: "secao", titulo: "Direitos fundamentais", distancia: 0, grau: 2, peso: 3, tags: ["constitucional"] },
+    { id: "n1", tipo: "norma", titulo: "Constituição Federal", distancia: 0, grau: 3, peso: 6 },
+    { id: "n2", tipo: "norma", titulo: "Código de Processo Civil", distancia: 0, grau: 2, peso: 4 },
+    { id: "j1", tipo: "julgado", titulo: "RE 123456", distancia: 0, grau: 2, peso: 2 },
+    { id: "o1", tipo: "orgao", titulo: "Supremo Tribunal Federal", distancia: 0, grau: 2, peso: 2 },
+    { id: "p1", tipo: "pessoa", titulo: "Ana Souza", distancia: 0, grau: 2, peso: 2 },
+    { id: "b1", tipo: "obra", titulo: "Curso de Direito", distancia: 0, grau: 1, peso: 1 },
+    { id: "t1", tipo: "tag", titulo: "constitucional", distancia: 0, grau: 2, peso: 2 },
+    { id: "t2", tipo: "tag", titulo: "processo", distancia: 0, grau: 1, peso: 1 },
+    { id: "u1", tipo: "url", titulo: "planalto.gov.br", distancia: 0, grau: 1, peso: 1 },
+  ],
+  arestas: [
+    { origem: "d1", destino: "s1", tipo: "contem", ocorrencias: 1, intensidade: 0.2 },
+    { origem: "d1", destino: "n1", tipo: "cita", ocorrencias: 5, intensidade: 0.9 },
+    { origem: "s1", destino: "n1", tipo: "cita", ocorrencias: 2, intensidade: 0.5 },
+    { origem: "d2", destino: "n2", tipo: "cita", ocorrencias: 3, intensidade: 0.6 },
+    { origem: "d2", destino: "n1", tipo: "cita", ocorrencias: 1, intensidade: 0.3 },
+    { origem: "d1", destino: "d2", tipo: "linka", ocorrencias: 1, intensidade: 0.3 },
+    { origem: "j1", destino: "o1", tipo: "julgado_por", ocorrencias: 1, intensidade: 0.2 },
+    { origem: "d1", destino: "j1", tipo: "cita", ocorrencias: 1, intensidade: 0.3 },
+    { origem: "p1", destino: "d1", tipo: "autor_de", ocorrencias: 1, intensidade: 0.2 },
+    { origem: "p1", destino: "b1", tipo: "autor_de", ocorrencias: 1, intensidade: 0.2 },
+    { origem: "d1", destino: "t1", tipo: "marcado_com", ocorrencias: 1, intensidade: 0.2 },
+    { origem: "s1", destino: "t1", tipo: "marcado_com", ocorrencias: 1, intensidade: 0.2 },
+    { origem: "d2", destino: "t2", tipo: "marcado_com", ocorrencias: 1, intensidade: 0.2 },
+    { origem: "d1", destino: "u1", tipo: "menciona", ocorrencias: 1, intensidade: 0.2 },
+  ],
+  truncado: false,
+  total_nos: 12,
+  total_arestas: 14,
+  geracao: 1,
+  limite_aplicado: 2000,
+};
