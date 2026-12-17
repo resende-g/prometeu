@@ -15,6 +15,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from prometeu.document.contracts import InputError
 from prometeu.graph.limites import PRAZO_CONSULTA_WEB_S, TETO_RESPOSTA_WEB_BYTES
@@ -22,6 +23,7 @@ from prometeu.web.api import (
     ErroWeb,
     LeituraGrafo,
     RespostaApi,
+    ServicoUpload,
     config,
     ler_anexo,
     verificar_host,
@@ -30,6 +32,7 @@ from prometeu.web.api import (
 )
 from prometeu.web.middleware import CABECALHOS_DE_SEGURANCA, HOST_LOOPBACK
 from prometeu.web.token import gerar_token
+from prometeu.web.upload import Ingestor
 
 __all__ = ["ServidorWeb", "construir_url_inicial", "gerar_token", "servir"]
 
@@ -41,6 +44,8 @@ _PASTA_ESTATICA = Path(__file__).resolve().parent / "static"
 _PREFIXO_API = "/api/"
 _PREFIXO_ANEXO = "/api/anexo/"
 _PREFIXO_NO = "/api/no/"
+_PREFIXO_INGESTAO = "/api/ingestoes/"
+_ROTA_UPLOAD = "/api/upload"
 _ROTAS_LEITURA = {
     "/api/grafo": "grafo",
     "/api/buscar": "buscar",
@@ -274,7 +279,9 @@ class _Tratador(BaseHTTPRequestHandler):
         corpo = json.dumps(
             {"codigo": erro.codigo, "mensagem": erro.mensagem}, ensure_ascii=False
         ).encode("utf-8")
-        extras = (("Allow", "GET, HEAD"),) if erro.status == 405 else ()
+        caminho = getattr(self, "path", "").partition("?")[0]
+        permitido = "POST" if caminho == _ROTA_UPLOAD else "GET, HEAD"
+        extras = (("Allow", permitido),) if erro.status == 405 else ()
         self._enviar(erro.status, corpo, "application/json", extras)
 
     def _enviar(
@@ -356,8 +363,32 @@ class _Tratador(BaseHTTPRequestHandler):
             resto = caminho[len(_PREFIXO_NO) :] if rota == "no" else ""
             leitura = web.leitura.responder(rota, resto, query)
             self._enviar(200, leitura.corpo, leitura.tipo)
+        elif caminho == _ROTA_UPLOAD:
+            if self.command != "POST":
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            self._receber_upload()
+        elif caminho.startswith(_PREFIXO_INGESTAO):
+            if self.command not in ("GET", "HEAD"):
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            estado = web.upload.ingestoes.consultar(unquote(caminho[len(_PREFIXO_INGESTAO) :]))
+            corpo = json.dumps(estado, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self._enviar(200, corpo, "application/json")
         else:
             raise ErroWeb(404, *_MENSAGENS_HTTP[404])
+
+    def _receber_upload(self) -> None:
+        """Valida pelos cabeçalhos e só então lê o corpo (``Content-Length`` já conferido)."""
+        web = self.server.web
+        texto = self.headers.get("Content-Length")
+        tamanho = None if texto is None else int(texto) if len(texto) <= 18 else 10**18
+        id_ = web.upload.receber(
+            {nome: valor for nome, valor in self.headers.items()},
+            tamanho,
+            self._leitor,
+            prazo_s=web.prazo_corpo,
+        )
+        corpo = json.dumps({"id": id_}, separators=(",", ":")).encode("utf-8")
+        self._enviar(202, corpo, "application/json")
 
     do_GET = do_HEAD = do_POST = do_PUT = do_DELETE = do_PATCH = do_OPTIONS = _despachar
 
@@ -378,6 +409,7 @@ class ServidorWeb:
         watch: bool = False,
         prazo_consulta_s: float = PRAZO_CONSULTA_WEB_S,
         teto_resposta_bytes: int = TETO_RESPOSTA_WEB_BYTES,
+        ingestor: Ingestor | None = None,
     ) -> None:
         self.estaticos = _montar_estaticos(_PASTA_ESTATICA)
         if not vault.is_dir():
@@ -385,10 +417,11 @@ class ServidorWeb:
         self.vault = vault
         self.porta_pedida = porta
         self.prazo_cabecalho = prazo_cabecalho
-        self.prazo_corpo = prazo_corpo  # usado pelo upload (I7)
+        self.prazo_corpo = prazo_corpo
         self.max_conexoes = max_conexoes
         self.watch = watch
         self.leitura = LeituraGrafo(vault, prazo_s=prazo_consulta_s, teto_bytes=teto_resposta_bytes)
+        self.upload = ServicoUpload(vault, ingestor=ingestor)
         self.token = gerar_token()
         self.porta = 0
         self._http: _Http | None = None

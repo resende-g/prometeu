@@ -1,8 +1,8 @@
 """Rotas e verificações da API (``/api/*``).
 
 I5: token, ``Host``, ``/api/config`` e ``/api/anexo``. I6: leitura do grafo (``/api/grafo``,
-``/api/no/<id>``, ``/api/buscar``, ``/api/estatisticas``) sempre por ``ConsultasGrafo``. O upload
-(I7) entra no próximo gate, sobre estas mesmas verificações.
+``/api/no/<id>``, ``/api/buscar``, ``/api/estatisticas``) sempre por ``ConsultasGrafo``. I7: o
+upload vive em ``web/upload.py`` e é reexportado aqui.
 """
 
 import enum
@@ -28,21 +28,35 @@ from prometeu.graph.modelo import TipoAresta, TipoNo
 from prometeu.vault.layout import INDEX_FOLDER, ROOT_FOLDER
 from prometeu.web.middleware import ErroWeb, verificar_host
 from prometeu.web.token import comparar_token
+from prometeu.web.upload import (
+    LIMITE_UPLOAD_BYTES,
+    IngestaoManager,
+    ServicoUpload,
+    detectar_formato_upload,
+    ler_corpo_upload,
+    validar_nome_upload,
+    validar_upload,
+)
 
 __all__ = [
     "LIMITE_UPLOAD_BYTES",
     "ErroWeb",
-    "RespostaApi",
+    "IngestaoManager",
     "LeituraGrafo",
+    "RespostaApi",
+    "ServicoUpload",
     "config",
+    "detectar_formato_upload",
     "ler_anexo",
+    "ler_corpo_upload",
     "validar_nome_anexo",
+    "validar_nome_upload",
+    "validar_upload",
     "verificar_host",
     "verificar_host_estatico",
     "verificar_token",
 ]
 
-LIMITE_UPLOAD_BYTES = 50 * 1024 * 1024
 TAMANHO_MAXIMO_ANEXO = 16 * 1024 * 1024
 _TIPOS_DE_IMAGEM = {
     ".png": "image/png",

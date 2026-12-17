@@ -134,7 +134,6 @@ class TestWebCSRFEmHttp:
         assert aceita.status == 200
         assert sem_origin.status == 200  # cliente que não é navegador não envia Origin
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload com Content-Type errado é 415")
     @pytest.mark.parametrize(
         "tipo",
         ["multipart/form-data; boundary=x", "application/x-www-form-urlencoded", "text/plain"],

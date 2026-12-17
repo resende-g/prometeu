@@ -59,7 +59,6 @@ def _corpo_json(resposta_bruta: bytes) -> dict[str, Any]:
 class TestWebUploadEnquadramentoHttp:
     """Web (gate I): 413, 411 e 400 decididos só pelos cabeçalhos (HTTP real)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 413 antes de ler corpo")
     @pytest.mark.parametrize("excesso", [1, 1024, 500 * _MIB], ids=["+1", "+1KiB", "500MiB"])
     def test_upload_acima_de_50mib_e_413_sem_enviar_o_corpo(
         self, tmp_path: Path, excesso: int
@@ -70,7 +69,6 @@ class TestWebUploadEnquadramentoHttp:
         assert status_de(resposta) == 413  # chegou sem o servidor ter lido um byte do corpo
         assert _corpo_json(resposta)["codigo"] == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 411 sem Content-Length")
     def test_upload_sem_content_length_e_411(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path) as servidor:
             resposta = _upload_bruto(servidor)
@@ -113,7 +111,6 @@ class TestWebUploadEnquadramentoHttp:
 class TestWebUploadLimites:
     """Web (gate I): limites de upload no módulo de API."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 413 acima de 50 MiB")
     def test_validar_upload_acima_de_50mib_levanta_413(self) -> None:
         validar_upload, _, _, _ = _import_web_api()
         with pytest.raises(Exception) as caught:
@@ -124,7 +121,6 @@ class TestWebUploadLimites:
         assert caught.value.status == 413
         assert caught.value.codigo == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 limite exato de 50 MiB passa na validação")
     def test_validar_upload_no_limite_exato_de_50mib_nao_recusa(self) -> None:
         validar_upload, _, _, _ = _import_web_api()
         # contrato: no limite exato não lança nem devolve valor; o 413 é só para > 50 MiB e
@@ -135,7 +131,6 @@ class TestWebUploadLimites:
         )
         assert resultado is None
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 leitura com teto real e prazo")
     def test_leitura_do_corpo_para_no_teto_mesmo_com_fluxo_infinito(self) -> None:
         _, ler_corpo_upload, _, _ = _import_web_api()
 
@@ -155,7 +150,6 @@ class TestWebUploadLimites:
         assert caught.value.codigo == "WEB_REQUEST_INVALID"
         assert fluxo.lidos <= _LIMITE + 2 * 65536  # parou logo depois do teto, sem ler tudo
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 uma ingestão por vez (429)")
     def test_segunda_ingestao_concorrente_retorna_429(self) -> None:
         _, _, IngestaoManager, _ = _import_web_api()
         manager = IngestaoManager()
@@ -167,7 +161,6 @@ class TestWebUploadLimites:
         manager.finalizar(id1)
         assert manager.iniciar("arquivo3.pdf")  # liberou: a próxima é aceita
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 prazo de leitura do corpo")
     def test_upload_lento_excede_prazo_e_e_recusado_logo(self) -> None:
         _, ler_corpo_upload, _, _ = _import_web_api()
 
@@ -197,26 +190,22 @@ def _bytes_pdf(pasta: Path) -> bytes:
 class TestWebUploadFormato:
     """Upload: formato verificado pelo conteúdo (bytes iniciais), nunca pela extensão."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 formato por conteúdo")
     def test_upload_pdf_real_e_reconhecido(self, tmp_path: Path) -> None:
         _, _, _, detectar_formato_upload = _import_web_api()
         assert detectar_formato_upload(_bytes_pdf(tmp_path)) == "pdf"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 formato por conteúdo")
     def test_upload_epub_real_e_reconhecido(self, tmp_path: Path) -> None:
         _, _, _, detectar_formato_upload = _import_web_api()
         epub = tmp_path / "a.epub"
         write_epub(epub, (EpubChapter("c1.xhtml", "<p>Texto.</p>"),))
         assert detectar_formato_upload(epub.read_bytes()) == "epub"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 formato por conteúdo")
     def test_upload_docx_real_e_reconhecido(self, tmp_path: Path) -> None:
         _, _, _, detectar_formato_upload = _import_web_api()
         docx = tmp_path / "a.docx"
         write_docx(docx, paragraph("Texto."))
         assert detectar_formato_upload(docx.read_bytes()) == "docx"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 formato desconhecido é 415")
     @pytest.mark.parametrize(
         "conteudo",
         [b"nao e pdf nem zip", b"", b"MZ\x90\x00" + b"\x00" * 60, b"PK\x03\x04" + b"lixo" * 8],

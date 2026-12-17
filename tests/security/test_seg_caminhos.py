@@ -197,7 +197,6 @@ class TestCaminhosMCP:
 class TestCaminhosWeb:
     """Web: upload e anexo validam nome (gate I)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload valida X-Prometeu-Nome")
     def test_web_upload_recusa_nome_com_traversal(self, tmp_path: Path) -> None:
         from prometeu.web.api import validar_nome_upload
 
