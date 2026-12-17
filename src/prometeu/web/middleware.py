@@ -1,6 +1,9 @@
 """Regras comuns a toda resposta do servidor web: erro padronizado, ``Host`` e cabeçalhos."""
 
+from collections.abc import Mapping
+
 HOST_LOOPBACK = "127.0.0.1"
+CABECALHO_PROPRIO = "X-Prometeu-Token"
 
 CSP = (
     "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
@@ -23,6 +26,32 @@ class ErroWeb(Exception):
         self.status = status
         self.codigo = codigo
         self.mensagem = mensagem
+
+
+def _origem_invalida() -> ErroWeb:
+    return ErroWeb(403, "WEB_ORIGIN_INVALID", "Origem da requisição não permitida.")
+
+
+def verificar_csrf(
+    headers: Mapping[str, str], origin: str | None, porta: int | None = None
+) -> None:
+    """CSRF: cabeçalho próprio obrigatório (força preflight; sem CORS é recusado) e ``Origin``.
+
+    ``Origin`` ausente passa (cliente que não é navegador). Presente, tem de ser exatamente
+    ``http://127.0.0.1:<porta>`` (qualquer porta numérica se ``porta`` não for dada); senão 403.
+    """
+    if CABECALHO_PROPRIO.lower() not in {nome.lower() for nome in headers}:
+        raise _origem_invalida()
+    if origin is None:
+        return
+    prefixo = f"http://{HOST_LOOPBACK}:"
+    if porta is None:
+        proprio = origin.startswith(prefixo) and origin[len(prefixo) :].isascii()
+        proprio = proprio and origin[len(prefixo) :].isdigit()
+    else:
+        proprio = origin == f"{prefixo}{porta}"
+    if not proprio:
+        raise _origem_invalida()
 
 
 def verificar_host(host: str | None, porta: int) -> None:

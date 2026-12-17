@@ -26,7 +26,7 @@ from prometeu.graph.limites import (
 )
 from prometeu.graph.modelo import TipoAresta, TipoNo
 from prometeu.vault.layout import INDEX_FOLDER, ROOT_FOLDER
-from prometeu.web.middleware import ErroWeb, verificar_host
+from prometeu.web.middleware import ErroWeb, verificar_csrf, verificar_host
 from prometeu.web.token import comparar_token
 from prometeu.web.upload import (
     LIMITE_UPLOAD_BYTES,
@@ -52,6 +52,7 @@ __all__ = [
     "validar_nome_anexo",
     "validar_nome_upload",
     "validar_upload",
+    "verificar_csrf",
     "verificar_host",
     "verificar_host_estatico",
     "verificar_token",

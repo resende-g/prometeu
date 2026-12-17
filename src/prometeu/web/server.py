@@ -26,6 +26,7 @@ from prometeu.web.api import (
     ServicoUpload,
     config,
     ler_anexo,
+    verificar_csrf,
     verificar_host,
     verificar_host_estatico,
     verificar_token,
@@ -323,6 +324,7 @@ class _Tratador(BaseHTTPRequestHandler):
         caminho, _, query = self.path.split("#", 1)[0].partition("?")
         if caminho.startswith(_PREFIXO_API):
             verificar_token(self.headers.get("X-Prometeu-Token"), web.token)
+            verificar_csrf(dict(self.headers.items()), self.headers.get("Origin"), web.porta)
             self._rotear_api(caminho, query)
             return
         verificar_host_estatico(self.headers.get("Host"), web.porta)
