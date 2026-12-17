@@ -205,7 +205,6 @@ class TestCaminhosWeb:
             validar_nome_upload("../malicioso.pdf")
         assert caught.value.code == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 anexo valida nome")
     def test_web_anexo_recusa_nome_com_traversal(self, tmp_path: Path) -> None:
         from prometeu.web.api import validar_nome_anexo
 
@@ -213,7 +212,6 @@ class TestCaminhosWeb:
             validar_nome_anexo("..", "malicioso.png")
         assert caught.value.code == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 anexo valida nome")
     def test_web_anexo_recusa_nome_reservado(self, tmp_path: Path) -> None:
         from prometeu.web.api import validar_nome_anexo
 

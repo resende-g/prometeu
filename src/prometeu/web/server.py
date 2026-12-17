@@ -17,8 +17,10 @@ from pathlib import Path
 from typing import Any
 
 from prometeu.document.contracts import InputError
+from prometeu.graph.limites import PRAZO_CONSULTA_WEB_S, TETO_RESPOSTA_WEB_BYTES
 from prometeu.web.api import (
     ErroWeb,
+    LeituraGrafo,
     RespostaApi,
     config,
     ler_anexo,
@@ -38,6 +40,12 @@ MAX_BYTES_CABECALHO = 16 * 1024
 _PASTA_ESTATICA = Path(__file__).resolve().parent / "static"
 _PREFIXO_API = "/api/"
 _PREFIXO_ANEXO = "/api/anexo/"
+_PREFIXO_NO = "/api/no/"
+_ROTAS_LEITURA = {
+    "/api/grafo": "grafo",
+    "/api/buscar": "buscar",
+    "/api/estatisticas": "estatisticas",
+}
 _TIPOS = {
     ".html": "text/html; charset=utf-8",
     ".js": "text/javascript; charset=utf-8",
@@ -305,10 +313,10 @@ class _Tratador(BaseHTTPRequestHandler):
         web = self.server.web
         verificar_host(self.headers.get("Host"), web.porta)
         self._conferir_enquadramento()
-        caminho = self.path.split("?", 1)[0].split("#", 1)[0]
+        caminho, _, query = self.path.split("#", 1)[0].partition("?")
         if caminho.startswith(_PREFIXO_API):
             verificar_token(self.headers.get("X-Prometeu-Token"), web.token)
-            self._rotear_api(caminho)
+            self._rotear_api(caminho, query)
             return
         verificar_host_estatico(self.headers.get("Host"), web.porta)
         entrada = web.estaticos.get(caminho)
@@ -327,7 +335,7 @@ class _Tratador(BaseHTTPRequestHandler):
         if len(tamanhos) > 1 or any(not t.isascii() or not t.isdigit() for t in tamanhos):
             raise ErroWeb(400, *_MENSAGENS_HTTP[400])
 
-    def _rotear_api(self, caminho: str) -> None:
+    def _rotear_api(self, caminho: str, query: str) -> None:
         web = self.server.web
         if caminho == "/api/config":
             if self.command not in ("GET", "HEAD"):
@@ -341,6 +349,13 @@ class _Tratador(BaseHTTPRequestHandler):
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
             resposta: RespostaApi = ler_anexo(web.vault, caminho[len(_PREFIXO_ANEXO) :])
             self._enviar(200, resposta.corpo, resposta.tipo)
+        elif caminho in _ROTAS_LEITURA or caminho.startswith(_PREFIXO_NO):
+            if self.command not in ("GET", "HEAD"):
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            rota = _ROTAS_LEITURA.get(caminho, "no")
+            resto = caminho[len(_PREFIXO_NO) :] if rota == "no" else ""
+            leitura = web.leitura.responder(rota, resto, query)
+            self._enviar(200, leitura.corpo, leitura.tipo)
         else:
             raise ErroWeb(404, *_MENSAGENS_HTTP[404])
 
@@ -361,6 +376,8 @@ class ServidorWeb:
         prazo_corpo: float = PRAZO_CORPO_S,
         max_conexoes: int = MAX_CONEXOES,
         watch: bool = False,
+        prazo_consulta_s: float = PRAZO_CONSULTA_WEB_S,
+        teto_resposta_bytes: int = TETO_RESPOSTA_WEB_BYTES,
     ) -> None:
         self.estaticos = _montar_estaticos(_PASTA_ESTATICA)
         if not vault.is_dir():
@@ -371,6 +388,7 @@ class ServidorWeb:
         self.prazo_corpo = prazo_corpo  # usado pelo upload (I7)
         self.max_conexoes = max_conexoes
         self.watch = watch
+        self.leitura = LeituraGrafo(vault, prazo_s=prazo_consulta_s, teto_bytes=teto_resposta_bytes)
         self.token = gerar_token()
         self.porta = 0
         self._http: _Http | None = None

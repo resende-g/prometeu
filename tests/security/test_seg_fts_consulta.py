@@ -130,7 +130,6 @@ class TestFtsConsultaMCPWeb:
             assert erro is True
             assert corpo["codigo"] == "QUERY_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 /api/buscar trata operadores como texto")
     def test_web_buscar_aceita_operadores_como_texto_e_recusa_vazio_e_teto(
         self, tmp_path: Path
     ) -> None:
