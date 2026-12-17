@@ -165,7 +165,6 @@ def _compacto(corpo: object) -> bytes:
 class TestLimitesConsultaWeb:
     """Web (gate I): limite_nos, prazo e teto de bytes no /api/grafo."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 /api/grafo limite_nos padrão 2000")
     def test_api_grafo_respeita_limite_nos_padrao_2000(self, tmp_path: Path) -> None:
         def semear(vault: Path) -> None:
             semear_grafo(vault / ".prometeu" / "indice.sqlite", nos=5000, arestas_por_no=2)
@@ -179,7 +178,6 @@ class TestLimitesConsultaWeb:
         assert corpo["parcial"] is True
         assert corpo["total_nos"] == 5000
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 /api/grafo limite_nos máx 10000")
     def test_api_grafo_recusa_limite_nos_acima_de_10000_com_400(self, tmp_path: Path) -> None:
         with servidor_web(tmp_path, indexar=True) as servidor:
             resposta = requisitar(servidor, "GET", "/api/grafo?limite_nos=15000")
@@ -187,7 +185,6 @@ class TestLimitesConsultaWeb:
         assert resposta.status == 400
         assert resposta.json()["codigo"] == "QUERY_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 teto resposta web 8 MiB")
     def test_resposta_web_com_10000_nos_cabe_em_8_mib(self, tmp_path: Path) -> None:
         def semear(vault: Path) -> None:
             semear_grafo(
@@ -204,7 +201,6 @@ class TestLimitesConsultaWeb:
         assert len(resposta.corpo) <= 8 * _MIB
         assert resposta.json()["total_nos"] == 10_000
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 QUERY_TIMEOUT vira 504")
     def test_consulta_estourando_o_prazo_vira_504_QUERY_TIMEOUT(self, tmp_path: Path) -> None:
         def semear(vault: Path) -> None:
             semear_grafo(vault / ".prometeu" / "indice.sqlite", nos=20_000, arestas_por_no=5)

@@ -9,10 +9,10 @@ Porta de entrada curta. O plano detalhado, tarefa por tarefa e com o teste que f
 | A–E | Conversão de PDF textual em EPUB 3 (MVP) | Concluído em 2026-09-11; `v0.1.0` |
 | F | Ingestão de PDF, EPUB e DOCX como Markdown com proveniência no vault | Concluído em 2026-12-13; versão 0.2.1 na `main` |
 | G | Grafo determinístico: SQLite + FTS5, regras, indexador, consultas, `prometeu index` | Feito no PR #18, aguardando merge: G0–G14 (G0–G10 e G12 já estavam na `main`) |
-| H | Servidor MCP somente leitura (stdio) | Planejado; começa depois do G |
-| I | Interface web local (`127.0.0.1`), grafo navegável | Planejado; começa depois do G, pode andar junto com o H |
+| H | Servidor MCP somente leitura (stdio) | Concluído em 2026-12-16; na `main` (PR #21) |
+| I | Interface web local (`127.0.0.1`), grafo navegável | Concluído em 2026-12-17 na branch `feat/interface-grafo`; aguarda PR e merge |
 
-Os gates G, H e I fechados, integrados na `main`, formam a versão 0.3.0 (plano, §6).
+Os gates F, G, H e I fechados formam a versão **0.3.0** (decisão do Gabriel, 2026-12-17; plano, §6). O código já está em 0.3.0; a tag só sai depois do merge na `main`.
 
 ## Gate G — grafo
 
@@ -34,13 +34,17 @@ Os gates G, H e I fechados, integrados na `main`, formam a versão 0.3.0 (plano,
 
 Oito ferramentas somente leitura (`buscar`, `ler_nota`, `vizinhanca`, `caminho`, `listar_entidades`, `listar_tags`, `estatisticas` e `relacionados`, esta pela decisão Q1) e uma de ingestão, `ingerir`, desligada por padrão (só com `--permitir-ingestao`); tetos fixos de resposta, teste com cliente real e instruções para clientes. Dependência nova (SDK `mcp`, extra `[mcp]` travado por hash) já aprovada.
 
-**Conclusão:** CI com o extra `[mcp]` nos três sistemas; nenhum `xfail` de segurança do gate H restante.
+- [x] H0–H10 concluídas
+
+**Conclusão:** CI com o extra `[mcp]` nos três sistemas; nenhum `xfail` de segurança do gate H restante. Cumprida.
 
 ## Gate I — interface web
 
 App local servido pelo próprio Prometeu em `127.0.0.1`, com token, sem CORS e sem requisição externa; grafo com sigma.js. Dependências de front aprovadas; licença do kit Figma, orçamento de quadros (Q7) e a identidade visual da interface ainda pendentes (ver [`docs/brand/UI_GUIDELINES.md`](docs/brand/UI_GUIDELINES.md) §4).
 
-**Conclusão:** app completo do wireframe abre em `127.0.0.1` sem nenhuma requisição externa verificada; CI de front verde.
+- [x] I1–I14 concluídas (kit Figma só como base, sem ativos copiados; 60 fps com 10 mil nós)
+
+**Conclusão:** app completo do wireframe abre em `127.0.0.1` sem nenhuma requisição externa verificada (`test_web_e2e.py` e Playwright); job `web` de front no CI; zero `xfail` do gate I. Cumprida localmente; o CI hospedado roda no PR.
 
 ## Fora do escopo
 

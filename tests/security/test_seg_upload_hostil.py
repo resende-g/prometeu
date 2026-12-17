@@ -346,7 +346,6 @@ class TestUploadHostilMCPWeb:
         corpo = json.loads(respostas[1]["result"]["content"][0]["text"])
         assert corpo["codigo"] == "INPUT_FORMAT_UNKNOWN"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload de EPUB hostil falha com ZIP_LIMIT")
     def test_web_upload_epub_hostil_e_aceito_para_ingestao_e_falha_com_ZIP_LIMIT(
         self, tmp_path: Path
     ) -> None:
@@ -362,7 +361,6 @@ class TestUploadHostilMCPWeb:
         assert estado["codigo"] == "ZIP_LIMIT"
         assert estado.get("nota") is None
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload recusa .zip cru com 415")
     def test_web_upload_zip_cru_e_415_por_formato(self, tmp_path: Path) -> None:
         zip_cru = archive.write_zip(tmp_path / "pacote.zip", [("a.txt", b"x")]).read_bytes()
         cabecalhos = {"Content-Type": "application/octet-stream", "X-Prometeu-Nome": "pacote.zip"}

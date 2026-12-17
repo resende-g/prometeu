@@ -187,7 +187,6 @@ class TestCursorMCP:
 class TestCursorWeb:
     """Web (gate I): mesma validação, traduzida para HTTP 400 com o ``codigo`` exato."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 cursor inválido e obsoleto viram 400")
     def test_web_cursor_invalido_e_obsoleto_retornam_400_com_codigo(self, tmp_path: Path) -> None:
         bancos: list[Path] = []
 

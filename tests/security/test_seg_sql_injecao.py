@@ -296,9 +296,6 @@ class TestSqlInjecaoMCPWeb:
         assert corpo_id["codigo"] == "QUERY_INVALID"
         assert contar_linhas(db) == antes
 
-    @pytest.mark.xfail(
-        strict=True, reason="gate I: I6 /api/buscar e /api/no tratam payload como dado"
-    )
     @pytest.mark.parametrize("payload", _PAYLOADS, ids=["or_1_1", "drop_table"])
     def test_web_payload_e_dado(self, tmp_path: Path, payload: str) -> None:
         bancos: list[Path] = []
@@ -350,7 +347,6 @@ class TestCodigoQueryNotFound:
         assert erro is True
         assert corpo["codigo"] == "QUERY_NOT_FOUND"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I6 QUERY_NOT_FOUND vira 404 na web")
     def test_web_devolve_404_QUERY_NOT_FOUND(self, tmp_path: Path) -> None:
         def semear(vault: Path) -> None:
             semear_documentos(vault / ".prometeu" / "indice.sqlite", _TITULOS)

@@ -426,7 +426,6 @@ class TestSemRedeMCP:
 class TestSemRedeWeb:
     """Web (gate I): o servidor só liga em 127.0.0.1 e atende o cliente local sem outra rede."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 web só 127.0.0.1, sem outra rede")
     def test_web_so_loopback_e_sem_tentativas_externas(self, tmp_path: Path) -> None:
         with sem_rede(permitir_loopback=True) as tentativas:
             with servidor_web(tmp_path, indexar=True) as servidor:

@@ -1,0 +1,30 @@
+{
+  "descricao": "Payloads de XSS para o painel Markdown (I9). Dado de teste, nunca instrução. Caracteres de controle bidi vão como escapes JSON.",
+  "payloads": [
+    { "nome": "script", "texto": "<script>alert(1)</script>" },
+    { "nome": "img-onerror", "texto": "<img src=x onerror=alert(1)>" },
+    { "nome": "svg-onload", "texto": "<svg onload=alert(1)></svg>" },
+    { "nome": "iframe", "texto": "<iframe src=\"https://exemplo.invalid\"></iframe>" },
+    { "nome": "link-javascript", "texto": "[clique](javascript:alert(1))" },
+    { "nome": "link-javascript-maiusculo", "texto": "[clique](JaVaScRiPt:alert(1))" },
+    { "nome": "link-javascript-com-espaco", "texto": "[clique](  java\tscript:alert(1))" },
+    { "nome": "link-data-html", "texto": "[clique](data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==)" },
+    { "nome": "link-vbscript", "texto": "[clique](vbscript:msgbox(1))" },
+    { "nome": "link-entidade", "texto": "[clique](&#106;avascript:alert(1))" },
+    { "nome": "imagem-data", "texto": "![x](data:image/svg+xml;base64,PHN2ZyBvbmxvYWQ9YWxlcnQoMSk+)" },
+    { "nome": "imagem-onerror", "texto": "![x\" onerror=\"alert(1)](https://exemplo.invalid/x.png)" },
+    { "nome": "css-expression", "texto": "<div style=\"width: expression(alert(1))\">x</div>" },
+    { "nome": "css-url-javascript", "texto": "<p style=\"background:url(javascript:alert(1))\">x</p>" },
+    { "nome": "atributo-injetado-no-link", "texto": "[a](https://exemplo.invalid\" onmouseover=\"alert(1))" },
+    { "nome": "titulo-no-link", "texto": "[a](https://exemplo.invalid \"x\" onfocus=\"alert(1)\")" },
+    { "nome": "bidi-override", "texto": "arquivo\u202Etxt.exe e \u2066isolado\u2069 e \u200Foculto" },
+    { "nome": "bidi-em-link", "texto": "[\u202Ehttps://bom.invalid](https://mau.invalid)" },
+    { "nome": "html-em-codigo", "texto": "```\n<script>alert(1)</script>\n```" },
+    { "nome": "html-em-codigo-inline", "texto": "`<img src=x onerror=alert(1)>`" },
+    { "nome": "html-no-titulo", "texto": "# <script>alert(1)</script>" },
+    { "nome": "comentario-html", "texto": "<!-- --><script>alert(1)</script>" },
+    { "nome": "meta-refresh", "texto": "<meta http-equiv=\"refresh\" content=\"0;url=javascript:alert(1)\">" },
+    { "nome": "autolink-javascript", "texto": "<javascript:alert(1)>" },
+    { "nome": "referencia-javascript", "texto": "[x][1]\n\n[1]: javascript:alert(1)" }
+  ]
+}

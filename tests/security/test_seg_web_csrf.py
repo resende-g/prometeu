@@ -25,7 +25,6 @@ def _import_web_server():
 class TestWebCSRF:
     """Web (gate I): proteção CSRF via header próprio + Origin."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I11 header próprio + Origin bloqueia CSRF")
     def test_requisicao_api_sem_header_proprio_retorna_403(self) -> None:
         verificar_csrf, _ = _import_web_api()
         with pytest.raises(Exception) as caught:
@@ -33,7 +32,6 @@ class TestWebCSRF:
         assert caught.value.status == 403
         assert caught.value.codigo == "WEB_ORIGIN_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I11 header próprio + Origin bloqueia CSRF")
     def test_requisicao_api_com_origin_diferente_retorna_403(self) -> None:
         verificar_csrf, _ = _import_web_api()
         with pytest.raises(Exception) as caught:
@@ -44,7 +42,6 @@ class TestWebCSRF:
         assert caught.value.status == 403
         assert caught.value.codigo == "WEB_ORIGIN_INVALID"
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I11 header próprio + Origin bloqueia CSRF")
     def test_requisicao_api_origin_correto_header_proprio_passa(self) -> None:
         verificar_csrf, _ = _import_web_api()
         # contrato: origem e cabeçalho próprio corretos não lançam e não devolvem valor
@@ -54,10 +51,9 @@ class TestWebCSRF:
         )
         assert resultado is None
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5 sem CORS configurado")
-    def test_servidor_nao_envia_cabecalho_cors(self) -> None:
+    def test_servidor_nao_envia_cabecalho_cors(self, tmp_path: Path) -> None:
         ServidorWeb = _import_web_server()
-        servidor = ServidorWeb(porta=0, vault=Path("/tmp/vault"))
+        servidor = ServidorWeb(porta=0, vault=tmp_path)
         # http.server não envia CORS por padrão
         # verifica que não há middleware CORS configurado
         assert not hasattr(servidor, "cors_origins")
@@ -66,9 +62,6 @@ class TestWebCSRF:
 class TestWebUploadCSRF:
     """Upload: Content-Type deve ser application/octet-stream."""
 
-    @pytest.mark.xfail(
-        strict=True, reason="gate I: I7 upload Content-Type application/octet-stream"
-    )
     def test_upload_sem_content_type_retorna_415(self) -> None:
         _, validar_upload = _import_web_api()
         with pytest.raises(Exception) as caught:
@@ -76,9 +69,6 @@ class TestWebUploadCSRF:
         assert caught.value.status == 415
         assert caught.value.codigo == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(
-        strict=True, reason="gate I: I7 upload Content-Type application/octet-stream"
-    )
     def test_upload_content_type_multipart_retorna_415(self) -> None:
         _, validar_upload = _import_web_api()
         with pytest.raises(Exception) as caught:
@@ -89,9 +79,6 @@ class TestWebUploadCSRF:
         assert caught.value.status == 415
         assert caught.value.codigo == "WEB_REQUEST_INVALID"
 
-    @pytest.mark.xfail(
-        strict=True, reason="gate I: I7 upload Content-Type application/octet-stream"
-    )
     def test_upload_content_type_octet_stream_passa(self) -> None:
         _, validar_upload = _import_web_api()
         # contrato: Content-Type e Content-Length corretos não lançam e não devolvem valor
@@ -101,7 +88,6 @@ class TestWebUploadCSRF:
         )
         assert resultado is None
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload sem Content-Length retorna 411")
     def test_upload_sem_content_length_retorna_411(self) -> None:
         _, validar_upload = _import_web_api()
         with pytest.raises(Exception) as caught:
@@ -116,7 +102,6 @@ class TestWebUploadCSRF:
 class TestWebCSRFEmHttp:
     """``Origin`` de outra origem é 403 ``WEB_ORIGIN_INVALID`` (HTTP real)."""
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I5/I11 Origin diferente vira 403 em HTTP")
     @pytest.mark.parametrize(
         "origem",
         ["http://evil.example", "http://localhost:80", "null", "https://127.0.0.1", "file://"],
@@ -134,7 +119,6 @@ class TestWebCSRFEmHttp:
         assert aceita.status == 200
         assert sem_origin.status == 200  # cliente que não é navegador não envia Origin
 
-    @pytest.mark.xfail(strict=True, reason="gate I: I7 upload com Content-Type errado é 415")
     @pytest.mark.parametrize(
         "tipo",
         ["multipart/form-data; boundary=x", "application/x-www-form-urlencoded", "text/plain"],

@@ -90,28 +90,3 @@ class TestPromptInjectionMCP:
             desc = (f.description or "").lower()
             assert "vault" in desc or "documento" in desc or "conteúdo" in desc
             assert "instru" not in desc or "não" in desc  # avisa que não são instruções
-
-
-class TestPromptInjectionWeb:
-    """Web (gate I): conteúdo de documento no front-end é só dado."""
-
-    @pytest.mark.xfail(strict=True, reason="gate I: I9 painel lateral sanitiza e exibe como texto")
-    def test_web_painel_lateral_nao_executa_html_do_documento(self, tmp_path: Path) -> None:
-        from prometeu.web.api import obter_nota_para_frontend
-
-        db = tmp_path / "indice.sqlite"
-        from prometeu.graph.consultas import ConsultasSQLite
-
-        consultas = ConsultasSQLite(db)
-        consultas.inicializar()
-        consultas.inserir_nota_teste(
-            id="doc-33333333",
-            titulo="<script>alert(1)</script>",
-            trechos=("<img src=x onerror=alert(1)>",),
-        )
-
-        resultado = obter_nota_para_frontend(consultas, "doc-33333333")
-        # título e texto devem vir escapados para exibição segura
-        assert "<script>" not in resultado.titulo
-        assert "onerror=" not in resultado.texto
-        assert "&lt;script&gt;" in resultado.titulo or "&lt;script" in resultado.titulo

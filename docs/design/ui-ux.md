@@ -685,13 +685,21 @@ html.reduced-transparency .glass {
 | **10⁴ nós**, painéis abertos | ≥ 30 fps interação (zoom, pan, hover, clique). Frame budget: 33 ms. |
 | **10⁵ nós** | Degradação declarada: <br>• Rótulos só a partir de zoom ≥ 0.8×.<br>• Arestas com intensidade < 0.2 ocultas.<br>• API retorna `parcial: true` + `total_nos` + `exibidos`.<br>• Aviso fixo no topo: "Grafo parcial: mostrando N de M nós. Aplique filtros ou aumente o zoom."<br>• Target: ≥ 20 fps. |
 
+> **Decisão Q7 (2026-12-17, suposição do CHIEF, a confirmar pelo Gabriel):** o orçamento acima
+> vale como escrito: `avgFps >= 30` com 10⁴ nós e painéis abertos, medido por
+> `npm run perf:10k` (`web/frontend/perf/fps.mjs`). Hardware de referência: o PC de
+> desenvolvimento (AMD Ryzen 3 3300X, NVIDIA GTX 1050 Ti, Chromium do Playwright em
+> 1440×900 com Direct3D 11; o headless puro cai no SwiftShader, que é software e não serve de
+> referência). Medido em 2026-12-17: 60 fps de média depois das otimizações de I13 (21 fps antes,
+> com o zoom a 4,5 fps). Números em `web/frontend/perf/baseline.json`. O teste não roda no CI.
+
 ### 9.2 Estratégias técnicas
 
 | Estratégia | Detalhe |
 | --- | --- |
 | **ForceAtlas2 em Web Worker** | Layout roda off-main-thread. `graphology` + `graphology-layout-forceatlas2/worker`. Atualizações parciais (incremental) quando vizinhança expande. |
 | **Desfoque limitado** | Máx. **3 painéis** com `backdrop-filter` simultâneos (menu, painel lateral, legenda). Fechar um libera slot. CSS `contain: layout paint` nos painéis. |
-| **Canvas sigma.js** | WebGL renderer. `nodeReducer` / `edgeReducer` para ocultar rótulos/arestas abaixo de zoom. `cameraRatio` controla LOD. |
+| **Canvas sigma.js** | WebGL renderer. `cameraRatio` controla LOD. **Sem `nodeReducer`/`edgeReducer`** (lição do I13): o sigma 4 trata qualquer reducer como dependente do estado do grafo e reaplica todos os nós e arestas a cada zoom/pan/hover (zoom a 4,5 fps com 10⁴ nós). A aparência (`hidden`, cor, rótulo, `zIndex`) vai em atributos do graphology, lida por `styles` com `whenData` (dependência estática); posições do ForceAtlas2 entram num único `updateEachNodeAttributes`. Acima de 2000 nós o hover só usa o realce do próprio sigma. |
 | **Virtualização da tabela alternativa** | `react-window` ou `tanstack-virtual` (só linhas visíveis) — **proposta de dependência** (ver seção 12). Fallback: tabela paginada sem virtualização. |
 | **Debounce/throttle** | Busca 300 ms, filtros 150 ms, hover tooltip 100 ms, polling upload 2 s. |
 | **Code splitting** | Rotas lazy-loaded (`React.lazy` + `Suspense`). Sigma.js carregado só em `/conhecimento` e `/` (fundo). |

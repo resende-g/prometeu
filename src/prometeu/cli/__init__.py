@@ -76,7 +76,30 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="habilita a ferramenta de ingestão (entregue na tarefa H7)",
     )
+    graph_parser = subcommands.add_parser(
+        "graph", help="Abrir o grafo do vault no navegador, só em 127.0.0.1."
+    )
+    graph_commands = graph_parser.add_subparsers(dest="graph_command", required=True)
+    graph_serve = graph_commands.add_parser("serve", help="Servir o app web local, sem rede.")
+    graph_serve.add_argument(
+        "--vault", type=Path, required=True, help="Pasta do vault (já existente)"
+    )
+    graph_serve.add_argument(
+        "--porta", type=int, default=0, help="Porta local; 0 escolhe uma livre"
+    )
+    graph_serve.add_argument(
+        "--nao-abrir", action="store_true", help="não abre o navegador; só imprime o endereço"
+    )
     args = parser.parse_args(argv)
+    if args.command == "graph":
+        try:
+            from prometeu.web.server import servir as servir_web
+
+            servir_web(args.vault, porta=args.porta, abrir_navegador=not args.nao_abrir)
+        except PrometeuError as erro:
+            print(_escape(f"erro: {erro.code}: {erro}"), file=sys.stderr)
+            return erro.exit_code
+        return 0
     if args.command == "mcp":
         try:
             from prometeu.mcp.server import servir

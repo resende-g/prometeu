@@ -494,6 +494,38 @@ GitHub usa o logo oficial; o portfólio usa o ícone do Gabriel. Antes de export
 qualquer ativo, conferir a licença do arquivo Figma (provável CC BY 4.0) e
 registrar a atribuição em `NOTICE`.
 
+> **Histórico.** O trecho acima é a versão de 2026-12-13. Ele previa exportar os
+> ícones do kit com atribuição CC BY 4.0. Foi substituído pela decisão de
+> 2026-12-17 abaixo.
+
+**Decisão de 2026-12-17 (base visual do gate I, decisão do Gabriel).**
+
+- A licença do kit "Minimal Landing Page Design" é **desconhecida**. O kit é
+  só **base e inspiração**. Nenhum ativo (SVG, imagem, ilustração, fonte) é
+  exportado ou copiado dele. Cores e escalas são fatos de design, usados como
+  ponto de partida.
+- Por isso não há atribuição de ativos. O `NOTICE` da raiz registra o kit como
+  base e declara "sem ativos copiados".
+- Ícones: pacote aberto `lucide-react` (ISC), não os ícones do kit. A tabela de
+  ícones acima passa a valer como **mapa de uso** com os nomes do lucide
+  equivalentes, a escolher na implementação. Logo do GitHub: simple-icons (CC0)
+  ou omitido.
+- Estilo: glassmorphism (vidro branco translúcido, desfoque, borda clara,
+  sombra suave, degradê verde de fundo, grafo visível atrás).
+  `prefers-reduced-transparency` e `prefers-reduced-motion` → painéis sólidos e
+  sem animação. Contraste WCAG AA.
+- Fontes: sem CDN. Se precisar de fonte, pacote `@fontsource` (OFL), empacotado.
+- Dependências npm: autorizadas pelo Gabriel para o plano (I3, I4, I8, I9, I12),
+  travadas por `package-lock.json`.
+- Paleta lida no Figma (página Style Guide): primária `#28CB8B`; secundária e
+  texto escuro `#263238`; verdes shade `#43A046`, `#388E3B`, `#237D31`,
+  `#1B5E1F`, `#103E13`; verdes tint `#66BB69`, `#81C784`, `#A5D6A7`, `#C8E6C9`,
+  `#E8F5E9`; aviso `#FBC02D`; erro `#E53835`; sucesso `#2E7D31`; info
+  `#2194F3`; neutros `#4D4D4D`, `#717171`, `#89939E`, `#ABBED1`, `#F5F7FA`,
+  `#FFFFFF`; sombras `#ABBED1` em 2/4/6/8/16 px, opacidade 30–60%.
+- Fonte completa da decisão: `C:/Users/Atlas/r_code/prometeu-tarefas/design-base-kit.md`
+  (fora do repositório).
+
 ## 12. Erros e códigos
 
 Mensagens em português. Os códigos de saída 1–6 existem hoje; 7–9 são novos.
