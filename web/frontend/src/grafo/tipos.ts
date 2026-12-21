@@ -33,6 +33,8 @@ export interface NoGrafo {
   peso: number;
   /** Tags do documento; opcional porque o contrato mínimo da API não as exige. */
   tags?: readonly string[];
+  /** Pasta da nota no vault (POSIX, "" = raiz); null/ausente para entidade sem arquivo. */
+  pasta?: string | null;
 }
 
 export interface ArestaGrafo {
@@ -66,3 +68,21 @@ export const FILTROS_VAZIOS: Filtros = {
   tag: null,
   busca: "",
 };
+
+// Formato de /api/mapa (MapaVault de ConsultasGrafo, gate J).
+export interface MapaVault {
+  pastas: readonly { pasta: string; notas: number }[];
+  total_pastas: number;
+  documentos: readonly {
+    id: string;
+    titulo: string;
+    caminho: string | null;
+    grau: number;
+    peso: number;
+  }[];
+  entidades: Readonly<Record<string, readonly { id: string; titulo: string; documentos: number }[]>>;
+  tags: readonly { id: string; tag: string; documentos: number }[];
+  nos_por_tipo: Readonly<Record<string, number>>;
+  arquivos: number;
+  geracao: number;
+}

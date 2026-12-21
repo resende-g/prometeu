@@ -33,6 +33,13 @@
   --accent-on: #000000;
   --focus-ring: #ec2024;
 
+  /* Universo (tela inicial): fumaça, brasa e centelha do céu; só gráficos, o texto usa
+     --text e --text-muted. Mesmas cores da arte-mestra. */
+  --ceu-fumaca: #3a1416;
+  --ceu-brasa: #ec2024;
+  --ceu-centelha: #e8915a;
+  --ceu-estrela: #ebd5b3;
+
   /* Estados: nunca só a cor, sempre com ícone e texto */
   --danger: #ff5a55;
   --warning: #f0b45e;
@@ -59,5 +66,6 @@
   --space-4: 24px;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --font-titulo: Impact, Haettenschweiler, "Arial Narrow Bold", "Roboto Condensed", "Helvetica Neue", sans-serif;
 }

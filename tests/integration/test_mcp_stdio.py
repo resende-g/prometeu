@@ -400,6 +400,7 @@ _FERRAMENTAS_LEITURA = {
     "listar_entidades",
     "listar_tags",
     "estatisticas",
+    "mapa",
 }
 
 
@@ -505,7 +506,9 @@ def test_cliente_real_chama_cada_uma(tmp_path: Path) -> None:
     assert cam["passos"] and "proxima_pagina" in cam
     assert ents["itens"] and "proxima_pagina" in ents
     assert any(t["tag"] == "rotulo" for t in tags["itens"])
-    assert stats["arquivos"] == 3
+    # 3 notas do usuário e as 2 notas de entidade da norma citada (lei e art. 5), criadas
+    # mesmo num vault sem ``prometeu/`` desde o gate J
+    assert stats["arquivos"] == 5
     # recusa: sem --permitir-ingestao a ferramenta está desabilitada
     assert resultados[6][0] is True and ingerir["codigo"] == "MCP_INGEST_DISABLED"
 

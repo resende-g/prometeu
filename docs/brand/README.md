@@ -37,9 +37,11 @@ Os dois scripts são determinísticos (rodar duas vezes dá os mesmos bytes), n�
 | [`assets/prometeu-capa.jpg`](assets/prometeu-capa.jpg) | A arte inteira, para o topo do README | `gerar_ativos_raster.py`, 2026-12-21 | em uso no README |
 | [`assets/prometeu-retrato.jpg`](assets/prometeu-retrato.jpg) | Só o retrato na chapa de aço | `gerar_ativos_raster.py`, 2026-12-21 | em uso (web e desktop) |
 | [`assets/prometeu-logotipo.png`](assets/prometeu-logotipo.png) | Logotipo PRO/ME/TEU, osso sobre transparente | `gerar_ativos_raster.py`, 2026-12-21 | em uso (web e desktop) |
-| [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg) | A chama vermelha sobre a chapa de aço, para ícone e favicon | `gerar_svgs_readme.py`, 2026-12-21 | em uso (favicon web); teste em 16 e 32 px pendente |
+| [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg) | A chama vermelha sobre a chapa de aço, marca em tamanhos pequenos | `gerar_svgs_readme.py`, 2026-12-21 | disponível; o favicon passou a ser o ícone do aplicativo |
 | [`assets/readme-arquitetura.svg`](assets/readme-arquitetura.svg) | Diagrama da arquitetura com o estado de cada parte | `gerar_svgs_readme.py`, 2026-12-21 | em uso no README |
-| `apps/desktop/src-tauri/icons/icon.png` | Ícone do app desktop: a cabeça em chamas, 512 × 512 | `gerar_ativos_raster.py`, 2026-12-21 | em uso |
+| [`assets/icone-fonte.webp`](assets/icone-fonte.webp) | Ícone do aplicativo: recorte da arte (retrato, cabelo em chamas, chama vermelha), fornecido pelo Gabriel | Imagem do Gabriel, 2026-12-21 | em uso: favicon, ícones da web, do desktop e do instalador do Windows |
+
+Os tamanhos do ícone (`web/frontend/public/` e `apps/desktop/src-tauri/icons/`, inclusive `icon.ico`) saem de [`gerar_icones.py`](gerar_icones.py), que recorta um quadrado de `assets/icone-fonte.webp` e redimensiona. Para trocar o ícone, substitua essa imagem e rode `python docs/brand/gerar_icones.py`.
 
 O logotipo é um recorte em bitmap da arte, não um vetor. Para tamanhos muito grandes (impressão, banner), gere um recorte maior da arte-mestra em vez de ampliar o PNG.
 

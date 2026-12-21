@@ -47,7 +47,9 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, notas de entidade, consultas | Concluído no gate G, nesta branch; aguarda merge do PR #18 |
 | `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (G13, PR #18, aguarda merge) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
-| Interface web | Grafo navegável em `127.0.0.1` | Funciona (gate I, 0.3.0); aguarda PR |
+| Interface web | Tela Universo (céu de notas) e grafo navegável em `127.0.0.1` | Funciona (gates I e J); Universo aguarda PR |
+| Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Feito no gate J; aguarda PR |
+| `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Feito no gate J; aguarda PR |
 | Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
 
 ## Documentação
@@ -98,6 +100,10 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 prometeu --help
 ```
 
+### Aplicativo para Windows
+
+O jeito mais simples de usar no Windows é o instalador `Prometeu-Setup-<versão>.exe`, gerado pelo workflow **app-windows** (aba Actions, artefato `Prometeu-Setup-Windows`). Ele instala o Prometeu só para o seu usuário, com o ícone no Menu Iniciar, um Python próprio e a interface numa janela, sem terminal. Na primeira vez, pede a pasta do vault. Detalhes em [apps/windows/README.md](apps/windows/README.md).
+
 ### Ingerir documentos no vault
 
 `prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num vault do Obsidian já existente, com frontmatter de proveniência (hash, formato, origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado, sem rede.
@@ -105,6 +111,31 @@ prometeu --help
 ```sh
 prometeu ingest livro.epub relatorio.docx artigo.pdf --vault ~/brain
 prometeu ingest pasta_com_documentos --vault ~/brain
+```
+
+Cada nota nova vai para a pasta do assunto, `prometeu/documentos/<assunto>/` (por exemplo `Locação` ou `Direito do consumidor`). O assunto é decidido sem IA, pelas normas que o documento cita e por palavras-chave de cada área. Documento sem assunto claro fica em `prometeu/documentos/`, e `--sem-assunto` desliga a organização. Você pode criar ou ampliar áreas em `.prometeu/assuntos.toml`:
+
+```toml
+[[assunto]]
+nome = "Condomínio"
+palavras = ["condomínio", "síndico", "assembleia"]
+normas = ["lei-4591-1964"]
+```
+
+Para não montar as áreas do zero, peça um rascunho tirado do seu próprio vault. O comando lê só o índice (rode `prometeu index` antes) e propõe uma área para cada tag e cada pasta sua com duas ou mais notas, com as normas que elas citam em comum. Também aponta quais áreas embutidas aparecem no vault e quais normas citadas nenhuma área cobre:
+
+```sh
+prometeu assuntos sugerir --vault ~/brain
+prometeu assuntos sugerir --vault ~/brain --escrever
+```
+
+Com `--escrever`, o rascunho vai também para `.prometeu/assuntos.sugeridos.toml`; revise e renomeie para `assuntos.toml` para usar. O `assuntos.toml` em uso nunca é alterado.
+
+Uma nota que já existe fica onde está, mesmo que você a tenha movido de pasta. Para organizar as notas que já estavam soltas em `prometeu/documentos/`, veja o plano e depois aplique:
+
+```sh
+prometeu organizar --vault ~/brain
+prometeu organizar --vault ~/brain --aplicar
 ```
 
 Uma pasta é lida sem recursão. Reingerir o mesmo arquivo não muda nada. Nota cuja parte gerada foi editada à mão não é sobrescrita (`VAULT_NOTE_EDITED`); o texto abaixo da linha-sentinela e as chaves do frontmatter que você acrescentou são preservados. PDF digitalizado, EPUB com DRM e DOCX corrompido são recusados com código de erro.
@@ -188,6 +219,28 @@ mcp_servers:
 
 Depois, rode `hermes chat` e peça para usar as ferramentas do Prometeu.
 
+#### Mapa: por onde o agente começa
+
+A primeira ferramenta que o agente deve chamar é `mapa`: numa resposta só, ela diz em que pasta cada tipo de nota mora, quais documentos concentram as ligações (com o caminho do arquivo, pronto para abrir), as entidades e tags de topo e qual ferramenta usar em seguida. Em vez de listar pastas e abrir notas uma a uma, o agente parte do mapa direto para `buscar`, `vizinhanca` ou `ler_nota`.
+
+### Integrar com o que já está na máquina
+
+O Prometeu complementa o Obsidian e os agentes que você já usa. `prometeu integrar` mostra o que encontrou (Obsidian, Claude Code, Claude Desktop, Hermes, Codex e `~/.agents`), sem rede e sem executar nada, com o comando para ligar o MCP em cada um:
+
+```sh
+prometeu integrar --vault ~/brain
+```
+
+Com `--instalar-skills`, copia para os agentes encontrados a skill `prometeu` (como navegar o vault pelo `mapa`) e as skills do Obsidian incorporadas de [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) (`obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli` e `defuddle`, licença MIT). Uma skill de mesmo nome que não tenha sido instalada pelo Prometeu é mantida; a configuração MCP dos clientes nunca é editada.
+
+```sh
+prometeu integrar --instalar-skills
+```
+
+### Universo: o céu do seu conhecimento
+
+`prometeu graph serve --vault ~/brain` abre a tela inicial Universo: cada nota é uma estrela, as órbitas agrupam por tipo de nota ou por pasta do vault e, ao passar o mouse numa estrela, as ligações acendem. `/` leva à busca; clique numa estrela para ver as ligações e ler a nota. Com `prometeu index --watch` rodando, o céu indica "Ao vivo". Design em [docs/design/universo.md](docs/design/universo.md).
+
 ### Converter PDF em EPUB
 
 Conversão de PDF textual simples, em uma coluna, pelos modelos físico e semântico. Inspeção e extração em subprocessos supervisionados; parágrafos reflowable, continuidade conservadora entre páginas, headings H1/H2/H3, capítulos e sumário hierárquico. A limpeza remove margens recorrentes e paginação simples ou decorada sequenciada, desfaz hifenização ASCII corroborada e aplica NFC somente ao texto dos runs semânticos. O EPUB 3 passa por validação interna antes da publicação atômica.
@@ -252,6 +305,9 @@ Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Não h�
 A identidade visual parte de uma arte-mestra fornecida pelo mantenedor ([`docs/brand/fonte/prometeu-arte.png`](docs/brand/fonte/prometeu-arte.png)): um homem negro em gravura sobre uma chapa de aço escovado, com o cabelo em chamas cor de osso, uma chama vermelha e o logotipo **PRO / ME / TEU** em grafite escorrido. A paleta sai dela: preto, aço, osso e brasa. Regras em [docs/brand/README.md](docs/brand/README.md); o herói está em [docs/brand/CHARACTER_SPECIFICATION.md](docs/brand/CHARACTER_SPECIFICATION.md).
 
 Os ativos são gerados por dois scripts, de forma determinística e sem rede: [`gerar_ativos_raster.py`](docs/brand/gerar_ativos_raster.py) recorta da arte a capa, o retrato, o logotipo e o ícone do desktop (Pillow, que já vem com o pdfplumber), e [`gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py) desenha o diagrama da arquitetura e a marca (só biblioteca padrão). As animações param com `prefers-reduced-motion`. Para gerar de novo, na raiz:
+
+O ícone do aplicativo é um recorte da mesma arte, fornecido pelo autor ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)); os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
+
 
 ```sh
 python docs/brand/gerar_ativos_raster.py

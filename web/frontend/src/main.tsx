@@ -6,6 +6,7 @@ import "./styles/tokens.css";
 import "./styles/chapa.css";
 import "./styles/grafo.css";
 import "./styles/paginas.css";
+import "./styles/universo.css";
 
 const raiz = document.getElementById("raiz");
 if (!raiz) throw new Error("elemento #raiz ausente");

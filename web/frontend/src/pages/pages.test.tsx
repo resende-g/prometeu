@@ -29,7 +29,7 @@ describe("Navegação SPA", () => {
   });
 });
 
-describe("Início", () => {
+describe("Início (Universo)", () => {
   it("carregando", () => {
     expect(html(<Inicio estado={{ tipo: "carregando" }} />)).toContain("Carregando");
   });
@@ -39,29 +39,17 @@ describe("Início", () => {
     expect(m).toContain('role="alert"');
   });
   it("vazio orienta a enviar um documento", () => {
-    const m = html(
-      <Inicio
-        estado={{
-          tipo: "pronto",
-          dados: { nos_por_tipo: {}, arestas_por_tipo: {}, arquivos: 0 },
-        }}
-      />,
-    );
+    const vazio = { ...GRAFO_EXEMPLO, nos: [], arestas: [], total_nos: 0, total_arestas: 0 };
+    const m = html(<Inicio estado={{ tipo: "pronto", dados: vazio }} />);
     expect(m).toContain("Nenhum documento");
     expect(m).toContain('href="/upload"');
   });
-  it("com dados mostra contagens", () => {
-    const m = html(
-      <Inicio
-        estado={{
-          tipo: "pronto",
-          dados: { nos_por_tipo: { documento: 3, norma: 2 }, arestas_por_tipo: {}, arquivos: 3 },
-        }}
-      />,
-    );
-    expect(m).toContain("documento");
-    expect(m).toContain(">3<");
-    expect(m).toContain('href="/conhecimento"');
+  it("com dados mostra o céu, as órbitas e as contagens", () => {
+    const m = html(<Inicio estado={{ tipo: "pronto", dados: GRAFO_EXEMPLO }} />);
+    expect(m).toContain("Prometeu");
+    expect(m).toContain("12 notas em");
+    expect(m).toContain("Documentos");
+    expect(m).toContain("Cada nota, uma estrela.");
   });
 });
 

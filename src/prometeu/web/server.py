@@ -51,6 +51,7 @@ _ROTAS_LEITURA = {
     "/api/grafo": "grafo",
     "/api/buscar": "buscar",
     "/api/estatisticas": "estatisticas",
+    "/api/mapa": "mapa",
 }
 _TIPOS = {
     ".html": "text/html; charset=utf-8",

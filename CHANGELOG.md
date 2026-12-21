@@ -2,6 +2,22 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [Não lançado] — Gate J: Universo, mapa para agentes e integração
+
+Design em [`docs/design/universo.md`](docs/design/universo.md).
+
+### Adicionado
+- J1: mapa do vault (`ConsultasGrafo.mapa`): pastas com o número de notas, documentos centrais com o caminho do arquivo, entidades e tags de topo. Ferramenta MCP `mapa`, somente leitura, sugerida como primeira chamada do agente e com um roteiro de navegação; rota `/api/mapa`; `pasta` de cada nó no `/api/grafo`.
+- J2: skills `obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli` e `defuddle` de obsidianmd/obsidian-skills (MIT, sem alteração) e skill `prometeu`, empacotadas no wheel. Comando `prometeu integrar`: detecta Obsidian, Claude Code, Claude Desktop, Hermes, Codex e `~/.agents` sem rede, mostra como ligar o MCP em cada um e, com `--instalar-skills`, copia as skills sem sobrescrever as que não forem do Prometeu.
+- J6: documentos organizados por assunto em `prometeu/documentos/<assunto>/`, decididos sem IA pelas normas citadas (mesmo extrator do grafo) e por palavras-chave de 18 áreas do direito; áreas do usuário em `.prometeu/assuntos.toml` (aviso `SUBJECT_RULES_INVALID` se o arquivo for recusado); `--sem-assunto` no `ingest`; nota existente fica onde está; `prometeu organizar [--aplicar]` move as notas antigas sem nunca sobrescrever.
+- J7: `prometeu assuntos sugerir [--escrever]`: rascunho de `assuntos.toml` tirado do próprio vault (tags e pastas do usuário com duas ou mais notas, normas citadas por pelo menos metade delas), com as áreas embutidas presentes e as normas sem área em comentário; só lê o índice e nunca altera o `assuntos.toml`.
+- J8: aplicativo do Windows instalável: `Prometeu-Setup-<versão>.exe` (Inno Setup, só para o usuário, sem administrador) com o ícone do Prometeu, Python 3.13 oficial embutido e a interface numa janela própria (`python -m prometeu.app`, pywebview/WebView2). Pede a pasta do vault na primeira vez, indexa, observa as mudanças e abre o Universo; atalho "trocar o vault" e `prometeu.cmd` para o MCP. Montado por `apps/windows/montar.ps1` no workflow `app-windows`.
+- J3: tela inicial Universo: céu com uma estrela por nota, órbitas por tipo ou pasta, núcleo em esfera armilar, feixes de fogo nas ligações, busca com `/`, painel da estrela com leitura da nota, ajustes salvos e passeio quando ninguém mexe.
+
+### Alterado
+- Ícone do aplicativo: imagem fornecida pelo Gabriel (`docs/brand/assets/icone-fonte.webp`, recorte da arte-mestra), em favicon e ícones da interface web, nos ícones do desktop (Tauri) e no instalador do Windows, gerados por `docs/brand/gerar_icones.py`; `gerar_ativos_raster.py` deixa de gravar o ícone do desktop.
+- A tela inicial (que mostrava o retrato) passa a ser o Universo, na identidade da arte-mestra (fundo preto, osso, brasa e aço; painéis `.chapa`); navegação renomeada para "Universo" e "Grafo".
+
 ## [Não lançado] — 2026-12-21 — Nova identidade visual
 
 Por decisão do mantenedor, o projeto adota a identidade de uma arte-mestra fornecida por ele (`docs/brand/fonte/prometeu-arte.png`): retrato em gravura sobre chapa de aço escovado, cabelo em chamas cor de osso, chama vermelha e o logotipo PRO/ME/TEU em grafite escorrido.

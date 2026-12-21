@@ -790,3 +790,28 @@ def test_attachments_come_after_the_note_and_an_unchanged_note_restores_missing_
     with pytest.raises(VaultConflictError) as caught:
         publish_document(layout, _note(document=_document_with_image()), staging)
     assert caught.value.code == "VAULT_ID_COLLISION" and target.read_bytes() == b"outra imagem"
+
+
+def test_windows_read_during_a_concurrent_replace_retries_then_locks(layout, monkeypatch):
+    # No Windows, abrir a nota no instante em que outra publicação a troca dá PermissionError
+    # (arquivo com exclusão pendente). A leitura recua e tenta de novo, como a troca; se o
+    # arquivo continua preso, o erro é o código estável, nunca um PermissionError cru.
+    publish_document(layout, _note(version="0.1.0"), None)
+    original = publish_module._Pinned._open
+    falhas = {"restantes": 2}
+
+    def ocupado(self, name, flags, mode=0o644):
+        if falhas["restantes"] > 0:
+            falhas["restantes"] -= 1
+            raise PermissionError(errno.EACCES, "exclusão pendente")
+        return original(self, name, flags, mode)
+
+    monkeypatch.setattr(publish_module, "_WINDOWS", True)
+    monkeypatch.setattr(publish_module._Pinned, "_open", ocupado)
+    monkeypatch.setattr(publish_module.time, "sleep", lambda _: None)
+    assert publish_document(layout, _note(version="0.2.0"), None).status is PublishStatus.UPDATED
+
+    falhas["restantes"] = 10_000
+    with pytest.raises(VaultConflictError) as caught:
+        publish_document(layout, _note(version="0.3.0"), None)
+    assert caught.value.code == "VAULT_NOTE_LOCKED"

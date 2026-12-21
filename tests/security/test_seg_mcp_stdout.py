@@ -36,6 +36,7 @@ _FERRAMENTAS = {
     "listar_entidades",
     "listar_tags",
     "estatisticas",
+    "mapa",
 }
 _RAIZ_MCP = Path(__file__).resolve().parents[2] / "src" / "prometeu" / "mcp"
 

@@ -1,4 +1,4 @@
-"""API de leitura do app web (I6): /api/grafo, /api/no, /api/buscar, /api/estatisticas."""
+"""API de leitura do app web (I6, J): grafo, nó, busca, estatísticas e mapa."""
 
 import sys
 from pathlib import Path
@@ -134,3 +134,22 @@ def test_validar_nome_anexo_recusa(nome: str) -> None:
     with pytest.raises(InputError) as erro:
         validar_nome_anexo("doc" if nome != ".." else "..", nome)
     assert erro.value.code == "WEB_REQUEST_INVALID"
+
+
+def test_api_mapa(tmp_path: Path) -> None:
+    with servidor_web(tmp_path, indexar=True) as servidor:
+        mapa = requisitar(servidor, "GET", "/api/mapa?documentos=3")
+        ruim = requisitar(servidor, "GET", "/api/mapa?documentos=zero")
+        desconhecido = requisitar(servidor, "GET", "/api/mapa?outro=1")
+        sem_token = requisitar(servidor, "GET", "/api/mapa", token=False)
+        grafo = requisitar(servidor, "GET", "/api/grafo?tipos=documento")
+
+    assert mapa.status == 200
+    corpo = mapa.json()
+    assert {"pastas", "documentos", "entidades", "tags", "nos_por_tipo", "geracao"} <= set(corpo)
+    assert 0 < len(corpo["documentos"]) <= 3
+    assert all(d["caminho"].endswith(".md") for d in corpo["documentos"])
+    assert (ruim.status, ruim.json()["codigo"]) == (400, "QUERY_INVALID")
+    assert desconhecido.status == 400
+    assert sem_token.status == 401
+    assert all(n["pasta"] is not None for n in grafo.json()["nos"])

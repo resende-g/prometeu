@@ -11,6 +11,7 @@ Porta de entrada curta. O plano detalhado, tarefa por tarefa e com o teste que f
 | G | Grafo determinístico: SQLite + FTS5, regras, indexador, consultas, `prometeu index` | Feito no PR #18, aguardando merge: G0–G14 (G0–G10 e G12 já estavam na `main`) |
 | H | Servidor MCP somente leitura (stdio) | Concluído em 2026-12-16; na `main` (PR #21) |
 | I | Interface web local (`127.0.0.1`), grafo navegável | Concluído em 2026-12-17 na branch `feat/interface-grafo`; aguarda PR e merge |
+| J | Universo: tela inicial em céu, mapa do vault para agentes, skills do Obsidian, `prometeu integrar` e subpastas por assunto | J1–J3, J6 e J7 feitos em 2026-12-21 na branch `claude/tender-pascal-r3qxwe`; aguarda PR |
 
 Os gates F, G, H e I fechados formam a versão **0.3.0** (decisão do Gabriel, 2026-12-17; plano, §6). O código já está em 0.3.0; a tag só sai depois do merge na `main`.
 
@@ -45,6 +46,19 @@ App local servido pelo próprio Prometeu em `127.0.0.1`, com token, sem CORS e s
 - [x] I1–I14 concluídas (kit Figma só como base, sem ativos copiados; 60 fps com 10 mil nós)
 
 **Conclusão:** app completo do wireframe abre em `127.0.0.1` sem nenhuma requisição externa verificada (`test_web_e2e.py` e Playwright); job `web` de front no CI; zero `xfail` do gate I. Cumprida localmente; o CI hospedado roda no PR.
+
+## Gate J — Universo e integração
+
+Design em [`docs/design/universo.md`](docs/design/universo.md).
+
+- [x] J1 mapa do vault (`mapa` no MCP, `/api/mapa`, pasta por nó)
+- [x] J2 skills do Obsidian e do Prometeu, `prometeu integrar`
+- [x] J3 tela inicial Universo e identidade escura
+- [ ] J4 smoke test manual no Obsidian e nos clientes MCP; CI hospedado
+- [ ] J5 (proposta) `.base` e `.canvas` gerados do mapa
+- [x] J6 subpastas por assunto na ingestão e `prometeu organizar`
+- [x] J7 `prometeu assuntos sugerir`: áreas tiradas das tags, pastas e normas do vault
+- [ ] J8 aplicativo do Windows instalável (código e workflow feitos; falta conferir o instalador numa máquina Windows)
 
 ## Fora do escopo
 

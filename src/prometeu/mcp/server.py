@@ -76,6 +76,15 @@ def criar_servidor(
         )
 
     @servidor.tool(
+        name="mapa",
+        description=_descricao("mapa"),
+        annotations=somente_leitura,
+        structured_output=False,
+    )
+    def mapa(limite: int = 12, entidades: int = 5) -> CallToolResult:
+        return _resultado("mapa", {"limite": limite, "entidades": entidades})
+
+    @servidor.tool(
         name="buscar",
         description=_descricao("buscar"),
         annotations=somente_leitura,

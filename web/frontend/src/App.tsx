@@ -1,14 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { capturarToken, requisitar } from "./api/cliente";
 import { Navegacao } from "./components/Navegacao";
-import type { RespostaGrafo } from "./grafo/tipos";
+import type { NotaLida } from "./components/Universo";
+import type { MapaVault, RespostaGrafo } from "./grafo/tipos";
 import { mensagemDeErro, useApi } from "./hooks/useApi";
 import { useRota } from "./hooks/useRota";
 import { ConectarIA } from "./pages/ConectarIA";
 import { Configuracoes, type ConfigServidor } from "./pages/Configuracoes";
 import { Conhecimento } from "./pages/Conhecimento";
 import { ErroAuth } from "./pages/ErroAuth";
-import { Inicio, type Resumo } from "./pages/Inicio";
+import { Inicio } from "./pages/Inicio";
 import { Termos } from "./pages/Termos";
 import { Upload, type EstadoUpload } from "./pages/Upload";
 import { navegar } from "./rotas";
@@ -26,9 +27,26 @@ function lerTransparencia(): boolean {
 // O token vem do fragmento da URL e precisa estar em memória antes do primeiro GET.
 capturarToken();
 
-function PaginaInicio() {
+async function lerNota(id: string): Promise<NotaLida> {
+  const nota = (await requisitar(`/api/no/${encodeURIComponent(id)}`)) as {
+    titulo: string;
+    texto: string;
+  };
+  return { titulo: nota.titulo, texto: nota.texto };
+}
+
+function PaginaInicio({ aoVivo }: { aoVivo: boolean }) {
   const negar = useCallback(() => navegar("erro-auth"), []);
-  return <Inicio estado={useApi<Resumo>("/api/estatisticas", negar)} />;
+  const grafo = useApi<RespostaGrafo>("/api/grafo", negar);
+  const mapa = useApi<MapaVault>("/api/mapa", negar);
+  return (
+    <Inicio
+      estado={grafo}
+      mapa={mapa.tipo === "pronto" ? mapa.dados : null}
+      aoVivo={aoVivo}
+      lerNota={lerNota}
+    />
+  );
 }
 
 function PaginaConhecimento() {
@@ -82,6 +100,10 @@ export default function App() {
     document.documentElement.dataset.reduzirTransparencia = String(reduzir);
   }, [reduzir]);
 
+  useEffect(() => {
+    document.documentElement.dataset.rota = rota;
+  }, [rota]);
+
   const alternar = (valor: boolean) => {
     setReduzir(valor);
     try {
@@ -95,7 +117,9 @@ export default function App() {
     <>
       <Navegacao atual={rota} />
       <main>
-        {rota === "inicio" && <PaginaInicio />}
+        {rota === "inicio" && (
+          <PaginaInicio aoVivo={config.tipo === "pronto" && config.dados.watch} />
+        )}
         {rota === "conhecimento" && <PaginaConhecimento />}
         {rota === "upload" && <PaginaUpload />}
         {rota === "conectar-ia" && <ConectarIA />}

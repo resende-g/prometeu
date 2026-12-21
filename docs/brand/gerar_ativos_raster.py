@@ -12,7 +12,6 @@ Saída:
 - docs/brand/assets/prometeu-retrato.jpg: só o retrato na chapa de aço;
 - docs/brand/assets/prometeu-logotipo.png: o logotipo cor de osso sobre fundo transparente;
 - versões menores do retrato e do logotipo para a interface web e o desktop;
-- apps/desktop/src-tauri/icons/icon.png: ícone do app desktop (a cabeça em chamas, 512 × 512).
 
 Não edite as saídas à mão: mude este script ou a arte-mestra e gere de novo.
 """
@@ -27,7 +26,6 @@ RAIZ = pathlib.Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "docs/brand/fonte/prometeu-arte.png"
 SAIDA = RAIZ / "docs/brand/assets"
 COPIAS = [RAIZ / "web/frontend/src/assets", RAIZ / "apps/desktop/src/assets"]
-ICONE_DESKTOP = RAIZ / "apps/desktop/src-tauri/icons/icon.png"
 
 # Osso (DESIGN_TOKENS.md §1): a cor do logotipo na arte.
 OSSO = (0xEB, 0xD5, 0xB3)
@@ -91,7 +89,7 @@ def main() -> None:
         logo_ui.save(pasta / "prometeu-logotipo.png", optimize=True)
         jpeg(retrato_ui, pasta / "prometeu-retrato.jpg", 82)
 
-    icone(arte).save(ICONE_DESKTOP, optimize=True)
+    # O ícone do desktop e da web sai de gerar_icones.py (imagem do Gabriel, gate J).
 
     gerados = sorted(p.name for p in SAIDA.iterdir() if p.suffix in {".jpg", ".png"})
     print("ok:", ", ".join(gerados))

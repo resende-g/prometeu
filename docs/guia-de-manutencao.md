@@ -314,7 +314,17 @@ Códigos novos da ingestão (`NEW_ERROR_CODES` e `NEW_WARNING_CODES` em
   `INPUT_EXTENSION_MISMATCH`, `LINK_DROPPED`, `IMAGE_UNSUPPORTED`,
   `VAULT_BACKUP_SAVED`, `INDEX_LIMIT`, `INDEX_NOTE_SKIPPED`, `INDEX_FILE_CHANGED`,
   `INDEX_ID_DUPLICATE`, `LINK_TARGET_AMBIGUOUS`, `INDEX_ENTITY_NOTE_EDITED`,
-  `INDEX_ENTITY_ORPHAN`.
+  `INDEX_ENTITY_ORPHAN`, `SUBJECT_RULES_INVALID`.
+
+Assuntos (`application/assuntos.py`, gate J): a ingestão põe a nota nova em
+`prometeu/documentos/<assunto>/` quando as normas citadas e as palavras-chave de uma área
+passam do limiar; senão ela fica em `prometeu/documentos/`. Nota que já existe fica onde está
+(`VaultLayout.find_document`). `SUBJECT_RULES_INVALID` avisa que `.prometeu/assuntos.toml`
+foi recusado (TOML inválido, chave desconhecida, nome que não serve de pasta, link ou mais de
+64 KiB) e que valem só as áreas embutidas. `prometeu organizar` move as notas já ingeridas
+de `prometeu/documentos/` para as subpastas, só com `--aplicar`. `prometeu assuntos sugerir`
+(`application/sugerir_assuntos.py`) monta um rascunho de `assuntos.toml` a partir do índice;
+o teste garante que o rascunho passa por `ler_regras` sem edição.
 
 Indexador do grafo (`graph/indexer.py`; escreve em `.prometeu/` e, no passo 8, só nas notas
 de entidade): os avisos acima saem

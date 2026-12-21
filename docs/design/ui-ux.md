@@ -678,6 +678,10 @@ html.reduced-transparency .glass {
 
 ---
 
+### 8.6 Tela Universo (2026-12-21)
+
+A pedido do Gabriel (interface semelhante à referência de céu escuro), a rota `/` deixa de ser a tabela de contagens e vira a tela Universo, descrita em [`universo.md`](universo.md). Ela segue a identidade da arte-mestra ([`docs/brand/UI_GUIDELINES.md`](../brand/UI_GUIDELINES.md)): fundo preto, osso, brasa e aço, painéis `.chapa`, com os tokens `--ceu-*` para o céu.
+
 ## 9. Desempenho com 10⁴–10⁵ nós
 
 ### 9.1 Orçamento proposto

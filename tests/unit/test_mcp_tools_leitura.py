@@ -16,6 +16,7 @@ ESPERADAS = {
     "listar_entidades",
     "listar_tags",
     "estatisticas",
+    "mapa",
 }
 
 

@@ -14,3 +14,13 @@ ser adicionado sem verificação prévia.
 Os ícones virão do pacote aberto lucide-react (licença ISC), que será instalado
 pelo npm e travado em web/frontend/package-lock.json quando o I3 for feito.
 A licença ISC é distribuída junto com o pacote instalado.
+
+Skills do Obsidian (gate J)
+
+As pastas src/prometeu/skills/obsidian/obsidian-markdown, obsidian-bases,
+json-canvas, obsidian-cli e defuddle são cópias sem alteração de
+https://github.com/obsidianmd/obsidian-skills (commit
+43d0e1faa2c671b07264cfd5e2406d6f5745eba5), Copyright (c) 2026 Steph Ango
+(@kepano), distribuídas sob a licença MIT, cujo texto está em
+src/prometeu/skills/obsidian/LICENSE. "Obsidian" é marca dos seus titulares;
+o Prometeu não é afiliado ao Obsidian.

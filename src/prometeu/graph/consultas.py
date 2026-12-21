@@ -71,7 +71,7 @@ import time
 import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Final, Generic, Protocol, TypeVar, runtime_checkable
 
@@ -80,14 +80,20 @@ from prometeu.graph.cursor import codificar_cursor, decodificar_cursor, hash_con
 from prometeu.graph.limites import (
     LIMITE_BUSCA_PADRAO,
     LIMITE_LISTA_PADRAO,
+    LIMITE_MAPA_DOCUMENTOS_PADRAO,
     LIMITE_NOS_GRAFO_PADRAO,
     LIMITE_VIZINHANCA_PADRAO,
     MAX_CANDIDATOS_RELACIONADOS,
     MAX_CONSULTA_CARACTERES,
     MAX_LIMITE_BUSCA,
     MAX_LIMITE_LISTA,
+    MAX_MAPA_DOCUMENTOS,
+    MAX_MAPA_ENTIDADES,
+    MAX_MAPA_PASTAS,
+    MAX_MAPA_TAGS,
     MAX_NOS_GRAFO,
     MAX_NOS_VIZINHANCA,
+    MAX_PERFIL_LINHAS,
     MAX_SALTOS_CAMINHO,
     MAX_SALTOS_VIZINHANCA,
     MAX_TERMOS_CONSULTA,
@@ -113,10 +119,14 @@ __all__ = [
     "FiltroGrafo",
     "IndiceInfo",
     "ListaRelacionados",
+    "MapaVault",
+    "MarcoMapa",
     "NoSubgrafo",
     "Pagina",
     "PaginaNota",
     "Passo",
+    "PastaMapa",
+    "PerfilVault",
     "Relacionado",
     "ResultadoBusca",
     "ResumoEntidade",
@@ -358,6 +368,49 @@ _SQL_VERSAO_PROMETEU: Final = "SELECT valor FROM meta WHERE chave = 'prometeu_ve
 _SQL_NOS_POR_TIPO: Final = "SELECT tipo, COUNT(*) FROM nos GROUP BY tipo ORDER BY tipo"
 _SQL_ARESTAS_POR_TIPO: Final = "SELECT tipo, COUNT(*) FROM arestas GROUP BY tipo ORDER BY tipo"
 _SQL_ARQUIVOS: Final = "SELECT COUNT(*) FROM arquivos"
+
+# --- mapa do vault (gate J) ----------------------------------------------------------------------
+# Pasta = o caminho até a última barra (``rtrim`` com o conjunto de caracteres do nome tira o
+# nome do arquivo); a raiz do vault fica ``''``. Ordem: mais notas primeiro, depois a pasta.
+_SQL_MAPA_PASTAS: Final = (
+    "SELECT rtrim(rtrim(caminho, replace(caminho, '/', '')), '/') AS pasta, COUNT(*) AS notas "
+    "FROM arquivos GROUP BY pasta ORDER BY notas DESC, pasta LIMIT ?1"
+)
+_SQL_MAPA_TOTAL_PASTAS: Final = (
+    "SELECT COUNT(DISTINCT rtrim(rtrim(caminho, replace(caminho, '/', '')), '/')) FROM arquivos"
+)
+# Documentos centrais: grau e peso pelas sinapses incidentes, cada lado pelo seu índice
+# (chave primária para a origem, ``sinapses_destino`` para o destino).
+_SQL_MAPA_DOCUMENTOS: Final = (
+    "SELECT id, titulo, caminho, grau, peso FROM ("
+    "SELECT n.id AS id, n.titulo AS titulo, a.caminho AS caminho, "
+    "(SELECT COUNT(*) FROM sinapses AS s WHERE s.origem = n.id) "
+    "+ (SELECT COUNT(*) FROM sinapses AS s WHERE s.destino = n.id) AS grau, "
+    "(SELECT COALESCE(SUM(s.ocorrencias), 0) FROM sinapses AS s WHERE s.origem = n.id) "
+    "+ (SELECT COALESCE(SUM(s.ocorrencias), 0) FROM sinapses AS s WHERE s.destino = n.id) AS peso "
+    "FROM nos AS n LEFT JOIN arquivos AS a ON a.id = n.arquivo_id "
+    "WHERE n.tipo = 'documento') ORDER BY peso DESC, grau DESC, id LIMIT ?1"
+)
+# Perfil do vault para sugerir assuntos (gate J, J7): três listas cruas, agregadas em Python.
+_SQL_PERFIL_DOCUMENTOS: Final = (
+    "SELECT n.id, a.caminho FROM nos AS n JOIN arquivos AS a ON a.id = n.arquivo_id "
+    "WHERE n.tipo = 'documento' ORDER BY n.id LIMIT ?1"
+)
+_SQL_PERFIL_CITACOES: Final = (
+    "SELECT s.origem, s.destino FROM sinapses AS s JOIN nos AS d ON d.id = s.destino "
+    "WHERE s.tipo = 'cita' AND d.tipo = 'norma' ORDER BY s.origem, s.destino LIMIT ?1"
+)
+_SQL_PERFIL_TAGS: Final = (
+    "SELECT s.origem, t.titulo FROM sinapses AS s JOIN nos AS t ON t.id = s.destino "
+    "WHERE s.tipo = 'marcado_com' AND t.tipo = 'tag' ORDER BY s.origem, t.titulo LIMIT ?1"
+)
+_SQL_PERFIL_NORMAS: Final = (
+    "SELECT id, titulo FROM nos WHERE tipo = 'norma' AND id IN (SELECT value FROM json_each(?1))"
+)
+_SQL_PASTAS_DOS_NOS: Final = (
+    "SELECT n.id, a.caminho FROM nos AS n JOIN arquivos AS a ON a.id = n.arquivo_id "
+    "WHERE n.id IN (SELECT value FROM json_each(?1))"
+)
 _SQL_AVISOS: Final = (
     "SELECT codigo, SUM(contagem) FROM diagnosticos GROUP BY codigo ORDER BY codigo"
 )
@@ -404,6 +457,7 @@ class NoSubgrafo:
     distancia: int  # do nó central; 0 no subgrafo global
     grau: int  # sinapses incidentes
     peso: int  # soma das ocorrências das sinapses incidentes
+    pasta: str | None = None  # pasta da nota no vault (POSIX, ``''`` = raiz); None sem arquivo
 
 
 @dataclass(frozen=True, slots=True)
@@ -514,6 +568,52 @@ class Estatisticas:
 
 
 @dataclass(frozen=True, slots=True)
+class PastaMapa:
+    pasta: str  # caminho POSIX relativo ao vault; ``''`` é a raiz
+    notas: int
+
+
+@dataclass(frozen=True, slots=True)
+class MarcoMapa:
+    """Documento central do mapa: onde ele está e quão ligado é."""
+
+    id: str
+    titulo: str
+    caminho: str | None  # caminho da nota no vault, pronto para abrir sem busca
+    grau: int
+    peso: int
+
+
+@dataclass(frozen=True, slots=True)
+class MapaVault:
+    """Orientação de uma chamada só: onde está cada coisa no vault e por onde começar."""
+
+    pastas: tuple[PastaMapa, ...]
+    total_pastas: int
+    documentos: tuple[MarcoMapa, ...]
+    entidades: Mapping[str, tuple[ResumoEntidade, ...]]
+    tags: tuple[ResumoTag, ...]
+    nos_por_tipo: Mapping[str, int]
+    arquivos: int
+    geracao: int
+
+
+@dataclass(frozen=True, slots=True)
+class PerfilVault:
+    """Matéria-prima para sugerir assuntos: quem é cada documento, o que cita e como é marcado.
+
+    ``citacoes`` e ``tags`` são por documento (id agregado); ``normas`` dá o título de cada
+    norma citada, já no id base (``norma-lei-8078-1990``, sem artigo).
+    """
+
+    caminhos: Mapping[str, str]
+    citacoes: Mapping[str, frozenset[str]]
+    tags: Mapping[str, frozenset[str]]
+    normas: Mapping[str, str]
+    truncado: bool
+
+
+@dataclass(frozen=True, slots=True)
 class FiltroGrafo:
     tipos: frozenset[TipoNo] = frozenset()
     tipos_aresta: frozenset[TipoAresta] = frozenset()
@@ -570,6 +670,10 @@ class ConsultasGrafo(Protocol):
     ) -> Pagina[ResumoTag]: ...
 
     def estatisticas(self) -> Estatisticas: ...
+
+    def mapa(
+        self, *, documentos: int = LIMITE_MAPA_DOCUMENTOS_PADRAO, entidades: int = 5
+    ) -> MapaVault: ...
 
     def subgrafo(
         self, filtro: FiltroGrafo, *, limite_nos: int = LIMITE_NOS_GRAFO_PADRAO
@@ -923,6 +1027,36 @@ def _expandir(
             if depois_da_chave >= parar_apos:
                 break
     return _Expansao(distancia, sorted((d, i) for i, d in distancia.items()), corte)
+
+
+_NORMA_BASE: Final = re.compile(r"norma-(?:constituicao-1988|[a-z]+(?:-[a-z]+)*-\d+-\d{4})")
+
+
+def _norma_base(id_no: str) -> str | None:
+    """``norma-lei-13709-2018-art-7-paragrafo-1`` → ``norma-lei-13709-2018``."""
+    achado = _NORMA_BASE.match(id_no)
+    return None if achado is None else achado.group(0)
+
+
+def _pasta_de(caminho: object) -> str:
+    texto = _como_texto(caminho)
+    corte = texto.rfind("/")
+    return "" if corte < 0 else _limpar_linha(texto[:corte], MAX_TITULO)
+
+
+def _com_pastas(ex: "_Execucao", sub: Subgrafo) -> Subgrafo:
+    """Preenche ``pasta`` de cada nó com arquivo (uma consulta para a página toda)."""
+    if not sub.nos:
+        return sub
+    caminhos = dict(
+        ex.c.execute(_SQL_PASTAS_DOS_NOS, (_json_de(n.id for n in sub.nos),)).fetchall()
+    )
+    if not caminhos:
+        return sub
+    nos = tuple(
+        n if n.id not in caminhos else replace(n, pasta=_pasta_de(caminhos[n.id])) for n in sub.nos
+    )
+    return replace(sub, nos=nos)
 
 
 def _nos_por_id(ex: _Execucao, ids: Sequence[str]) -> dict[str, tuple[str, str]]:
@@ -1564,6 +1698,97 @@ class ConsultasSQLite:
                 ),
             )
 
+    def mapa(
+        self, *, documentos: int = LIMITE_MAPA_DOCUMENTOS_PADRAO, entidades: int = 5
+    ) -> MapaVault:
+        """Mapa do vault: pastas, documentos centrais com caminho, entidades e tags de topo.
+
+        É a primeira chamada de um agente: em vez de varrer o vault, ele sabe de saída em que
+        pasta cada tipo de nota mora, quais documentos concentram as ligações (com o caminho do
+        arquivo) e quais entidades e tags servem de porta de entrada para ``buscar`` e
+        ``vizinhanca``.
+        """
+        n_docs = _validar_limite(documentos, MAX_MAPA_DOCUMENTOS)
+        n_ent = _validar_inteiro(
+            entidades,
+            0,
+            MAX_MAPA_ENTIDADES,
+            f"O número de entidades por tipo deve ir de 0 a {MAX_MAPA_ENTIDADES}.",
+        )
+        with self._consulta() as ex:
+            ex.checar()
+            pastas = tuple(
+                PastaMapa(_limpar_linha(p, MAX_TITULO), int(n))
+                for p, n in ex.c.execute(_SQL_MAPA_PASTAS, (MAX_MAPA_PASTAS,)).fetchall()
+            )
+            total_pastas = int(ex.c.execute(_SQL_MAPA_TOTAL_PASTAS).fetchone()[0])
+            ex.checar()
+            marcos = tuple(
+                MarcoMapa(
+                    i,
+                    _limpar_linha(t, MAX_TITULO),
+                    None if c is None else _limpar_linha(c, MAX_TITULO),
+                    int(g),
+                    int(p),
+                )
+                for i, t, c, g, p in ex.c.execute(_SQL_MAPA_DOCUMENTOS, (n_docs,)).fetchall()
+            )
+            ex.checar()
+            nos_por_tipo = {t: int(n) for t, n in ex.c.execute(_SQL_NOS_POR_TIPO).fetchall()}
+            arquivos = int(ex.c.execute(_SQL_ARQUIVOS).fetchone()[0])
+            geracao = ex.geracao
+        por_tipo: dict[str, tuple[ResumoEntidade, ...]] = {}
+        if n_ent > 0:
+            for tipo in sorted(_TIPOS_ENTIDADE_LISTAVEIS, key=lambda t: t.value):
+                if nos_por_tipo.get(tipo.value, 0) == 0:
+                    continue
+                por_tipo[tipo.value] = self.listar_entidades(tipo, limite=n_ent).itens
+        tags = self.listar_tags(limite=MAX_MAPA_TAGS).itens if nos_por_tipo.get("tag") else ()
+        return MapaVault(
+            pastas=pastas,
+            total_pastas=total_pastas,
+            documentos=marcos,
+            entidades=por_tipo,
+            tags=tags,
+            nos_por_tipo=nos_por_tipo,
+            arquivos=arquivos,
+            geracao=geracao,
+        )
+
+    def perfil(self) -> PerfilVault:
+        """Documentos (com caminho), normas que cada um cita e tags de cada um; tetos fixos."""
+        with self._consulta() as ex:
+            ex.checar()
+            docs = ex.c.execute(_SQL_PERFIL_DOCUMENTOS, (MAX_PERFIL_LINHAS + 1,)).fetchall()
+            ex.checar()
+            cita = ex.c.execute(_SQL_PERFIL_CITACOES, (MAX_PERFIL_LINHAS + 1,)).fetchall()
+            ex.checar()
+            marcas = ex.c.execute(_SQL_PERFIL_TAGS, (MAX_PERFIL_LINHAS + 1,)).fetchall()
+            truncado = any(len(x) > MAX_PERFIL_LINHAS for x in (docs, cita, marcas))
+            citacoes: dict[str, set[str]] = {}
+            for origem, destino in cita[:MAX_PERFIL_LINHAS]:
+                base = _norma_base(_como_texto(destino))
+                if base is not None:
+                    citacoes.setdefault(id_agregado(_como_texto(origem)), set()).add(base)
+            tags: dict[str, set[str]] = {}
+            for origem, titulo in marcas[:MAX_PERFIL_LINHAS]:
+                tags.setdefault(id_agregado(_como_texto(origem)), set()).add(
+                    _limpar_linha(titulo, MAX_TITULO)
+                )
+            todas = sorted({n for ns in citacoes.values() for n in ns})
+            ex.checar()
+            titulos = {
+                _como_texto(i): _limpar_linha(t, MAX_TITULO)
+                for i, t in ex.c.execute(_SQL_PERFIL_NORMAS, (_json_de(todas),)).fetchall()
+            }
+        return PerfilVault(
+            caminhos={_como_texto(i): _como_texto(c) for i, c in docs[:MAX_PERFIL_LINHAS]},
+            citacoes={k: frozenset(v) for k, v in citacoes.items()},
+            tags={k: frozenset(v) for k, v in tags.items()},
+            normas={n: titulos.get(n, n.removeprefix("norma-")) for n in todas},
+            truncado=truncado,
+        )
+
     def subgrafo(
         self, filtro: FiltroGrafo, *, limite_nos: int = LIMITE_NOS_GRAFO_PADRAO
     ) -> Subgrafo:
@@ -1585,11 +1810,13 @@ class ConsultasSQLite:
         with self._consulta() as ex:
             universo = None if tag is None else _universo_da_tag(ex, tag)
             if foco is None:
-                return self._subgrafo_global(ex, tipos, tipos_aresta, universo, minimo, maximo)
-            _no_ou_erro(ex, foco)
-            return self._subgrafo_com_foco(
-                ex, foco, saltos, tipos, tipos_aresta, universo, minimo, maximo
-            )
+                sub = self._subgrafo_global(ex, tipos, tipos_aresta, universo, minimo, maximo)
+            else:
+                _no_ou_erro(ex, foco)
+                sub = self._subgrafo_com_foco(
+                    ex, foco, saltos, tipos, tipos_aresta, universo, minimo, maximo
+                )
+            return _com_pastas(ex, sub)
 
     @staticmethod
     def _ocorrencias_minimas_do_filtro(valor: object) -> int:

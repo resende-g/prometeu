@@ -20,7 +20,7 @@ mcp = ["mcp==2.3.0"]
 prometeu = "prometeu.cli:main"
 
 [tool.setuptools.package-data]
-prometeu = ["web/static/**"]
+prometeu = ["web/static/**", "skills/**"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
