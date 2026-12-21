@@ -52,11 +52,18 @@ class Movimento:
     estado: EstadoMovimento
 
 
-def _eh_documento(dados: bytes) -> bool:
+def _texto(dados: bytes) -> str | None:
+    """UTF-8 com BOM opcional e quebras CRLF (nota salva no Windows) viram LF."""
     try:
-        texto = dados.decode("utf-8")
+        return dados.decode("utf-8-sig").replace("\r\n", "\n")
+    except UnicodeDecodeError:
+        return None
+
+
+def _eh_documento(texto: str) -> bool:
+    try:
         cabecalho = frontmatter.parse_tolerant(texto)
-    except (UnicodeDecodeError, PrometeuError, ValueError):
+    except (PrometeuError, ValueError):
         return False
     return cabecalho.data.get("tipo") == "documento" and "prometeu" in cabecalho.data
 
@@ -129,9 +136,10 @@ def organizar(
     movimentos: list[Movimento] = []
     for nome in _soltas(base):
         dados = _ler(base / nome)
-        if dados is None or not _eh_documento(dados):
+        texto = None if dados is None else _texto(dados)
+        if texto is None or not _eh_documento(texto):
             continue
-        assunto = classificar(dados.decode("utf-8"), areas).assunto
+        assunto = classificar(texto, areas).assunto
         if assunto is None:
             continue
         origem = PurePosixPath(ROOT_FOLDER, DOCUMENTS_FOLDER, nome)

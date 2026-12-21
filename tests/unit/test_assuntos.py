@@ -261,3 +261,13 @@ def test_cli_organizar(layout: VaultLayout, capsys: pytest.CaptureFixture[str]) 
     saida = capsys.readouterr().out
     assert "MOVIDO" in saida and "1 movida(s)" in saida
     assert main(["organizar", "--vault", str(layout.root / "nao-existe")]) == 2
+
+
+def test_organizar_aceita_nota_em_crlf_e_com_bom(layout: VaultLayout) -> None:
+    # Nota salva no Windows (CRLF) ou com BOM continua sendo do Prometeu.
+    solta = _solta(layout, "consumo.pdf", CONSUMIDOR)
+    solta.write_bytes(b"\xef\xbb\xbf" + solta.read_bytes().replace(b"\n", b"\r\n"))
+    feito, _ = organizar(layout.root, aplicar=True)
+    assert [(m.assunto, m.estado) for m in feito] == [
+        ("Direito do consumidor", EstadoMovimento.MOVIDO)
+    ]
