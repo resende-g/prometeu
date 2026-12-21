@@ -64,6 +64,7 @@ _MARKER = "\n" + SENTINEL + "\n"
 _BINARY = getattr(os, "O_BINARY", 0)
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _NONBLOCK = getattr(os, "O_NONBLOCK", 0)
+_WINDOWS = sys.platform == "win32"
 _REPLACE_ATTEMPTS = 8
 _REPLACE_DELAY = 0.016  # dobra a cada tentativa: 7 esperas somam ~2 s
 _ATTEMPTS = 2
@@ -215,6 +216,23 @@ class _Pinned:
         info = self.lstat(name)
         return info is not None and not info.st_mode & stat.S_IWRITE
 
+    def _open_with_retry(self, name: str) -> int:
+        """No Windows, abrir a nota enquanto outra publicação (ou o Obsidian) a troca dá
+        ``PermissionError`` por alguns milissegundos (exclusão pendente): recua como
+        ``_replace_with_retry``, ~2 s; se continua presa, ``VAULT_NOTE_LOCKED``."""
+        for attempt in range(_REPLACE_ATTEMPTS):
+            try:
+                return self._open(name, os.O_RDONLY | _NONBLOCK)
+            except PermissionError as error:
+                if not _WINDOWS:
+                    raise
+                if attempt == _REPLACE_ATTEMPTS - 1:
+                    raise _conflict(
+                        _LOCKED, "A nota está aberta em outro programa; feche-a e tente de novo."
+                    ) from error
+                time.sleep(_REPLACE_DELAY * 2**attempt)
+        raise AssertionError("inalcançável: a última tentativa devolve ou levanta")
+
     def _open_regular(self, name: str) -> int | None:
         """Descritor do arquivo regular ``name`` ou ``None`` se não existe."""
         info = self.lstat(name)
@@ -227,7 +245,7 @@ class _Pinned:
                 "O destino no vault não é um arquivo regular (é uma pasta ou outro tipo)."
             )
         try:
-            fd = self._open(name, os.O_RDONLY | _NONBLOCK)
+            fd = self._open_with_retry(name)
         except FileNotFoundError:
             return None
         except OSError as error:
