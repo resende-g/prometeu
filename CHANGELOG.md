@@ -14,6 +14,7 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - J3: tela inicial Universo: céu com uma estrela por nota, órbitas por tipo ou pasta, núcleo em esfera armilar, feixes de fogo nas ligações, busca com `/`, painel da estrela com leitura da nota, ajustes salvos e passeio quando ninguém mexe.
 
 ### Alterado
+- Ícone do aplicativo: imagem fornecida pelo Gabriel (`docs/brand/assets/icone-fonte.webp`), em favicon e ícones da interface web e nos ícones do desktop (Tauri), gerados por `docs/brand/gerar_icones.py`.
 - Interface web na identidade escura do Prometeu (preto, grafite, osso, prata e brasa), com contraste AA conferido nos testes; navegação renomeada para "Universo" e "Grafo".
 
 ## [0.3.0] — 2026-12-17 — Gates F, G, H e I: grafo, MCP e interface web

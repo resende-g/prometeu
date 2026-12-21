@@ -17,6 +17,9 @@ Esta pasta reúne a documentação normativa da identidade visual do Prometeu: p
 | [`assets/readme-hero.svg`](assets/readme-hero.svg) | Capa do README: herói, balança em chamas, grafo e logotipo | `gerar_svgs_readme.py`, 2026-12-15 | em uso no README; aprovação visual final pendente |
 | [`assets/readme-arquitetura.svg`](assets/readme-arquitetura.svg) | Diagrama da arquitetura com estado de cada parte | `gerar_svgs_readme.py`, 2026-12-15 | em uso no README |
 | [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg) | Só a balança em chamas, para ícone e tamanhos pequenos | `gerar_svgs_readme.py`, 2026-12-15 | rascunho |
+| [`assets/icone-fonte.webp`](assets/icone-fonte.webp) | Ícone do aplicativo: retrato com o cabelo em chamas claras e o cigarro com chama vermelha | Imagem fornecida pelo Gabriel em 2026-12-21; não desenhada por código | em uso: interface web (favicon) e desktop |
+
+Os tamanhos do ícone (`web/frontend/public/` e `apps/desktop/src-tauri/icons/`) saem de [`gerar_icones.py`](gerar_icones.py), que recorta um quadrado da fonte e redimensiona (usa o Pillow, que já vem com o `pdfplumber`). Para trocar o ícone, substitua `assets/icone-fonte.webp` e rode `python docs/brand/gerar_icones.py`.
 
 Para gerar de novo, na raiz do repositório:
 

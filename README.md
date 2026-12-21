@@ -300,6 +300,8 @@ Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Não h�
 
 A identidade visual do Prometeu é da mesma família do d-BMO: os mesmos tokens de cor (preto, grafite, off-white, prata e vermelho), logotipo em blocos e imagens desenhadas por código, **sem IA**. O herói é um homem negro, digno e sereno, que caminha com uma balança da justiça equilibrada, com chamas vermelhas num prato e chamas pretas no outro; a especificação está em [docs/brand/CHARACTER_SPECIFICATION.md](docs/brand/CHARACTER_SPECIFICATION.md).
 
+O ícone do aplicativo é uma imagem fornecida pelo autor ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)), não desenhada por código; os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
+
 As imagens deste README são geradas por [`docs/brand/gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py), só com a biblioteca padrão, sem rede e de forma determinística. As animações param com `prefers-reduced-motion`. Para gerar de novo, na raiz:
 
 ```sh
