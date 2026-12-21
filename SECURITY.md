@@ -100,6 +100,29 @@ assinatura e revisão de avisos transitivos para distribuição ficam pendentes;
 Cargo.lock está versionado. Linux/Windows não foram validados nesta sessão.
 
 
+## Gate J: escrita fora do vault e rede, só por clique
+
+Duas exceções às fronteiras acima, ambas pedidas pelo mantenedor e disparadas **somente por um
+clique** na interface web local (que já exige token e confere `Host` e `Origin`):
+
+- **Conectar com IA** (`POST /api/integracoes/<cliente>`, `application/conectar_ia.py`):
+  registra o servidor MCP `prometeu` em Claude Code, Claude Desktop, Codex ou Hermes. A lista de
+  clientes e de arquivos é fechada (nenhum caminho vem da requisição). Com o programa do cliente
+  no `PATH`, usa a linha de comando dele (`claude mcp add`, `codex mcp add`), sem shell e com
+  prazo. Sem ele, edita só a entrada `prometeu` do arquivo fixo de configuração: copia o
+  original para `<arquivo>.prometeu-<data>.bak`, grava num temporário ao lado e troca com
+  `os.replace`; arquivo que é link simbólico, inválido, fora de UTF-8 ou maior que 4 MiB é
+  recusado sem nenhuma escrita. O comando registrado é o Python do próprio Prometeu.
+  Instalar as skills (`POST /api/integracoes/skills`) só escreve em
+  `<pasta de skills do agente>/<skill>/` e nunca sobrescreve skill que não seja do Prometeu.
+- **Procurar atualizações** (`POST /api/atualizacoes`, `application/atualizacoes.py`): uma
+  requisição HTTPS à API pública do GitHub (`api.github.com/repos/resende-g/prometeu/releases`),
+  com `User-Agent` genérico, prazo de 8 s e teto de 1 MiB. Não envia nada do vault nem do
+  computador; o link devolvido só é usado se for de `https://github.com/`.
+
+Fora desses dois cliques, `convert`, `ingest`, `index`, `mcp serve` e `graph serve` continuam
+sem rede e sem escrever fora do vault.
+
 ## Ingestão (PDF, EPUB, DOCX) e vault
 
 Desde a 0.2.0 o `prometeu ingest` lê PDF, EPUB e DOCX hostis e publica notas Markdown

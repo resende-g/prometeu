@@ -1,3 +1,4 @@
+/* global URL, process, document, console */
 // Extrai os ícones de docs/brand/fonte/icones.svg (folha fornecida pelo Gabriel em 2026-12-21)
 // para src/components/iconesKit.ts. Cada forma é medida no navegador (getBBox) e vai para a
 // célula 24 × 24 da grade da folha; a cor #717171 vira currentColor.

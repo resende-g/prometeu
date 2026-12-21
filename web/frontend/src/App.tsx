@@ -13,6 +13,7 @@ import { Inicio } from "./pages/Inicio";
 import { Termos } from "./pages/Termos";
 import { Upload, type EstadoUpload } from "./pages/Upload";
 import { navegar } from "./rotas";
+import { EVENTO_ATUALIZAR, avisarAtualizacao } from "./universo/estado";
 
 const CHAVE_TRANSPARENCIA = "prometeu.reduzirTransparencia";
 
@@ -37,8 +38,15 @@ async function lerNota(id: string): Promise<NotaLida> {
 
 function PaginaInicio({ aoVivo }: { aoVivo: boolean }) {
   const negar = useCallback(() => navegar("erro-auth"), []);
-  const grafo = useApi<RespostaGrafo>("/api/grafo", negar);
-  const mapa = useApi<MapaVault>("/api/mapa", negar);
+  // Documento novo (painel de envio): o cosmos busca o grafo e o mapa de novo, sem recarregar.
+  const [versao, setVersao] = useState(0);
+  useEffect(() => {
+    const atualizar = () => setVersao((v) => v + 1);
+    window.addEventListener(EVENTO_ATUALIZAR, atualizar);
+    return () => window.removeEventListener(EVENTO_ATUALIZAR, atualizar);
+  }, []);
+  const grafo = useApi<RespostaGrafo>("/api/grafo", negar, versao);
+  const mapa = useApi<MapaVault>("/api/mapa", negar, versao);
   return (
     <Inicio
       estado={grafo}
@@ -66,27 +74,32 @@ async function acompanhar(id: string): Promise<EstadoUpload> {
   return { tipo: "erro", mensagem: "A ingestão demorou demais." };
 }
 
+/** Envia o arquivo, acompanha a ingestão e, se der certo, avisa o cosmos para se atualizar. */
+async function enviarArquivo(arquivo: File): Promise<EstadoUpload> {
+  try {
+    const { id } = (await requisitar("/api/upload", {
+      metodo: "POST",
+      corpo: arquivo,
+      cabecalhos: {
+        "Content-Type": "application/octet-stream",
+        "X-Prometeu-Nome": encodeURIComponent(arquivo.name),
+      },
+    })) as { id: string };
+    const estado = await acompanhar(id);
+    if (estado.tipo === "concluida") avisarAtualizacao();
+    return estado;
+  } catch (erro) {
+    return { tipo: "erro", mensagem: mensagemDeErro(erro) };
+  }
+}
+
 function PaginaUpload() {
   const config = useApi<ConfigServidor>("/api/config");
   const [estado, setEstado] = useState<EstadoUpload>({ tipo: "ocioso" });
   const limite = config.tipo === "pronto" ? config.dados.limite_upload_bytes : 50 * 1024 * 1024;
   const enviar = (arquivo: File) => {
     setEstado({ tipo: "enviando" });
-    void (async () => {
-      try {
-        const { id } = (await requisitar("/api/upload", {
-          metodo: "POST",
-          corpo: arquivo,
-          cabecalhos: {
-            "Content-Type": "application/octet-stream",
-            "X-Prometeu-Nome": encodeURIComponent(arquivo.name),
-          },
-        })) as { id: string };
-        setEstado(await acompanhar(id));
-      } catch (erro) {
-        setEstado({ tipo: "erro", mensagem: mensagemDeErro(erro) });
-      }
-    })();
+    void enviarArquivo(arquivo).then(setEstado);
   };
   return <Upload limiteBytes={limite} estado={estado} aoEscolher={enviar} />;
 }
@@ -115,7 +128,14 @@ export default function App() {
 
   return (
     <>
-      <Navegacao atual={rota} />
+      <Navegacao
+        atual={rota}
+        enviar={enviarArquivo}
+        limiteBytes={config.tipo === "pronto" ? config.dados.limite_upload_bytes : undefined}
+        servidor={config.tipo === "pronto" ? { vault: config.dados.vault, versao: config.dados.versao } : null}
+        reduzirTransparencia={reduzir}
+        aoAlternarTransparencia={alternar}
+      />
       <main>
         {rota === "inicio" && (
           <PaginaInicio aoVivo={config.tipo === "pronto" && config.dados.watch} />

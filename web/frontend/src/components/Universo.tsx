@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent }
 import type { MapaVault, RespostaGrafo } from "../grafo/tipos";
 import { ROTULO_TIPO } from "../grafo/modelo";
 import {
-  type Agrupamento,
   type Projecao,
   buscarEstrelas,
   estrelaEm,
@@ -10,56 +9,18 @@ import {
   maisLigadas,
   montarCena,
 } from "../universo/cena";
-import { pintarFundo, pintarQuadro } from "../universo/desenho";
+import { pintarFundo, pintarQuadro, pintarQuadroNeural } from "../universo/desenho";
+import { useAjustes } from "../universo/estado";
+import { avancarMolas, type Deslocamento } from "../universo/mola";
+import { gerarCerebro, geometriaNeural, posicoesNeurais } from "../universo/neural";
 import { Icone } from "./Icone";
 import { PainelMarkdown } from "./PainelMarkdown";
 
-export type Passeio = "desligado" | "1" | "5";
-
-export interface AjustesCeu {
-  agrupamento: Agrupamento;
-  nomesOrbitas: boolean;
-  nomesEstrelas: boolean;
-  girar: boolean;
-  passeio: Passeio;
-}
-
-export const AJUSTES_PADRAO: AjustesCeu = {
-  agrupamento: "tipo",
-  nomesOrbitas: true,
-  nomesEstrelas: true,
-  girar: true,
-  passeio: "desligado",
-};
-
-const CHAVE_AJUSTES = "prometeu.ceu";
 const ROTULOS_FIXOS = 10;
 const PASSO_PASSEIO_MS = 6000;
-
-export function lerAjustes(armazenamento: Pick<Storage, "getItem"> | null): AjustesCeu {
-  try {
-    const bruto = armazenamento?.getItem(CHAVE_AJUSTES);
-    if (!bruto) return AJUSTES_PADRAO;
-    const dados = JSON.parse(bruto) as Partial<AjustesCeu>;
-    return {
-      agrupamento: dados.agrupamento === "pasta" ? "pasta" : "tipo",
-      nomesOrbitas: dados.nomesOrbitas !== false,
-      nomesEstrelas: dados.nomesEstrelas !== false,
-      girar: dados.girar !== false,
-      passeio: dados.passeio === "1" || dados.passeio === "5" ? dados.passeio : "desligado",
-    };
-  } catch {
-    return AJUSTES_PADRAO;
-  }
-}
-
-function armazenamento(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
+/** Abaixo disto, soltar o mouse conta como clique (seleciona); acima, foi um arrasto. */
+const LIMIAR_ARRASTO_PX = 4;
+const POEIRA_DO_CEREBRO = gerarCerebro();
 
 function movimentoReduzido(): boolean {
   return typeof window.matchMedia === "function" &&
@@ -95,17 +56,22 @@ function plural(n: number, um: string, varios: string): string {
 }
 
 export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = contextoPadrao }: Props) {
-  const [ajustes, setAjustes] = useState<AjustesCeu>(() => lerAjustes(armazenamento()));
+  const ajustes = useAjustes();
   const [busca, setBusca] = useState("");
   const [hover, setHover] = useState<string | null>(null);
   const [passeioId, setPasseioId] = useState<string | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
-  const [painelAberto, setPainelAberto] = useState(false);
+  const [arrastando, setArrastando] = useState(false);
   const [nota, setNota] = useState<NotaLida | "lendo" | "erro" | null>(null);
   const [hora, setHora] = useState(() => formatarHora(new Date()));
 
   const cena = useMemo(() => montarCena(dados, ajustes.agrupamento), [dados, ajustes.agrupamento]);
   const achadas = useMemo(() => buscarEstrelas(cena, busca), [cena, busca]);
+  const neurais = useMemo(() => posicoesNeurais(cena), [cena]);
+  const ocultas = useMemo(() => {
+    const tipos = new Set(ajustes.tiposOcultos);
+    return new Set(cena.estrelas.filter((e) => tipos.has(e.tipo)).map((e) => e.id));
+  }, [cena, ajustes.tiposOcultos]);
   const rotulos = useMemo(
     () => new Set(ajustes.nomesEstrelas ? maisLigadas(cena, ROTULOS_FIXOS).map((e) => e.id) : []),
     [cena, ajustes.nomesEstrelas],
@@ -121,23 +87,15 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
   const busca$ = useRef<HTMLInputElement>(null);
   const posicoes = useRef<Map<string, Projecao>>(new Map());
   const ultimoToque = useRef(0);
+  // Arrasto: a nota segurada segue o mouse; ao soltar, volta ao lugar com mola.
+  const molas = useRef(new Map<string, Deslocamento>());
+  const segurada = useRef<{ id: string; inicioX: number; inicioY: number; base: Projecao; moveu: boolean } | null>(null);
   const destaque = useMemo(() => new Set(achadas.map((e) => e.id)), [achadas]);
-  const quadro = useRef({ ativo, selecionado, destaque, rotulos, ajustes });
+  const quadro = useRef({ ativo, selecionado, destaque, rotulos, ajustes, ocultas });
   // O laço de desenho lê o estado mais recente por ref, sem recriar o requestAnimationFrame.
   useEffect(() => {
-    quadro.current = { ativo, selecionado, destaque, rotulos, ajustes };
-  }, [ativo, selecionado, destaque, rotulos, ajustes]);
-
-  const mudarAjustes = (parcial: Partial<AjustesCeu>) =>
-    setAjustes((a) => {
-      const novo = { ...a, ...parcial };
-      try {
-        armazenamento()?.setItem(CHAVE_AJUSTES, JSON.stringify(novo));
-      } catch {
-        /* sem armazenamento: vale só nesta sessão */
-      }
-      return novo;
-    });
+    quadro.current = { ativo, selecionado, destaque, rotulos, ajustes, ocultas };
+  }, [ativo, selecionado, destaque, rotulos, ajustes, ocultas]);
 
   const tocar = useCallback(() => {
     ultimoToque.current = Date.now();
@@ -221,19 +179,31 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
 
     const pintar = (agora: number) => {
       const q = quadro.current;
-      if (q.ajustes.girar && !reduzido) tempo += Math.min(agora - antes, 100) / 1000;
+      const dt = Math.min(agora - antes, 100) / 1000;
+      // Com uma nota segurada o céu para de girar, para ela não fugir do mouse.
+      if (q.ajustes.girar && !reduzido && segurada.current === null) tempo += dt;
       antes = agora;
-      const g = geometria(largura, altura);
-      posicoes.current = pintarQuadro(ctx, fundo, largura, altura, {
+      avancarMolas(molas.current, segurada.current?.id ?? null, dt);
+      const comum = {
         cena,
-        g,
         tempo,
         ativo: q.ativo,
         selecionado: q.selecionado,
         destaque: q.destaque,
         rotulos: q.rotulos,
         nomesOrbitas: q.ajustes.nomesOrbitas,
-      });
+        deslocamentos: molas.current,
+        ocultas: q.ocultas,
+      };
+      posicoes.current =
+        q.ajustes.vista === "neural"
+          ? pintarQuadroNeural(ctx, largura, altura, {
+              ...comum,
+              g: geometriaNeural(largura, altura),
+              poeira: POEIRA_DO_CEREBRO,
+              neurais,
+            })
+          : pintarQuadro(ctx, fundo, largura, altura, { ...comum, g: geometria(largura, altura) });
       const p = q.ativo === null ? undefined : posicoes.current.get(q.ativo);
       if (cartao.current !== null) {
         cartao.current.style.transform =
@@ -251,7 +221,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
       cancelAnimationFrame(quadroId);
       observador?.disconnect();
     };
-  }, [cena, obterContexto]);
+  }, [cena, neurais, obterContexto]);
 
   const ponto = (e: { clientX: number; clientY: number }) => {
     const caixa = canvas.current?.getBoundingClientRect();
@@ -286,18 +256,57 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
         ref={canvas}
         className="universo__ceu"
         role="img"
-        aria-label={`Céu de conhecimento: ${plural(dados.nos.length, "estrela", "estrelas")} em ${plural(cena.orbitas.length, "órbita", "órbitas")}. Use a busca ou a lista de órbitas para navegar.`}
-        style={{ cursor: hover === null ? "default" : "pointer" }}
+        aria-label={`${ajustes.vista === "neural" ? "Cérebro" : "Céu"} de conhecimento: ${plural(dados.nos.length, "estrela", "estrelas")} em ${plural(cena.orbitas.length, "órbita", "órbitas")}. Use a busca ou a lista de órbitas para navegar.`}
+        style={{ cursor: arrastando ? "grabbing" : hover === null ? "default" : "grab" }}
+        onPointerDown={(e) => {
+          tocar();
+          const id = ponto(e);
+          const base = id === null ? undefined : posicoes.current.get(id);
+          if (id === null || base === undefined) return;
+          const atual = molas.current.get(id) ?? { dx: 0, dy: 0, vx: 0, vy: 0 };
+          segurada.current = {
+            id,
+            inicioX: e.clientX,
+            inicioY: e.clientY,
+            base: { x: base.x - atual.dx, y: base.y - atual.dy, z: base.z },
+            moveu: false,
+          };
+          molas.current.set(id, { ...atual, vx: 0, vy: 0 });
+          setArrastando(true);
+          e.currentTarget.setPointerCapture?.(e.pointerId);
+        }}
         onPointerMove={(e) => {
           tocar();
+          const s = segurada.current;
+          if (s !== null) {
+            const caixa = e.currentTarget.getBoundingClientRect();
+            if (Math.hypot(e.clientX - s.inicioX, e.clientY - s.inicioY) > LIMIAR_ARRASTO_PX) {
+              s.moveu = true;
+            }
+            molas.current.set(s.id, {
+              dx: e.clientX - caixa.left - s.base.x,
+              dy: e.clientY - caixa.top - s.base.y,
+              vx: 0,
+              vy: 0,
+            });
+            return;
+          }
           const id = ponto(e);
           if (id !== hover) setHover(id);
         }}
+        onPointerUp={(e) => {
+          const s = segurada.current;
+          segurada.current = null;
+          setArrastando(false);
+          e.currentTarget.releasePointerCapture?.(e.pointerId);
+          if (s === null) selecionar(ponto(e));
+          else if (!s.moveu) selecionar(s.id);
+          // arrastou: ao soltar, a mola leva a nota de volta (avancarMolas, a cada quadro)
+        }}
         onPointerLeave={() => setHover(null)}
-        onClick={(e) => selecionar(ponto(e))}
       />
 
-      <div className="universo__nucleo">
+      <div className={`universo__nucleo${ajustes.vista === "neural" ? " universo__nucleo--neural" : ""}`}>
         <h1 id="t-universo">Prometeu</h1>
         <p>
           {vazio
@@ -405,91 +414,6 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
           )}
         </aside>
       )}
-
-      <aside className={`universo__ajustes chapa${painelAberto ? " universo__ajustes--aberto" : ""}`} aria-label="Ajustes do céu">
-        <button
-          type="button"
-          className="universo__alternar"
-          aria-expanded={painelAberto}
-          aria-controls="universo-ajustes"
-          onClick={() => setPainelAberto((v) => !v)}
-        >
-          <Icone nome="configuracoes" /> Céu
-        </button>
-        <div id="universo-ajustes" hidden={!painelAberto}>
-          <fieldset>
-            <legend>Agrupar órbitas por</legend>
-            <label>
-              <input
-                type="radio"
-                name="agrupamento"
-                checked={ajustes.agrupamento === "tipo"}
-                onChange={() => mudarAjustes({ agrupamento: "tipo" })}
-              />
-              Tipo de nota
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="agrupamento"
-                checked={ajustes.agrupamento === "pasta"}
-                onChange={() => mudarAjustes({ agrupamento: "pasta" })}
-              />
-              Pasta do vault
-            </label>
-          </fieldset>
-          <fieldset>
-            <legend>Nomes</legend>
-            <label>
-              <input
-                type="checkbox"
-                checked={ajustes.nomesOrbitas}
-                onChange={(e) => mudarAjustes({ nomesOrbitas: e.target.checked })}
-              />
-              Nomes das órbitas
-            </label>
-            <label>
-              <input
-                type="checkbox"
-                checked={ajustes.nomesEstrelas}
-                onChange={(e) => mudarAjustes({ nomesEstrelas: e.target.checked })}
-              />
-              Nomes das notas mais ligadas
-            </label>
-          </fieldset>
-          <fieldset>
-            <legend>Movimento</legend>
-            <label>
-              <input
-                type="checkbox"
-                checked={ajustes.girar}
-                onChange={(e) => mudarAjustes({ girar: e.target.checked })}
-              />
-              Girar o céu
-            </label>
-          </fieldset>
-          <fieldset>
-            <legend>Passeio quando ninguém mexe</legend>
-            {(
-              [
-                ["desligado", "Desligado"],
-                ["1", "Depois de 1 minuto"],
-                ["5", "Depois de 5 minutos"],
-              ] as const
-            ).map(([valor, rotulo]) => (
-              <label key={valor}>
-                <input
-                  type="radio"
-                  name="passeio"
-                  checked={ajustes.passeio === valor}
-                  onChange={() => mudarAjustes({ passeio: valor })}
-                />
-                {rotulo}
-              </label>
-            ))}
-          </fieldset>
-        </div>
-      </aside>
 
       <footer className="universo__rodape">
         <ul className="universo__orbitas" aria-label="Órbitas">

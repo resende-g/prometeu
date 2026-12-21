@@ -2,7 +2,7 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
-## [Não lançado] — Gate J: Universo, mapa para agentes e integração
+## [0.3.1] — 2026-12-21 — Gate J: Universo, mapa para agentes, integração e nova identidade
 
 Design em [`docs/design/universo.md`](docs/design/universo.md).
 
@@ -12,17 +12,22 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - J6: documentos organizados por assunto em `prometeu/documentos/<assunto>/`, decididos sem IA pelas normas citadas (mesmo extrator do grafo) e por palavras-chave de 18 áreas do direito; áreas do usuário em `.prometeu/assuntos.toml` (aviso `SUBJECT_RULES_INVALID` se o arquivo for recusado); `--sem-assunto` no `ingest`; nota existente fica onde está; `prometeu organizar [--aplicar]` move as notas antigas sem nunca sobrescrever.
 - J7: `prometeu assuntos sugerir [--escrever]`: rascunho de `assuntos.toml` tirado do próprio vault (tags e pastas do usuário com duas ou mais notas, normas citadas por pelo menos metade delas), com as áreas embutidas presentes e as normas sem área em comentário; só lê o índice e nunca altera o `assuntos.toml`.
 - J8: aplicativo do Windows instalável: `Prometeu-Setup-<versão>.exe` (Inno Setup, só para o usuário, sem administrador) com o ícone do Prometeu, Python 3.13 oficial embutido e a interface numa janela própria (`python -m prometeu.app`, pywebview/WebView2). Pede a pasta do vault na primeira vez, indexa, observa as mudanças e abre o Universo; atalho "trocar o vault" e `prometeu.cmd` para o MCP. Montado por `apps/windows/montar.ps1` no workflow `app-windows`.
+- J9: Conectar com IA em um clique (Configurações): registra o MCP do Prometeu no Claude Code, Claude Desktop, Codex e Hermes, pelo programa do cliente quando ele está instalado ou pelo arquivo fixo de configuração, com backup `.prometeu-<data>.bak`, escrita atômica e recusa de link simbólico ou arquivo inválido; instalar as skills também é um clique. Rotas `GET /api/integracoes` e `POST /api/integracoes/<cliente>` e `/skills`.
+- J10: Procurar atualizações (Configurações): a única consulta à internet do Prometeu, só no clique (`POST /api/atualizacoes`), à lista de versões pública do GitHub, sem dado do usuário.
+- J11: cabeçalho com painéis por cima do cosmos, em vez de trocar de tela: Universo (vista Universo ou Neural e os ajustes do céu), Grafo (tipos de nota visíveis e o grafo detalhado), envio como ícone em destaque com a descrição na dica e o arquivo solto ali mesmo, e Configurações com Conectar com IA, Atualizações, Aparência, Sobre e Termos em diálogo.
+- J12: vista Neural: as notas desenham um cérebro de pontos (hemisférios com giros, cerebelo e tronco), cada órbita num lobo; nas duas vistas, segurar uma nota com o mouse a move e, ao soltar, ela volta com mola.
+- Ícones da interface tirados da folha fornecida pelo Gabriel (`docs/brand/fonte/icones.svg`), no lugar do lucide.
 - J3: tela inicial Universo: céu com uma estrela por nota, órbitas por tipo ou pasta, núcleo em esfera armilar, feixes de fogo nas ligações, busca com `/`, painel da estrela com leitura da nota, ajustes salvos e passeio quando ninguém mexe.
 
 ### Alterado
 - Ícone do aplicativo: imagem fornecida pelo Gabriel (`docs/brand/assets/icone-fonte.webp`, recorte da arte-mestra), em favicon e ícones da interface web, nos ícones do desktop (Tauri) e no instalador do Windows, gerados por `docs/brand/gerar_icones.py`; `gerar_ativos_raster.py` deixa de gravar o ícone do desktop.
 - A tela inicial (que mostrava o retrato) passa a ser o Universo, na identidade da arte-mestra (fundo preto, osso, brasa e aço; painéis `.chapa`); navegação renomeada para "Universo" e "Grafo".
 
-## [Não lançado] — 2026-12-21 — Nova identidade visual
+### Nova identidade visual (PR #24, incluída na 0.3.1)
 
 Por decisão do mantenedor, o projeto adota a identidade de uma arte-mestra fornecida por ele (`docs/brand/fonte/prometeu-arte.png`): retrato em gravura sobre chapa de aço escovado, cabelo em chamas cor de osso, chama vermelha e o logotipo PRO/ME/TEU em grafite escorrido.
 
-### Alterado
+#### Alterado
 - Paleta nova, medida na arte: tinta `#000000`, carvão `#121110`, aço (`#B5AEA6`, `#8A837B`, `#5F5A54`), osso (`#EBD5B3`, `#F6EAD5`) e brasa (`#EC2024`, `#9C1015`). Contraste conferido em `docs/brand/DESIGN_TOKENS.md` e em `tokens.test.ts`.
 - README: a capa passa a ser a arte (`docs/brand/assets/prometeu-capa.jpg`); o diagrama da arquitetura foi redesenhado (cartões em carvão com faixa de aço, título com escorridos) e mostra os gates F a I como feitos.
 - Interface web: tema escuro; `.glass` virou `.chapa` e `--glass-*` virou `--chapa-*`; cabeçalho com o logotipo, navegação em placas de aço, retrato na página inicial, favicon com a marca, cores dos nós do grafo na paleta (com amostra no filtro) e rótulos em osso.
@@ -30,11 +35,11 @@ Por decisão do mantenedor, o projeto adota a identidade de uma arte-mestra forn
 - Servidor web: serve `.jpg` como `image/jpeg`.
 - `docs/brand/`: diretrizes, tokens, especificação do herói e diretrizes de interface reescritos; `docs/design/ui-ux.md` §8 marcado como substituído.
 
-### Adicionado
+#### Adicionado
 - `docs/brand/gerar_ativos_raster.py`: recorta da arte a capa, o retrato, o logotipo e o ícone do desktop.
 - `docs/brand/gerar_svgs_readme.py`: aço escovado, escorridos e a nova marca (a chama vermelha sobre a chapa de aço).
 
-### Removido
+#### Removido
 - `docs/brand/assets/readme-hero.svg` e o desenho por código do herói com a balança em chamas (continuam no histórico do Git).
 
 ## [0.3.0] — 2026-12-17 — Gates F, G, H e I: grafo, MCP e interface web

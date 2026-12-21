@@ -11,6 +11,7 @@ import {
   projetar,
   velocidade,
 } from "./cena";
+import { type Ponto3, projetarNeural } from "./neural";
 
 // Os mesmos valores de tokens.css (--bg, --bg-elevated, --ceu-*): o canvas não lê variáveis CSS.
 // Paleta da arte-mestra: preto da moldura, carvão, fumaça, brasa, centelha e osso.
@@ -61,6 +62,10 @@ export interface Quadro {
   destaque: ReadonlySet<string>;
   rotulos: ReadonlySet<string>;
   nomesOrbitas: boolean;
+  /** Notas arrastadas (ou voltando na mola): deslocamento em pixels sobre a posição projetada. */
+  deslocamentos?: ReadonlyMap<string, { dx: number; dy: number }>;
+  /** Notas escondidas pelo painel Grafo (tipos ocultos). */
+  ocultas?: ReadonlySet<string>;
 }
 
 // Poeira dos anéis: grãos decorativos (não são notas) que dão corpo de galáxia às órbitas.
@@ -238,6 +243,11 @@ function pintarRotulos(
 }
 
 /** Pinta um quadro e devolve onde cada estrela ficou (para o mouse encontrar). */
+function deslocar(q: Quadro, id: string, p: Projecao): Projecao {
+  const d = q.deslocamentos?.get(id);
+  return d === undefined ? p : { x: p.x + d.dx, y: p.y + d.dy, z: p.z };
+}
+
 export function pintarQuadro(
   ctx: CanvasRenderingContext2D,
   fundo: CanvasImageSource | null,
@@ -250,7 +260,10 @@ export function pintarQuadro(
   else pintarFundo(ctx, largura, altura);
   pintarOrbitas(ctx, q);
   const posicoes = new Map<string, Projecao>();
-  for (const e of q.cena.estrelas) posicoes.set(e.id, projetar(e, q.tempo, q.g));
+  for (const e of q.cena.estrelas) {
+    if (q.ocultas?.has(e.id)) continue;
+    posicoes.set(e.id, deslocar(q, e.id, projetar(e, q.tempo, q.g)));
+  }
   const ordem = [...posicoes].sort((a, b) => a[1].z - b[1].z);
   let nucleo = false;
   for (const [id, p] of ordem) {
@@ -261,6 +274,47 @@ export function pintarQuadro(
     pintarEstrela(ctx, q, id, p);
   }
   if (!nucleo) pintarNucleo(ctx, q);
+  pintarFeixes(ctx, q, posicoes);
+  pintarRotulos(ctx, q, posicoes);
+  return posicoes;
+}
+
+// --- vista Neural -------------------------------------------------------------------------------
+
+export interface QuadroNeural extends Quadro {
+  poeira: readonly Ponto3[];
+  neurais: ReadonlyMap<string, Ponto3>;
+}
+
+/** O cérebro de pontos: poeira em osso pela profundidade, notas por cima, feixes de brasa. */
+export function pintarQuadroNeural(
+  ctx: CanvasRenderingContext2D,
+  largura: number,
+  altura: number,
+  q: QuadroNeural,
+): Map<string, Projecao> {
+  ctx.clearRect(0, 0, largura, altura);
+  ctx.fillStyle = NOITE;
+  ctx.fillRect(0, 0, largura, altura);
+  const halo = ctx.createRadialGradient(q.g.cx, q.g.cy, 0, q.g.cx, q.g.cy, q.g.raio * 1.1);
+  halo.addColorStop(0, rgba(FUMACA, 0.55));
+  halo.addColorStop(1, rgba(FUMACA, 0));
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, largura, altura);
+  for (const ponto of q.poeira) {
+    const p = projetarNeural(ponto, q.tempo, q.g);
+    const perto = (p.z + 1) / 2;
+    ctx.fillStyle = rgba(OSSO, 0.18 + 0.72 * perto * perto);
+    const lado = 0.9 + 1.2 * perto;
+    ctx.fillRect(p.x - lado / 2, p.y - lado / 2, lado, lado);
+  }
+  const posicoes = new Map<string, Projecao>();
+  for (const e of q.cena.estrelas) {
+    const ponto = q.neurais.get(e.id);
+    if (ponto === undefined || q.ocultas?.has(e.id)) continue;
+    posicoes.set(e.id, deslocar(q, e.id, projetarNeural(ponto, q.tempo, q.g)));
+  }
+  for (const [id, p] of [...posicoes].sort((a, b) => a[1].z - b[1].z)) pintarEstrela(ctx, q, id, p);
   pintarFeixes(ctx, q, posicoes);
   pintarRotulos(ctx, q, posicoes);
   return posicoes;

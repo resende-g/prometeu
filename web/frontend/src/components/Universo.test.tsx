@@ -2,9 +2,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GRAFO_EXEMPLO } from "../grafo/exemplo";
-import { AJUSTES_PADRAO, Universo, lerAjustes } from "./Universo";
+import { mudarAjustes, reiniciarAjustes } from "../universo/estado";
+import { Universo } from "./Universo";
 
-afterEach(() => window.localStorage.clear());
+afterEach(() => {
+  window.localStorage.clear();
+  reiniciarAjustes();
+});
 
 describe("Universo", () => {
   it("lista as órbitas, o estado do índice e o lema", () => {
@@ -67,27 +71,17 @@ describe("Universo", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("índice está atualizado");
   });
 
-  it("ajustes do céu abrem, mudam o agrupamento e ficam salvos", async () => {
-    const usuario = userEvent.setup();
+  it("a vista Neural troca o desenho para o cérebro", () => {
+    mudarAjustes({ vista: "neural" });
     render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
-    const alternar = screen.getByRole("button", { name: "Céu" });
-    expect(alternar).toHaveAttribute("aria-expanded", "false");
-    await usuario.click(alternar);
-    await usuario.click(screen.getByRole("radio", { name: "Pasta do vault" }));
-    await usuario.click(screen.getByRole("radio", { name: "Depois de 5 minutos" }));
-    const orbitas = screen.getByRole("list", { name: "Órbitas" });
-    expect(within(orbitas).getByText(/Entidades sem nota/)).toBeInTheDocument();
-    expect(lerAjustes(window.localStorage)).toEqual({
-      ...AJUSTES_PADRAO,
-      agrupamento: "pasta",
-      passeio: "5",
-    });
+    expect(screen.getByRole("img", { name: /^Cérebro de conhecimento/ })).toBeInTheDocument();
   });
 
-  it("ajustes corrompidos voltam ao padrão", () => {
-    expect(lerAjustes({ getItem: () => "{lixo" })).toEqual(AJUSTES_PADRAO);
-    expect(lerAjustes({ getItem: () => '{"agrupamento":"x","passeio":"9"}' })).toEqual(AJUSTES_PADRAO);
-    expect(lerAjustes(null)).toEqual(AJUSTES_PADRAO);
+  it("agrupar por pasta (pelo painel do cabeçalho) muda as órbitas", () => {
+    mudarAjustes({ agrupamento: "pasta" });
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
+    const orbitas = screen.getByRole("list", { name: "Órbitas" });
+    expect(within(orbitas).getByText(/Entidades sem nota/)).toBeInTheDocument();
   });
 
   it("resultado parcial é dito, não escondido", () => {

@@ -19,12 +19,12 @@ const CONFIG = {
   versao: "0.3.0",
 };
 
-describe("Navegação SPA", () => {
-  it("links reais para cada rota, com a atual marcada", () => {
-    const m = html(<Navegacao atual="upload" />);
-    for (const r of Object.values(ROTAS)) {
-      if (r.menu) expect(m).toContain(`href="${r.caminho}"`);
-    }
+describe("Navegação", () => {
+  it("logotipo leva ao início e os botões abrem painéis (sem trocar de tela)", () => {
+    const m = html(<Navegacao atual="inicio" />);
+    expect(m).toContain(`href="${ROTAS.inicio.caminho}"`);
+    expect(m).toContain('aria-expanded="false"');
+    expect(m).toContain('aria-label="Enviar documento"');
     expect(m).toContain('aria-current="page"');
   });
 });
