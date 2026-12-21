@@ -58,6 +58,7 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [ ] J5 (proposta) `.base` e `.canvas` gerados do mapa
 - [x] J6 subpastas por assunto na ingestão e `prometeu organizar`
 - [x] J7 `prometeu assuntos sugerir`: áreas tiradas das tags, pastas e normas do vault
+- [ ] J8 aplicativo do Windows instalável (código e workflow feitos; falta conferir o instalador numa máquina Windows)
 
 ## Fora do escopo
 

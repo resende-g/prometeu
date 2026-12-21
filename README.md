@@ -100,6 +100,10 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 prometeu --help
 ```
 
+### Aplicativo para Windows
+
+O jeito mais simples de usar no Windows é o instalador `Prometeu-Setup-<versão>.exe`, gerado pelo workflow **app-windows** (aba Actions, artefato `Prometeu-Setup-Windows`). Ele instala o Prometeu só para o seu usuário, com o ícone no Menu Iniciar, um Python próprio e a interface numa janela, sem terminal. Na primeira vez, pede a pasta do vault. Detalhes em [apps/windows/README.md](apps/windows/README.md).
+
 ### Ingerir documentos no vault
 
 `prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num vault do Obsidian já existente, com frontmatter de proveniência (hash, formato, origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado, sem rede.

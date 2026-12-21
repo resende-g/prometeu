@@ -1,0 +1,43 @@
+name: app-windows
+# Monta o instalador do Prometeu para Windows (apps/windows/montar.ps1) e o publica como
+# artefato do run. Roda à mão (workflow_dispatch) e quando o app, a interface ou o núcleo mudam.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'apps/windows/**'
+      - 'src/prometeu/**'
+      - 'web/frontend/**'
+      - 'requirements*.lock'
+      - '.github/workflows/app-windows.yml'
+permissions:
+  contents: read
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+      - name: Montar o instalador
+        shell: pwsh
+        run: ./apps/windows/montar.ps1
+      # Fixar por SHA quando o mantenedor conferir a versão (as demais actions são fixadas).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prometeu-Setup-Windows
+          path: build/windows/Prometeu-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 30

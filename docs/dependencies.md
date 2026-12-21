@@ -102,6 +102,25 @@ local opcional, não incorporada nem baixada automaticamente. A licença Apache-
 do código original não licencia livros, logo, fontes ou anexos do usuário.
 
 
+## Aplicativo do Windows — 2026-12-21 (gate J, J8)
+
+Pedido do Gabriel: um instalável com o ícone do Prometeu e a interface em janela própria.
+Dependências **só do aplicativo** (não entram no núcleo nem no `pyproject.toml`), travadas por
+hash em `apps/windows/requirements-app.lock` e instaladas com `--no-deps`:
+
+| Pacote | Versão | Licença | Para quê |
+|---|---|---|---|
+| pywebview | 6.2.1 | BSD-3-Clause | janela nativa com WebView2 (motor do Edge) |
+| pythonnet | 3.2.1 | MIT | ponte .NET que o pywebview usa no Windows |
+| clr-loader | 0.3.1 | MIT | carregador do runtime .NET do pythonnet |
+| bottle | 0.13.5 | MIT | dependência declarada do pywebview |
+| proxy-tools | 0.1.0 | MIT | dependência declarada do pywebview (só sdist) |
+
+`cffi`, `pycparser` e `typing-extensions`, também exigidos, já estão em `requirements*.lock`.
+O Python embutido é o pacote NuGet oficial `python` 3.13.17, com SHA-256 fixado em
+`apps/windows/montar.ps1`; o instalador é compilado pelo Inno Setup 6 no workflow
+`app-windows`. O `actions/upload-artifact@v4` desse workflow ainda não está fixado por SHA.
+
 ## Desktop — 2026-09-13
 
 Dependências separadas em apps/desktop; opcionais para usuários da CLI. Nenhuma
