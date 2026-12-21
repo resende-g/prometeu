@@ -8,6 +8,7 @@ from pathlib import Path
 from prometeu.application.ingest import IngestPipeline
 from prometeu.application.pipeline import ConversionPipeline
 from prometeu.cli import index as index_command
+from prometeu.cli import integrar as integrar_command
 from prometeu.document.contracts import ConversionRequest, PrometeuError
 from prometeu.document.ingest import IngestRequest, IngestResult, IngestStatus
 
@@ -43,7 +44,10 @@ def _print_ingest(result: IngestResult) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="prometeu", description="PDF textual para EPUB 3 local.")
+    parser = argparse.ArgumentParser(
+        prog="prometeu",
+        description="Conhecimento local: documentos em notas, notas em grafo, grafo para agentes.",
+    )
     subcommands = parser.add_subparsers(dest="command", required=True)
     convert = subcommands.add_parser("convert", help="Converter um PDF textual, sem rede.")
     convert.add_argument("input", type=Path, help="Arquivo PDF de entrada")
@@ -65,6 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         "a nota antiga vai antes para .prometeu/backup/",
     )
     index_command.registrar(subcommands)
+    integrar_command.registrar(subcommands)
     mcp_parser = subcommands.add_parser(
         "mcp", help="Expor o grafo local pelo Model Context Protocol."
     )
@@ -109,6 +114,8 @@ def main(argv: list[str] | None = None) -> int:
             print(_escape(f"erro: {erro.code}: {erro}"), file=sys.stderr)
             return erro.exit_code
         return 0
+    if args.command == "integrar":
+        return integrar_command.executar(args, _escape)
     if args.command == "index":
         index_command.validar(parser, args)
         return index_command.executar(args, _escape)
