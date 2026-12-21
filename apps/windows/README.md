@@ -19,8 +19,10 @@ e sem instalar Python à parte.
   `%APPDATA%\Prometeu\app.json`. Indexa o vault, continua observando as mudanças ("Ao vivo") e
   abre o Universo na janela.
 - **Prometeu (trocar o vault)**: pergunta a pasta de novo.
-- **Terminal e MCP**: `%LOCALAPPDATA%\Programs\Prometeu\prometeu.cmd` é o comando `prometeu`
-  completo. Para o Claude Code, por exemplo:
+- **Conectar com IA**: em Configurações, um clique registra o Prometeu no Claude Code, Claude
+  Desktop, Codex ou Hermes (com cópia de segurança do arquivo de configuração antes).
+- **Terminal e MCP à mão**: `%LOCALAPPDATA%\Programs\Prometeu\prometeu.cmd` é o comando
+  `prometeu` completo. Para o Claude Code, por exemplo:
 
   ```powershell
   claude mcp add --transport stdio prometeu -- "$env:LOCALAPPDATA\Programs\Prometeu\prometeu.cmd" mcp serve --vault "C:\caminho\do\vault"

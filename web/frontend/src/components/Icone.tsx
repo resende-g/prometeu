@@ -1,47 +1,53 @@
-import {
-  Check,
-  Eye,
-  EyeOff,
-  Expand,
-  FilePlus,
-  Filter,
-  Layers,
-  Link,
-  LoaderCircle,
-  LockKeyhole,
-  Search,
-  Settings,
-  TriangleAlert,
-  type LucideIcon,
-  type LucideProps,
-} from "lucide-react";
+import { createElement, type SVGProps } from "react";
+import { ICONES_KIT, type NomeIconeKit } from "./iconesKit";
 
-// Mapa de uso -> ícone lucide-react (ISC), conforme docs/design/grafo-mcp.md.
-// Nenhum ativo do kit Figma é usado: só o pacote aberto.
+// Ícones da folha fornecida pelo Gabriel (docs/brand/fonte/icones.svg), traço de 1,5 px em
+// currentColor. Os nomes de uso abaixo são os da interface; cada um aponta para um desenho.
 export const ICONES = {
-  upload: FilePlus,
-  conhecimento: Layers,
-  "conectar-ia": Link,
-  configuracoes: Settings,
-  termos: LockKeyhole,
-  buscar: Search,
-  filtrar: Filter,
-  mostrar: Eye,
-  ocultar: EyeOff,
-  expandir: Expand,
-  erro: TriangleAlert,
-  carregando: LoaderCircle,
-  confirmar: Check,
-} satisfies Record<string, LucideIcon>;
+  upload: "upload",
+  conhecimento: "camadas",
+  "conectar-ia": "link",
+  configuracoes: "configuracoes",
+  termos: "cadeado",
+  buscar: "buscar",
+  filtrar: "filtrar",
+  mostrar: "mostrar",
+  ocultar: "ocultar",
+  expandir: "expandir",
+  erro: "erro",
+  carregando: "carregando",
+  confirmar: "confirmar",
+  fechar: "fechar",
+  ajustes: "ajustes",
+  documento: "documento",
+  info: "info",
+  menu: "menu",
+  "chevron-baixo": "chevron-baixo",
+  atualizar: "atualizar",
+} satisfies Record<string, NomeIconeKit>;
 
 export type NomeIcone = keyof typeof ICONES;
 
-export interface IconeProps extends Omit<LucideProps, "ref"> {
+export interface IconeProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
   nome: NomeIcone;
+  size?: number | string;
 }
 
-// Decorativo por padrão: o texto ao lado é que dá o nome à ação.
-export function Icone({ nome, ...resto }: IconeProps) {
-  const Componente = ICONES[nome];
-  return <Componente aria-hidden="true" focusable="false" {...resto} />;
+// Decorativo por padrão: o texto ao lado (ou o aria-label do botão) é que dá o nome à ação.
+export function Icone({ nome, size = 24, ...resto }: IconeProps) {
+  const desenho = ICONES_KIT[ICONES[nome]];
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox={`${desenho.x} ${desenho.y} 24 24`}
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+      data-icone={nome}
+      {...resto}
+    >
+      {desenho.formas.map(([tag, props], i) => createElement(tag, { key: i, ...props }))}
+    </svg>
+  );
 }

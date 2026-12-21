@@ -239,7 +239,14 @@ prometeu integrar --instalar-skills
 
 ### Universo: o céu do seu conhecimento
 
-`prometeu graph serve --vault ~/brain` abre a tela inicial Universo: cada nota é uma estrela, as órbitas agrupam por tipo de nota ou por pasta do vault e, ao passar o mouse numa estrela, as ligações acendem. `/` leva à busca; clique numa estrela para ver as ligações e ler a nota. Com `prometeu index --watch` rodando, o céu indica "Ao vivo". Design em [docs/design/universo.md](docs/design/universo.md).
+`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. Os botões do cabeçalho abrem painéis por cima do cosmos, sem trocar de tela:
+
+- **Universo**: troca a vista para **Neural**, em que as notas desenham um cérebro de pontos (cada órbita num lobo), e ajusta o céu (agrupamento, nomes, giro, passeio).
+- **Grafo**: escolhe os tipos de nota que aparecem e abre o grafo detalhado.
+- **Enviar** (o ícone em brasa): solte ali um PDF, EPUB ou DOCX; ele vira nota e aparece no cosmos.
+- **Configurações**: **Conectar com IA** em um clique (Claude Code, Claude Desktop, Codex, Hermes), instalar as skills, **Procurar atualizações** (a única consulta à internet, só quando você clica), aparência, sobre e termos.
+
+`/` leva à busca; clique numa estrela para ver as ligações e ler a nota; segure uma estrela com o mouse para movê-la e, ao soltar, ela volta. Design em [docs/design/universo.md](docs/design/universo.md).
 
 ### Converter PDF em EPUB
 

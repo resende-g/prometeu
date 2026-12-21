@@ -11,9 +11,10 @@ _VERSAO = "0.3.0"
 
 
 def test_versao_do_pacote_e_a_do_pyproject() -> None:
+    # A 0.3.0 fechou o gate I; versões seguintes (0.3.1, gate J) mantêm a coerência.
     projeto = tomllib.loads((_RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
-    assert projeto["project"]["version"] == _VERSAO
-    assert prometeu.__version__ == _VERSAO
+    assert projeto["project"]["version"] == prometeu.__version__
+    assert tuple(map(int, prometeu.__version__.split("."))) >= (0, 3, 0)
 
 
 def test_changelog_tem_a_entrada_da_versao() -> None:

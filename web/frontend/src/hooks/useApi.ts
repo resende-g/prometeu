@@ -6,8 +6,11 @@ export function mensagemDeErro(e: unknown): string {
   return e instanceof ErroApi ? e.message : "Algo deu errado. Tente de novo.";
 }
 
-/** GET numa rota da API local, com estados carregando/erro/pronto. */
-export function useApi<T>(caminho: string, aoNegar?: () => void): Estado<T> {
+/**
+ * GET numa rota da API local, com estados carregando/erro/pronto. Mudar ``versao`` busca de
+ * novo sem voltar a "carregando" (o dado antigo fica na tela até chegar o novo).
+ */
+export function useApi<T>(caminho: string, aoNegar?: () => void, versao = 0): Estado<T> {
   const [estado, setEstado] = useState<Estado<T>>({ tipo: "carregando" });
   useEffect(() => {
     let vivo = true;
@@ -21,6 +24,6 @@ export function useApi<T>(caminho: string, aoNegar?: () => void): Estado<T> {
     return () => {
       vivo = false;
     };
-  }, [caminho, aoNegar]);
+  }, [caminho, aoNegar, versao]);
   return estado;
 }

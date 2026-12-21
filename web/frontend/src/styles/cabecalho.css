@@ -1,0 +1,340 @@
+/* Cabeçalho com painéis (gate J): os botões abrem painéis por cima do cosmos. */
+
+.cabecalho {
+  position: relative;
+  z-index: 10;
+}
+
+.navegacao ul {
+  align-items: center;
+}
+
+/* Botões em placa de aço, com o mesmo desenho dos links de navegação da identidade. */
+.cabecalho__botao {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: 3px;
+  font-family: var(--font-titulo);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.cabecalho__botao:hover {
+  outline: 2px solid var(--tinta);
+  outline-offset: -4px;
+}
+.cabecalho__botao[aria-current="page"] {
+  background: var(--brasa);
+  border-color: var(--brasa);
+  color: var(--accent-on);
+}
+.cabecalho__botao[aria-expanded="true"] {
+  box-shadow: 0 0 0 2px var(--brasa);
+}
+.cabecalho__botao:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: -5px;
+}
+.cabecalho__botao svg[data-icone="chevron-baixo"] {
+  transition: transform 0.15s ease;
+}
+.cabecalho__botao[aria-expanded="true"] svg[data-icone="chevron-baixo"] {
+  transform: rotate(180deg);
+}
+
+/* Envio: separado das placas, redondo, em brasa. Só o ícone; a dica diz o que enviar. */
+.cabecalho__envio-item {
+  position: relative;
+  margin: 0 var(--space-2);
+}
+.cabecalho__envio {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--brasa);
+  border-radius: 50%;
+  background: var(--brasa);
+  color: var(--tinta);
+  box-shadow: 0 0 18px rgba(236, 32, 36, 0.45);
+  cursor: pointer;
+}
+.cabecalho__envio:hover,
+.cabecalho__envio[aria-expanded="true"] {
+  background: var(--accent-hover);
+  box-shadow: 0 0 26px rgba(236, 32, 36, 0.7);
+}
+.cabecalho__envio:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 3px;
+}
+.cabecalho__dica {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 50%;
+  z-index: 30;
+  width: max-content;
+  max-width: 17rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--chapa-borda);
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  text-align: left;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, -4px);
+  transition: opacity 0.12s ease, transform 0.12s ease;
+}
+.cabecalho__envio-item:hover .cabecalho__dica,
+.cabecalho__envio:focus-visible + .cabecalho__dica {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.cabecalho__envio[aria-expanded="true"] + .cabecalho__dica {
+  opacity: 0;
+}
+
+/* Painel aberto: por cima do cosmos, colado ao cabeçalho, à direita. */
+.cabecalho__painel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: var(--space-4);
+  z-index: 20;
+  width: min(21rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 150px);
+  overflow: auto;
+  padding: var(--space-3);
+  color: var(--text);
+}
+.cabecalho__painel--largo {
+  width: min(28rem, calc(100vw - 2rem));
+}
+
+.painel {
+  display: grid;
+  gap: var(--space-3);
+  font-size: 0.92rem;
+}
+.painel fieldset {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.painel legend,
+.painel h2 {
+  margin: 0 0 0.35rem;
+  padding: 0;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.painel h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.painel label {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.painel input[type="radio"],
+.painel input[type="checkbox"] {
+  accent-color: var(--brasa);
+}
+.painel section {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--chapa-borda);
+}
+.painel section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.painel__vistas {
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-2) !important;
+}
+.painel__vistas legend {
+  grid-column: 1 / -1;
+}
+.painel__vista {
+  align-items: flex-start !important;
+  padding: 0.55rem 0.6rem;
+  border: 1px solid var(--chapa-borda);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.painel__vista:has(input:checked) {
+  border-color: var(--brasa);
+  box-shadow: inset 0 0 0 1px var(--brasa);
+}
+.painel__vista span {
+  display: grid;
+  gap: 0.15rem;
+}
+.painel__vista small,
+.painel__dica,
+.painel__cliente small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.painel__dica {
+  margin: 0;
+}
+.painel__amostra {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+}
+.painel__tipos {
+  grid-template-columns: 1fr 1fr;
+}
+.painel__tipos legend {
+  grid-column: 1 / -1;
+}
+.painel__acao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid var(--text);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.painel__acao:hover:not(:disabled) {
+  background: rgba(235, 213, 179, 0.1);
+}
+.painel__acao:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.painel__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.painel__linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.painel__clientes {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.painel__clientes li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.painel__clientes li > span[role] {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+}
+.painel__cliente {
+  display: grid;
+}
+.painel__soltar {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: var(--space-4) var(--space-3);
+  border: 2px dashed var(--chapa-borda);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.painel__soltar p {
+  margin: 0;
+}
+.painel__soltar small {
+  color: var(--text-muted);
+}
+.painel__soltar--sobre {
+  border-color: var(--brasa);
+  background: rgba(236, 32, 36, 0.08);
+}
+.painel__estado {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+}
+.painel dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem var(--space-3);
+  margin: 0;
+  font-size: 0.85rem;
+}
+.painel dt {
+  margin: 0;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.painel dd {
+  overflow-wrap: anywhere;
+}
+.painel__dialogo {
+  max-width: min(40rem, calc(100vw - 2rem));
+  padding: var(--space-4);
+  color: var(--text);
+}
+.painel__dialogo::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+.painel__dialogo .pagina {
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-width: 720px) {
+  .cabecalho__painel {
+    right: var(--space-2);
+    left: var(--space-2);
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cabecalho__dica,
+  .cabecalho__botao svg[data-icone="chevron-baixo"] {
+    transition: none;
+  }
+}

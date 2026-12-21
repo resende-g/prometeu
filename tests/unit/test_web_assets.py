@@ -6,22 +6,25 @@ RAIZ = Path(__file__).resolve().parents[2]
 FRONT = RAIZ / "web" / "frontend"
 ICONE_TSX = FRONT / "src" / "components" / "Icone.tsx"
 
-# Mapa de uso -> ícone lucide, conforme docs/design/grafo-mcp.md (seção Identidade visual).
-MAPA_ICONES = {
-    "upload": "FilePlus",
-    "conhecimento": "Layers",
-    "conectar-ia": "Link",
-    "configuracoes": "Settings",
-    "termos": "LockKeyhole",
-    "buscar": "Search",
-    "filtrar": "Filter",
-    "mostrar": "Eye",
-    "ocultar": "EyeOff",
-    "expandir": "Expand",
-    "erro": "TriangleAlert",
-    "carregando": "LoaderCircle",
-    "confirmar": "Check",
-}
+KIT_TS = FRONT / "src" / "components" / "iconesKit.ts"
+FOLHA = RAIZ / "docs" / "brand" / "fonte" / "icones.svg"
+
+# Usos da interface que precisam de desenho (gate J: folha de ícones fornecida pelo Gabriel).
+USOS = (
+    "upload",
+    "conhecimento",
+    "conectar-ia",
+    "configuracoes",
+    "termos",
+    "buscar",
+    "filtrar",
+    "mostrar",
+    "ocultar",
+    "expandir",
+    "erro",
+    "carregando",
+    "confirmar",
+)
 
 
 def test_notice_registra_kit_como_base():
@@ -35,27 +38,23 @@ def test_notice_registra_kit_como_base():
     assert "ISC" in texto
 
 
-def test_icone_mapeia_usos_para_lucide():
-    assert ICONE_TSX.is_file(), "Icone.tsx deve existir em web/frontend/src/components"
+def test_icone_desenha_os_usos_com_a_folha_do_projeto():
     texto = ICONE_TSX.read_text(encoding="utf-8")
-    assert 'from "lucide-react"' in texto
-    for uso, nome_lucide in MAPA_ICONES.items():
-        padrao = rf'["\']?{re.escape(uso)}["\']?\s*:\s*{nome_lucide}\b'
-        assert re.search(padrao, texto), f"uso {uso!r} deve mapear para {nome_lucide}"
+    assert 'from "./iconesKit"' in texto and "lucide" not in texto
+    for uso in USOS:
+        assert re.search(rf'["\']?{re.escape(uso)}["\']?\s*:\s*"[a-z-]+"', texto), uso
+    kit = KIT_TS.read_text(encoding="utf-8")
+    assert "docs/brand/fonte/icones.svg" in kit and FOLHA.is_file()
 
 
 def test_icones_sem_arquivo_svg_nem_rede():
-    texto = ICONE_TSX.read_text(encoding="utf-8")
-    assert ".svg" not in texto
-    assert "http://" not in texto
-    assert "https://" not in texto
+    for arquivo in (ICONE_TSX, KIT_TS):
+        texto = arquivo.read_text(encoding="utf-8")
+        assert not re.search(r"^import .*\.svg", texto, re.M), arquivo.name
+        assert "http://" not in texto and "https://" not in texto, arquivo.name
+        assert "#717171" not in texto, arquivo.name  # a cor da folha vira currentColor
 
 
-def test_lucide_react_pinado_com_licenca_isc():
+def test_lucide_saiu_da_interface_web():
     pacote = json.loads((FRONT / "package.json").read_text(encoding="utf-8"))
-    versao = pacote["dependencies"]["lucide-react"]
-    assert re.fullmatch(r"\d+\.\d+\.\d+", versao), "versão de lucide-react deve ser exata"
-    lock = json.loads((FRONT / "package-lock.json").read_text(encoding="utf-8"))
-    entrada = lock["packages"]["node_modules/lucide-react"]
-    assert entrada["version"] == versao
-    assert entrada["license"] == "ISC"
+    assert "lucide-react" not in pacote["dependencies"]

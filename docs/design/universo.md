@@ -70,7 +70,18 @@ As 18 áreas embutidas são genéricas; o vault de cada um tem os seus assuntos.
 
 O rascunho é determinístico, passa pelo mesmo leitor de regras do `assuntos.toml` (teste) e só é gravado, com `--escrever`, em `.prometeu/assuntos.sugeridos.toml`; o usuário revisa e renomeia. O conteúdo das notas não sai da máquina.
 
-## 7. Fora deste gate
+## 7. Painéis, vista Neural, IA em um clique e atualizações (J9–J12, 0.3.1)
+
+Pedido do Gabriel: os botões revelam opções em vez de levar a outra tela; o cosmos continua.
+
+- **Cabeçalho** (`components/Navegacao.tsx`, `components/paineis/`): Universo, Grafo, Enviar e Configurações abrem painéis `.chapa` por cima do cosmos, um por vez (fecham ao clicar fora ou com Esc). O estado do céu fica em `universo/estado.ts` (armazém para `useSyncExternalStore`, salvo no `localStorage`), compartilhado pelo cosmos e pelos painéis. Só "Abrir o grafo detalhado" troca de tela.
+- **Enviar**: só o ícone de upload, redondo e em brasa; a descrição (formatos, o que acontece) é a dica no `:hover` e no foco por teclado, ligada por `aria-describedby`. O arquivo é solto no painel; ao terminar, o cosmos busca o grafo e o mapa de novo (`EVENTO_ATUALIZAR`).
+- **Vista Neural** (`universo/neural.ts`): cérebro em 3D de pontos determinísticos (dois hemisférios com o lado de dentro achatado e a fissura entre eles, giros como cristas onde a poeira se junta, cerebelo com lâminas, tronco). Cada órbita ocupa um lobo (frontal, parietal, temporal, occipital, cerebelo; da sexta em diante, os mesmos lobos deslocados), nos dois hemisférios; gira devagar em perspectiva.
+- **Arrastar com mola** (`universo/mola.ts`): segurar uma nota a desloca na tela; ao soltar, uma mola amortecida a leva de volta em menos de 1,5 s; com uma nota segurada o céu para de girar. Vale nas duas vistas; soltar sem mover conta como clique.
+- **Conectar com IA** e **Procurar atualizações**: ver `SECURITY.md` ("Gate J: escrita fora do vault e rede, só por clique").
+- **Ícones**: folha fornecida pelo Gabriel (`docs/brand/fonte/icones.svg`), extraída por `web/frontend/scripts/extrair-icones.mjs`.
+
+## 8. Fora deste gate
 - Gerar `.base` e `.canvas` no vault a partir do mapa (as skills já ensinam o agente a fazê-lo).
 - Modo "cérebro" 3D da referência.
 - Smoke test manual no Obsidian e CI hospedado deste gate.

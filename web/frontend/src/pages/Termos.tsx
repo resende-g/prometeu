@@ -5,6 +5,14 @@ export function Termos() {
       <ul>
         <li>O Prometeu é local: seus documentos e o grafo ficam no seu computador.</li>
         <li>Não há conta, login nem serviço remoto.</li>
+        <li>
+          A única ligação com a internet é o botão Procurar atualizações, e só quando você clica: ele
+          lê a lista de versões no GitHub e não envia nenhum dado seu.
+        </li>
+        <li>
+          Conectar com IA grava a configuração da IA escolhida no seu computador, com uma cópia de
+          segurança do arquivo antes.
+        </li>
         <li>Não há telemetria nem rastreamento de uso.</li>
         <li>Não usamos cookies; o acesso é por um token temporário desta execução.</li>
         <li>

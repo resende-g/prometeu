@@ -55,6 +55,14 @@
   letter-spacing: 0.01em;
   text-shadow: 0 0 24px rgba(9, 10, 12, 0.9);
 }
+/* Na vista Neural o cérebro ocupa o centro: o nome desce para não cobri-lo. */
+.universo__nucleo--neural {
+  top: auto;
+  bottom: 5rem;
+}
+.universo__nucleo--neural h1 {
+  font-size: clamp(1.3rem, 2vw, 1.8rem);
+}
 .universo__nucleo p {
   margin: 0.4rem 0 0;
   color: var(--text-muted);
@@ -273,50 +281,6 @@
   padding: 0;
 }
 
-.universo__ajustes {
-  position: absolute;
-  z-index: 3;
-  right: 1.25rem;
-  top: 3.75rem;
-  width: 15.5rem;
-  padding: 0.35rem;
-  font-size: 0.85rem;
-}
-.universo__alternar {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  width: 100%;
-  background: transparent;
-  color: var(--text);
-  padding: 0.35rem 0.5rem;
-}
-.universo__alternar:hover {
-  background: rgba(235, 213, 179, 0.08);
-}
-.universo__ajustes fieldset {
-  display: grid;
-  gap: 0.2rem;
-  margin: 0;
-  padding: 0.5rem 0.6rem;
-  border: 0;
-  border-top: 1px solid var(--chapa-borda);
-}
-.universo__ajustes legend {
-  float: left;
-  width: 100%;
-  margin-bottom: 0.25rem;
-  color: var(--text-muted);
-}
-.universo__ajustes label {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.universo__ajustes input {
-  accent-color: var(--ceu-brasa);
-}
-
 .universo__rodape {
   position: absolute;
   left: 0;
@@ -386,15 +350,6 @@
     bottom: 7.6rem;
     right: 50%;
     transform: translateX(50%);
-  }
-  .universo__ajustes {
-    top: auto;
-    bottom: 1rem;
-    right: 1rem;
-    width: auto;
-  }
-  .universo__ajustes--aberto {
-    width: min(16rem, calc(100% - 2rem));
   }
   .universo__selecao {
     top: 4rem;

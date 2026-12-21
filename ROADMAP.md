@@ -59,6 +59,10 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] J6 subpastas por assunto na ingestão e `prometeu organizar`
 - [x] J7 `prometeu assuntos sugerir`: áreas tiradas das tags, pastas e normas do vault
 - [ ] J8 aplicativo do Windows instalável (código e workflow feitos; falta conferir o instalador numa máquina Windows)
+- [x] J9 Conectar com IA em um clique (Claude Code, Claude Desktop, Codex, Hermes) e skills em um clique
+- [x] J10 Procurar atualizações (única consulta à internet, só no clique)
+- [x] J11 cabeçalho com painéis sobre o cosmos; envio em ícone com dica
+- [x] J12 vista Neural (cérebro de pontos) e arrastar com mola; versão 0.3.1
 
 ## Fora do escopo
 
