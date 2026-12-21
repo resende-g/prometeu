@@ -266,7 +266,8 @@ def test_cli_organizar(layout: VaultLayout, capsys: pytest.CaptureFixture[str]) 
 def test_organizar_aceita_nota_em_crlf_e_com_bom(layout: VaultLayout) -> None:
     # Nota salva no Windows (CRLF) ou com BOM continua sendo do Prometeu.
     solta = _solta(layout, "consumo.pdf", CONSUMIDOR)
-    solta.write_bytes(b"\xef\xbb\xbf" + solta.read_bytes().replace(b"\n", b"\r\n"))
+    lf = solta.read_bytes().replace(b"\r\n", b"\n")  # no Windows ``_solta`` já grava CRLF
+    solta.write_bytes(b"\xef\xbb\xbf" + lf.replace(b"\n", b"\r\n"))
     feito, _ = organizar(layout.root, aplicar=True)
     assert [(m.assunto, m.estado) for m in feito] == [
         ("Direito do consumidor", EstadoMovimento.MOVIDO)
