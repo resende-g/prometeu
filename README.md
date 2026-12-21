@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/assets/readme-hero.svg" alt="Prometeu, conhecimento local: um homem negro caminha sereno carregando uma balança da justiça equilibrada, com chamas vermelhas num prato e chamas pretas de brilho claro no outro, diante de um grafo de nós vermelhos, ao lado do logotipo PROMETEU em blocos" width="100%">
+  <img src="docs/brand/assets/prometeu-capa.jpg" alt="Prometeu: retrato de um homem negro em gravura sobre uma chapa de aço escovado, com o cabelo em chamas cor de osso rompendo a moldura e uma chama vermelha subindo do cigarro; ao lado, o logotipo PRO ME TEU em grafite cor de osso, com a tinta escorrendo" width="100%">
 </p>
 
 <p align="center">
@@ -22,7 +22,7 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 ## Arquitetura
 
 <p align="center">
-  <img src="docs/brand/assets/readme-arquitetura.svg" alt="Arquitetura: PDF, EPUB e DOCX passam por um worker supervisionado sem rede, viram Markdown com proveniência no vault do Obsidian e alimentam um grafo determinístico em SQLite com FTS5, com regras de normas, julgados, órgãos, obras, pessoas, links, tags e URLs; MCP somente leitura e interface web local são planejados; tudo dentro da máquina do usuário" width="100%">
+  <img src="docs/brand/assets/readme-arquitetura.svg" alt="Arquitetura: PDF, EPUB e DOCX passam por um worker supervisionado sem rede, viram Markdown com proveniência no vault do Obsidian e alimentam um grafo determinístico em SQLite com FTS5, com regras de normas, julgados, órgãos, obras, pessoas, links, tags e URLs; um servidor MCP somente leitura e a interface web local consultam o grafo; tudo dentro da máquina do usuário" width="100%">
 </p>
 
 O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`) é derivado dele e pode ser reconstruído. O grafo liga as obras, a doutrina, as normas e os julgados **citados** nos seus documentos; ele não traz o conteúdo dessas obras. Camadas, contratos e fronteiras em [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -67,7 +67,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 - [docs/architecture.md](docs/architecture.md): contratos do caminho `convert`.
 - [docs/dependencies.md](docs/dependencies.md): dependências e decisões.
 - [docs/release-readiness.md](docs/release-readiness.md): prontidão de release combinada.
-- [docs/brand/README.md](docs/brand/README.md): identidade visual, tokens, herói e interface.
+- [docs/brand/README.md](docs/brand/README.md): identidade visual (arte-mestra, paleta, logotipo, herói e interface).
 
 ## Início
 
@@ -249,11 +249,12 @@ Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Não h�
 
 ## Identidade e autoria
 
-A identidade visual do Prometeu é da mesma família do d-BMO: os mesmos tokens de cor (preto, grafite, off-white, prata e vermelho), logotipo em blocos e imagens desenhadas por código, **sem IA**. O herói é um homem negro, digno e sereno, que caminha com uma balança da justiça equilibrada, com chamas vermelhas num prato e chamas pretas no outro; a especificação está em [docs/brand/CHARACTER_SPECIFICATION.md](docs/brand/CHARACTER_SPECIFICATION.md).
+A identidade visual parte de uma arte-mestra fornecida pelo mantenedor ([`docs/brand/fonte/prometeu-arte.png`](docs/brand/fonte/prometeu-arte.png)): um homem negro em gravura sobre uma chapa de aço escovado, com o cabelo em chamas cor de osso, uma chama vermelha e o logotipo **PRO / ME / TEU** em grafite escorrido. A paleta sai dela: preto, aço, osso e brasa. Regras em [docs/brand/README.md](docs/brand/README.md); o herói está em [docs/brand/CHARACTER_SPECIFICATION.md](docs/brand/CHARACTER_SPECIFICATION.md).
 
-As imagens deste README são geradas por [`docs/brand/gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py), só com a biblioteca padrão, sem rede e de forma determinística. As animações param com `prefers-reduced-motion`. Para gerar de novo, na raiz:
+Os ativos são gerados por dois scripts, de forma determinística e sem rede: [`gerar_ativos_raster.py`](docs/brand/gerar_ativos_raster.py) recorta da arte a capa, o retrato, o logotipo e o ícone do desktop (Pillow, que já vem com o pdfplumber), e [`gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py) desenha o diagrama da arquitetura e a marca (só biblioteca padrão). As animações param com `prefers-reduced-motion`. Para gerar de novo, na raiz:
 
 ```sh
+python docs/brand/gerar_ativos_raster.py
 python docs/brand/gerar_svgs_readme.py
 ```
 
@@ -261,4 +262,4 @@ python docs/brand/gerar_svgs_readme.py
 
 Copyright 2026 Gabriel Almeida Resende. O código e a documentação são distribuídos sob a [Apache License 2.0](LICENSE): uso livre, inclusive comercial, nos termos da licença.
 
-A licença não concede direitos sobre o nome **Prometeu**, o logotipo, a marca da balança em chamas nem o herói como identificação do projeto (Apache-2.0, §6). A integração de componentes de terceiros exige verificar as licenças das versões efetivamente usadas ([docs/dependencies.md](docs/dependencies.md)).
+A licença não concede direitos sobre o nome **Prometeu**, o logotipo, a marca da chama nem o herói como identificação do projeto (Apache-2.0, §6). A integração de componentes de terceiros exige verificar as licenças das versões efetivamente usadas ([docs/dependencies.md](docs/dependencies.md)).

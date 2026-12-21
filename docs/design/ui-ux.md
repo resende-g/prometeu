@@ -567,6 +567,8 @@ sequenceDiagram
 
 ## 8. Identidade visual
 
+> **Substituída em 2026-12-21.** Por decisão do mantenedor, a interface usa a identidade da arte-mestra (preto, aço escovado, osso e brasa; logotipo em grafite escorrido). Os valores normativos estão em [`docs/brand/DESIGN_TOKENS.md`](../brand/DESIGN_TOKENS.md) e [`docs/brand/UI_GUIDELINES.md`](../brand/UI_GUIDELINES.md) §4, e em código em `web/frontend/src/styles/tokens.css`. O vidro branco virou a `.chapa` (carvão), e `--glass-*` virou `--chapa-*`. As subseções abaixo ficam como registro do tema claro proposto em 2026-12-14; as regras de contraste AA e de "reduzir transparência" continuam valendo.
+
 ### 8.1 Tokens de cor (placeholders — **confirmar no kit Figma**)
 
 O design (§11) define: fundo claro, verde de destaque, degradê suave nos verdes do kit, painéis de vidro **branco translúcido** com borda clara e sombra do kit.

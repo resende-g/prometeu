@@ -15,7 +15,7 @@ interface Props {
 
 export function Upload({ limiteBytes, estado, aoEscolher }: Props) {
   return (
-    <section className="glass pagina" aria-labelledby="t-upload">
+    <section className="chapa pagina" aria-labelledby="t-upload">
       <h1 id="t-upload">Enviar documento</h1>
       <p>
         Aceita PDF, EPUB e DOCX, até {formatarBytes(limiteBytes)}. O arquivo fica no seu

@@ -14,7 +14,7 @@ body,
 body {
   font-family: var(--font-sans);
   color: var(--text);
-  background: linear-gradient(135deg, var(--bg-gradient-from), var(--bg-gradient-to)) fixed;
+  background: var(--bg);
   line-height: 1.5;
 }
 

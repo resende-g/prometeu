@@ -1,96 +1,109 @@
 # Prometeu — Design tokens
 
-**Versão:** 1.0 (tokens iniciais)
-**Status:** paleta definida e compartilhada com o d-BMO; tipografia e medidas ainda em validação
+**Versão:** 2.0 (2026-12-21)
+**Status:** paleta medida na arte-mestra (`fonte/prometeu-arte.png`); tipografia de títulos ainda pela pilha do sistema
 
 ## 1. Cores
 
-São os mesmos tokens do [d-BMO](https://github.com/resende-g/d-BMO/blob/main/docs/brand/DESIGN_TOKENS.md): os dois projetos formam uma família visual única.
+Os valores foram amostrados na arte-mestra (moda dos pixels de cada região, em passos de 8) e arredondados para um tom limpo.
 
-| Token | Nome | HEX | Uso |
-|---|---|---|---|
-| `color.black` | Black | `#090A0C` | fundo principal |
-| `color.graphite` | Graphite | `#24272B` | superfícies, painéis, cartões e a roupa do herói |
-| `color.offwhite` | Off-White | `#F2F0EB` | texto, logotipo e o brilho da chama preta |
-| `color.silver.metallic` | Metallic Silver | `#D5D7D9` | hierarquia, texto secundário forte e o metal da balança |
-| `color.silver.industrial` | Industrial Silver | `#AEB3B8` | texto de apoio, contornos e setas |
-| `color.red.signal` | Signal Red | `#D92332` | destaque, estado ativo, a chama vermelha e os nós do grafo |
-| `color.red.dark` | Dark Red | `#8F1722` | arestas do grafo, sombras e o contorno da chama vermelha |
+| Token | Nome | HEX | De onde vem na arte | Uso |
+|---|---|---|---|---|
+| `color.tinta` | Tinta | `#000000` | a moldura | fundo principal; texto sobre aço |
+| `color.carvao` | Carvão | `#121110` | o preto da figura, com um pouco de luz | superfícies, painéis e cartões |
+| `color.aco.claro` | Aço claro | `#B5AEA6` | a chapa na luz | texto de apoio, placas de aço |
+| `color.aco` | Aço | `#8A837B` | a chapa, tom médio | placas de aço, contornos |
+| `color.aco.escuro` | Aço escuro | `#5F5A54` | a chapa na sombra | bordas e setas (só gráfico) |
+| `color.osso` | Osso | `#EBD5B3` | o logotipo | texto principal, títulos, logotipo, botão primário |
+| `color.osso.claro` | Osso claro | `#F6EAD5` | o brilho do cabelo em chamas | brilho, luz da chama |
+| `color.brasa` | Brasa | `#EC2024` | a chama vermelha | sinal: estado ativo, foco, marcadores, nós do grafo |
+| `color.brasa.escura` | Brasa escura | `#9C1015` | o miolo da chama | profundidade da chama (só gráfico) |
+
+Na interface web, a brasa usada como **texto** é um tom acima, `#F23A3A` (`--accent`), porque `#EC2024` fica em 4,31:1 sobre o carvão.
 
 ### Contraste medido (WCAG 2.x)
 
-| Texto | Sobre `#090A0C` | Sobre `#24272B` |
-|---|---:|---:|
-| Off-White `#F2F0EB` | 17,39:1 | 13,17:1 |
-| Metallic Silver `#D5D7D9` | 13,72:1 | 10,39:1 |
-| Industrial Silver `#AEB3B8` | 9,37:1 | 7,10:1 |
-| Signal Red `#D92332` | 4,00:1 | 3,03:1 |
-| Dark Red `#8F1722` | 2,18:1 | 1,65:1 |
+| Cor | Sobre tinta `#000000` | Sobre carvão `#121110` | Tinta preta sobre ela |
+|---|---:|---:|---:|
+| Osso `#EBD5B3` | 14,70:1 | 13,20:1 | 14,70:1 |
+| Aço claro `#B5AEA6` | 9,57:1 | 8,60:1 | 9,57:1 |
+| Aço `#8A837B` | 5,61:1 | 5,04:1 | 5,61:1 |
+| Aço escuro `#5F5A54` | 3,08:1 | 2,76:1 | 3,08:1 |
+| Brasa `#EC2024` | 4,80:1 | 4,31:1 | 4,80:1 |
+| Brasa de texto `#F23A3A` | 5,44:1 | 4,89:1 | 5,44:1 |
+| Brasa escura `#9C1015` | 2,50:1 | 2,24:1 | 2,50:1 |
 
-Cálculo pela luminância relativa da WCAG, sem arredondar os canais.
+Cálculo pela luminância relativa da WCAG, sem arredondar os canais. O teste `web/frontend/src/styles/tokens.test.ts` confere os pares usados na interface.
 
 ### Regras
 
-- Vermelho é cor de sinal: use com parcimônia, em marcadores, linhas, ícones e estados.
-- **Vermelho não serve para texto pequeno** sobre preto ou grafite (fica abaixo de 4,5:1). Só para texto grande (24 px, ou 18,66 px em negrito) sobre preto, ou como elemento gráfico (3:1).
-- Vermelho escuro nunca carrega informação sozinho: é profundidade, não texto.
-- Nenhuma outra cor central. Azul, verde, ciano, roxo, amarelo e dourado não entram na marca sem revisão explícita desta tabela.
-- Não dependa só da cor para comunicar estado: combine com texto, ícone ou forma (o diagrama usa marcador cheio, meio cheio e tracejado, além do texto).
+- **Osso é a cor da voz:** texto, títulos e logotipo. Não use branco puro.
+- **Brasa é sinal:** estado ativo, foco, marcadores, um traço sob o título. Nunca em grandes áreas, exceto o item ativo da navegação.
+- **Aço é superfície, não texto:** sobre aço, o texto é sempre tinta preta (contraste de 5,6:1 a 9,6:1). Osso sobre aço não passa (2,6:1).
+- Aço escuro e brasa escura nunca carregam informação sozinhos.
+- Nenhuma cor nova sem revisão desta tabela. Os tons do grafo (§2) são a exceção documentada.
+- Não dependa só da cor para comunicar estado: combine com texto, ícone ou forma.
 
-## 2. Tons da ilustração do herói
+## 2. Tipos de nó do grafo
 
-O herói é um homem negro. A pele dele usa dois tons próprios, que **não são cores da marca** e não podem ser usados em interface, texto, fundo ou destaque:
+Dez tipos não cabem em quatro cores. Os nós usam tons derivados da arte (osso, fogo, brasa e aço), todos com pelo menos 3:1 sobre o fundo; o filtro mostra a amostra da cor ao lado do nome escrito do tipo.
 
-| Token | HEX | Uso |
+| Tipo | Token | HEX |
 |---|---|---|
-| `illustration.skin` | `#5A3A2C` | pele, área iluminada |
-| `illustration.skin.shade` | `#3A2519` | pele em sombra, pescoço e orelha |
+| documento | `--node-doc` | `#EBD5B3` |
+| seção | `--node-secao` | `#B8A486` |
+| trecho | `--node-trecho` | `#8F8170` |
+| norma | `--node-norma` | `#F23A3A` |
+| julgado | `--node-julgado` | `#FF7A66` |
+| órgão | `--node-orgao` | `#E8915A` |
+| obra | `--node-obra` | `#D9A15B` |
+| pessoa | `--node-pessoa` | `#C9472F` |
+| tag | `--node-tag` | `#A39B93` |
+| URL | `--node-url` | `#77716A` |
 
-Regras: não clarear, acinzentar nem trocar esses tons por cores da paleta; não usar o vermelho nem o grafite como cor de pele. A luz das chamas sobre o rosto é feita com contorno vermelho translúcido, nunca recolorindo a pele. Ver [CHARACTER_SPECIFICATION.md](CHARACTER_SPECIFICATION.md) §4.
+Os mesmos valores estão em `web/frontend/src/grafo/modelo.ts` (o sigma desenha em WebGL e não lê CSS); um teste falha se os dois divergirem.
 
-## 3. Tipografia
+## 3. Textura
 
-Sem fonte externa, sem CDN e sem download. A família definitiva ainda não foi escolhida; até lá valem as pilhas do sistema, as mesmas de `docs/design/ui-ux.md` §8.2:
+- **Aço escovado:** riscos horizontais finos sobre um gradiente diagonal de aço claro para aço. No CSS, `repeating-linear-gradient` de 1 a 2 px; no SVG, `feTurbulence` esticado na horizontal (`gerar_svgs_readme.py`, `defs_aco`).
+- **Escorrido:** pingos de tinta que descem do pé das letras, como no logotipo. Só em títulos grandes, nunca em texto corrido.
+- **Gravura:** a pele e o cabelo da arte são gravura; não imite com filtro em outros elementos.
 
-| Token | Valor |
-|---|---|
-| `font.sans` | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` |
-| `font.mono` | `ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace` |
-| `font.blocks` | letras 5 × 7 em blocos, desenhadas por código (`gerar_svgs_readme.py`, `FONTE`) |
+## 4. Tipografia
 
-- Logotipo e títulos de imagem: **blocos** 5 × 7, sem acento (as letras em blocos não têm diacríticos).
-- Corpo: sans do sistema.
-- Caminhos, comandos, códigos de erro e estados: mono.
+Sem fonte externa, sem CDN e sem download.
+
+| Token | Valor | Uso |
+|---|---|---|
+| `font.titulo` | `Impact, Haettenschweiler, "Arial Narrow Bold", "Roboto Condensed", sans-serif` | títulos e navegação, em maiúsculas |
+| `font.sans` | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` | corpo |
+| `font.mono` | `ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace` | caminhos, comandos, códigos e contagens |
+| `font.blocos` | letras 5 × 7 em blocos, com escorridos (`gerar_svgs_readme.py`) | títulos dentro dos SVGs |
+
+- O logotipo é sempre o recorte da arte (`prometeu-logotipo.png`), nunca texto digitado numa fonte.
 - Não declarar uma família como oficial sem verificar licença, pesos e suporte a português.
 
-## 4. Espaçamento
-
-Convenção inicial, igual à do d-BMO e à de `ui-ux.md` §8.3:
+## 5. Espaçamento
 
 | Token | Valor |
-|---|---:|
+|---:|---:|
 | `space.1` | 4 px |
 | `space.2` | 8 px |
-| `space.3` | 12 px |
-| `space.4` | 16 px |
-| `space.6` | 24 px |
-| `space.8` | 32 px |
-| `space.12` | 48 px |
+| `space.3` | 16 px |
+| `space.4` | 24 px |
 
-## 5. Forma e profundidade
+## 6. Forma e profundidade
 
-- Cantos arredondados moderados (14 px nos cartões, 18 px nas molduras das imagens).
-- Contornos discretos: prata industrial com opacidade de 30 % a 45 %.
-- Coisa planejada ou ainda não feita: contorno **tracejado** e preenchimento mais transparente.
-- Fundo com grade de pontos grafite ou grafo de nós em vermelho, sempre atrás de um véu escuro onde houver texto.
+- Cantos quase retos: 3 px em botões e campos, 6 px em painéis, 10 px nos cartões dos SVGs. A arte é uma chapa, não uma bolha.
+- Contorno em aço escuro (`#5F5A54`); sombra preta funda, sem cor.
+- Coisa planejada ou ainda não feita: contorno **tracejado**.
 
-## 6. Movimento
+## 7. Movimento
 
-- Movimento só onde ele diz algo: a chama que tremula, o pulso que corre por uma sinapse.
-- Ciclos lentos (1,7 s a 5 s), sem piscar.
-- Toda animação tem estado parado com `prefers-reduced-motion: reduce`: as chamas param na forma de repouso e os pulsos somem.
-- Nada de animação que sugira atividade que o sistema não está fazendo.
+- Só onde diz algo: a chama que tremula.
+- Ciclos lentos (2 s ou mais), sem piscar.
+- Toda animação para com `prefers-reduced-motion: reduce`.
 
-## 7. Fonte única
+## 8. Fonte única
 
-Os valores desta página vivem em código em `docs/brand/gerar_svgs_readme.py` (constantes no topo). Ao mudar um token, mude os dois, gere as imagens de novo e registre o motivo no [CHANGELOG](../../CHANGELOG.md).
+Os valores desta página vivem em código em três lugares: `docs/brand/gerar_svgs_readme.py` (constantes no topo), `web/frontend/src/styles/tokens.css` e `apps/desktop/src/styles.css` (`:root`). Ao mudar um token, mude os três, gere as imagens de novo e registre o motivo no [CHANGELOG](../../CHANGELOG.md).

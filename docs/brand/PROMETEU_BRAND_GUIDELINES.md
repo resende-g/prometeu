@@ -1,98 +1,95 @@
 # Prometeu — Diretrizes de identidade visual
 
-**Versão:** 1.0 (documentação inicial)
+**Versão:** 2.0 (2026-12-21)
 **Projeto:** Prometeu
-**Status:** direção visual de referência; vistas adicionais do herói e tipografia definitiva pendentes
+**Status:** identidade adotada a partir da arte-mestra fornecida pelo mantenedor; teste da marca em 16 e 32 px e família tipográfica própria pendentes
 
 ## 1. Propósito
 
-O Prometeu transforma documentos locais (PDF, EPUB, DOCX) em Markdown com proveniência e, a partir dele, num grafo determinístico. A identidade visual precisa comunicar isso sem prometer mais do que existe: um motor **local**, **auditável** e **sem rede**.
+O Prometeu transforma documentos locais (PDF, EPUB, DOCX) em Markdown com proveniência e, a partir dele, num grafo determinístico. A identidade visual precisa comunicar isso sem prometer mais do que existe: um motor **local**, **auditável** e **sem rede**, com atitude.
 
 Assinatura verbal:
 
 > **PROMETEU — CONHECIMENTO LOCAL**
 > Seus documentos viram Markdown e um grafo. Nada sai da máquina.
 
-A assinatura descreve a intenção do projeto e o que já vale para a ingestão. Não garante, por si só, que uma parte planejada (MCP, interface web) já exista; o estado verificável está em [STATUS.md](../../STATUS.md).
+A assinatura descreve o projeto; o estado verificável de cada parte está em [STATUS.md](../../STATUS.md).
 
-## 2. Família visual com o d-BMO
+## 2. Posicionamento visual
 
-O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO) (BMO Knowledge) e usa **os mesmos tokens de cor**: preto, grafite, off-white, prata e vermelho. Os dois projetos devem ser reconhecidos como da mesma família:
+A linguagem é de **cartaz de rua sobre metal**:
 
-- mesma paleta e mesmas regras de contraste;
-- logotipo em blocos 5 × 7 desenhado por código;
-- imagens do README geradas por um script Python só com biblioteca padrão.
+- preto absoluto como fundo, sem degradê;
+- chapa de **aço escovado** como superfície;
+- **gravura** na figura;
+- **osso** como cor de texto e do logotipo, nunca branco puro;
+- **brasa** como único acento quente;
+- logotipo em **grafite escorrido**.
 
-O que os diferencia: o d-BMO tem o aparelho com rosto em pixels; o Prometeu tem o **herói com a balança em chamas** e o **grafo de nós** ao fundo.
+Evitar: tema claro, degradês coloridos, vidro translúcido branco, sombras coloridas, cantos muito arredondados, mais de um acento saturado por tela, estética de tribunal (martelo de juiz, colunas gregas) e qualquer símbolo político.
 
-## 3. Posicionamento visual
+O Prometeu continua sendo o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO). Desde 2026-12-21 as duas identidades se separaram: o Prometeu não usa mais a paleta grafite e prata do d-BMO.
 
-A linguagem combina:
+## 3. Elementos centrais
 
-- ilustração chapada e angular, com luz de contorno;
-- fundo escuro, grafo de nós e arestas em vermelho;
-- tipografia em blocos para o nome e mono para caminhos e comandos;
-- calma: pouco movimento, nenhum brilho excessivo.
+### 3.1 Arte-mestra e herói
 
-Evitar: estética de tribunal real, martelo de juiz, colunas gregas, chamas realistas, fotografia, ilustração gerada por IA e qualquer símbolo político.
+O retrato em gravura com o cabelo em chamas, sobre a chapa de aço. Especificação em [CHARACTER_SPECIFICATION.md](CHARACTER_SPECIFICATION.md).
 
-## 4. Elementos centrais
+### 3.2 Logotipo
 
-### 4.1 Herói
+`PRO / ME / TEU`, empilhado em três linhas, em grafite cor de osso com a tinta escorrendo. É sempre o recorte da arte ([`assets/prometeu-logotipo.png`](assets/prometeu-logotipo.png)), nunca redigitado numa fonte.
 
-Homem negro, digno e sereno, caminhando com a balança da justiça equilibrada. Especificação completa em [CHARACTER_SPECIFICATION.md](CHARACTER_SPECIFICATION.md).
+- Sobre preto ou carvão. Nunca sobre o aço (osso sobre aço não tem contraste) nem sobre a foto.
+- Não distorcer, não girar, não aplicar contorno, sombra ou brilho, não trocar a cor.
+- Complemento opcional: `CONHECIMENTO LOCAL` em mono, maiúsculas espaçadas, aço claro.
+- Área de respiro: no mínimo a altura de uma linha do logotipo (um terço da altura total) em volta.
 
-### 4.2 Símbolo
+### 3.3 Marca
 
-A **balança em chamas**: viga equilibrada, chama vermelha no prato esquerdo, chama preta com brilho off-white no direito. É o símbolo em tamanhos pequenos e quando o herói não cabe. Arquivo: [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg).
+A **chama vermelha sobre a chapa de aço**, rompendo a borda de cima como o cabelo rompe a moldura. É o símbolo em tamanhos pequenos (favicon) e quando o retrato não cabe. Arquivo: [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg).
 
-### 4.3 Logotipo
+### 3.4 Escorridos
 
-Grafia: `PROMETEU`, em maiúsculas, em blocos 5 × 7 off-white, com uma barra vermelha da largura da palavra logo abaixo. Complemento opcional: `CONHECIMENTO LOCAL` em blocos menores, prata industrial.
+Pingos de tinta no pé das letras. Assinatura do logotipo, aplicada com parcimônia nos títulos em blocos dos SVGs. Nunca em texto corrido nem em interface interativa.
 
-Não distorcer, não aplicar contorno nem sombra colorida, não trocar a cor do logotipo por vermelho (vermelho é sinal, não preenchimento).
+## 4. Paleta
 
-### 4.4 Grafo
+Normativa em [DESIGN_TOKENS.md](DESIGN_TOKENS.md): tinta, carvão, aço (três tons), osso (dois tons) e brasa (dois tons).
 
-Nós vermelhos e arestas em vermelho escuro, gerados de forma determinística. Alguns pulsos percorrem as arestas como sinapses. O grafo é fundo: fica sempre atrás de um véu escuro onde houver texto.
+## 5. Composição
 
-## 5. Paleta
+- Retrato ou chapa à esquerda; texto e logotipo à direita, sobre preto.
+- Brasa como acento (item ativo, foco, traço sob o título, marcadores), nunca como fundo de área grande.
+- Superfícies de aço levam texto em tinta preta; superfícies de carvão levam texto em osso.
+- Muito preto em volta. O preto é a moldura.
 
-Normativa em [DESIGN_TOKENS.md](DESIGN_TOKENS.md). Os tons de pele do herói são exclusivos da ilustração e não são cores da marca.
+## 6. Aplicações
 
-## 6. Composição
-
-- Herói à esquerda, caminhando para dentro da peça (para a direita, na direção do texto).
-- Logotipo e texto à direita, sobre o véu escuro.
-- Vermelho como acento (chama, barra do logotipo, nós do grafo, luz de contorno), nunca em grandes áreas de preenchimento.
-- As imagens têm fundo próprio e moldura arredondada: são legíveis no tema escuro e no claro do GitHub.
-
-## 7. Aplicações
-
-- README e documentação (capa, diagrama de arquitetura).
-- Ícone e favicon: só a balança.
+- README e documentação: a capa (`prometeu-capa.jpg`) e o diagrama da arquitetura.
+- Favicon e ícones pequenos: a marca.
+- Ícone do desktop: a cabeça em chamas.
+- Interface web e desktop: [UI_GUIDELINES.md](UI_GUIDELINES.md).
 - CLI: sem cor por padrão; ver [UI_GUIDELINES.md](UI_GUIDELINES.md).
-- Futura interface web: em aberto; ver a proposta em [UI_GUIDELINES.md](UI_GUIDELINES.md) §4.
 
-## 8. Governança dos ativos
+## 7. Governança dos ativos
 
-Ativos ficam em `docs/brand/assets/`, gerados por [`gerar_svgs_readme.py`](gerar_svgs_readme.py). Para cada ativo registrar nome, origem, data e estado (rascunho, aprovado, obsoleto) em [README.md](README.md). Não editar um SVG gerado à mão: mude o gerador e gere de novo. Não publicar imagem de terceiros sem verificar direitos. Não usar saída de IA como ativo da marca.
+A fonte da verdade é a arte-mestra em `docs/brand/fonte/`. Todos os ativos em `docs/brand/assets/` e as cópias no front e no desktop saem dos dois geradores ([README](README.md)). Para cada ativo registrar nome, origem, data e estado no [README](README.md). Não editar um ativo gerado à mão. Não publicar imagem de terceiros sem verificar direitos. Uma arte-mestra nova só entra por decisão do mantenedor, registrada no CHANGELOG.
 
-## 9. Critérios de aprovação
+## 8. Critérios de aprovação
 
 Uma peça está alinhada quando:
 
-1. usa só os tokens (mais os tons de pele, só no herói);
-2. mantém a balança equilibrada e as chamas nos lados certos;
-3. retrata o herói com dignidade (CHARACTER_SPECIFICATION §7);
+1. usa só os tokens (e os tons do grafo, só no grafo);
+2. tem o fundo preto e no máximo um acento de brasa por área de atenção;
+3. põe texto em osso sobre preto ou carvão, e tinta sobre aço;
 4. passa no contraste AA para todo texto;
-5. tem estado parado com `prefers-reduced-motion`;
-6. não sugere funcionalidade que não existe.
+5. retrata o herói com dignidade (CHARACTER_SPECIFICATION §5);
+6. tem estado parado com `prefers-reduced-motion`;
+7. não sugere funcionalidade que não existe.
 
-## 10. Pendências
+## 9. Pendências
 
-- aprovação visual final do herói pelo mantenedor;
-- vistas frontal, três-quartos e em repouso;
-- família tipográfica definitiva (com licença verificada);
-- favicon e ícone em tamanhos reduzidos, testados em 16 e 32 px;
-- decisão sobre a identidade da interface web (ver UI_GUIDELINES §4).
+- teste da marca em 16 e 32 px;
+- família tipográfica própria para títulos, com licença verificada (hoje: pilha condensada do sistema);
+- versão vetorial do logotipo, se for preciso imprimir grande.
