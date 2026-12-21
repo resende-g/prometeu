@@ -97,6 +97,7 @@ class IngestRequest:
     vault: Path
     limits: ConversionLimits = ConversionLimits()
     force: bool = False  # substitui a parte gerada editada à mão, com backup antes
+    subjects: bool = True  # nota nova vai para prometeu/documentos/<assunto>/ (gate J)
 
 
 @dataclass(frozen=True, slots=True)

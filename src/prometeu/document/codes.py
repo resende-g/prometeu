@@ -85,5 +85,7 @@ NEW_WARNING_CODES: frozenset[str] = frozenset(
         # notas de entidade (gate G, G11): arquitetura, seções 5 passo 8, 8 e P8
         "INDEX_ENTITY_NOTE_EDITED",
         "INDEX_ENTITY_ORPHAN",
+        # assuntos (gate J, J6): `.prometeu/assuntos.toml` recusado; valem os embutidos
+        "SUBJECT_RULES_INVALID",
     }
 )

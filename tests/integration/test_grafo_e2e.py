@@ -201,9 +201,12 @@ def _arquivos(vault: Path) -> dict[str, int]:
 
 
 def _ids_dos_documentos(vault: Path) -> dict[str, str]:
-    """Título → id (``doc-…``) lidos do frontmatter das notas geradas pela ingestão."""
+    """Título → id (``doc-…``) lidos do frontmatter das notas geradas pela ingestão.
+
+    A ingestão organiza por assunto (gate J): as notas podem estar em ``documentos/<assunto>/``.
+    """
     ids: dict[str, str] = {}
-    for nota in sorted((vault / "prometeu" / "documentos").glob("*.md")):
+    for nota in sorted((vault / "prometeu" / "documentos").rglob("*.md")):
         dados, _ = parse(nota.read_text(encoding="utf-8"))
         ids[str(dados["titulo"])] = str(dados["id"])
     return ids
@@ -270,6 +273,8 @@ def test_ingestao_indice_consultas(cenario: Cenario) -> None:
     assert len([c for c in criados if c.startswith("prometeu/pessoas/")]) == 2
 
     ids = _ids_dos_documentos(cenario.vault)
+    # gate J: os documentos sobre LGPD foram para a pasta do assunto
+    assert any((cenario.vault / "prometeu" / "documentos" / "Proteção de dados").glob("*.md"))
     assert set(ids) == {"Proteção de dados", "Consumo e privacidade", "Fundamentos"}
     pdf, epub, docx = ids["Proteção de dados"], ids["Consumo e privacidade"], ids["Fundamentos"]
     nota_art7 = (cenario.vault / "prometeu/normas/lei-13709-2018-art-7.md").read_text("utf-8")

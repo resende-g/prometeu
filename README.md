@@ -109,6 +109,22 @@ prometeu ingest livro.epub relatorio.docx artigo.pdf --vault ~/brain
 prometeu ingest pasta_com_documentos --vault ~/brain
 ```
 
+Cada nota nova vai para a pasta do assunto, `prometeu/documentos/<assunto>/` (por exemplo `Locação` ou `Direito do consumidor`). O assunto é decidido sem IA, pelas normas que o documento cita e por palavras-chave de cada área. Documento sem assunto claro fica em `prometeu/documentos/`, e `--sem-assunto` desliga a organização. Você pode criar ou ampliar áreas em `.prometeu/assuntos.toml`:
+
+```toml
+[[assunto]]
+nome = "Condomínio"
+palavras = ["condomínio", "síndico", "assembleia"]
+normas = ["lei-4591-1964"]
+```
+
+Uma nota que já existe fica onde está, mesmo que você a tenha movido de pasta. Para organizar as notas que já estavam soltas em `prometeu/documentos/`, veja o plano e depois aplique:
+
+```sh
+prometeu organizar --vault ~/brain
+prometeu organizar --vault ~/brain --aplicar
+```
+
 Uma pasta é lida sem recursão. Reingerir o mesmo arquivo não muda nada. Nota cuja parte gerada foi editada à mão não é sobrescrita (`VAULT_NOTE_EDITED`); o texto abaixo da linha-sentinela e as chaves do frontmatter que você acrescentou são preservados. PDF digitalizado, EPUB com DRM e DOCX corrompido são recusados com código de erro.
 
 Para substituir mesmo assim a parte gerada de uma nota editada à mão, use `--force`:

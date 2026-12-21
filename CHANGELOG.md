@@ -9,6 +9,7 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 ### Adicionado
 - J1: mapa do vault (`ConsultasGrafo.mapa`): pastas com o número de notas, documentos centrais com o caminho do arquivo, entidades e tags de topo. Ferramenta MCP `mapa`, somente leitura, sugerida como primeira chamada do agente e com um roteiro de navegação; rota `/api/mapa`; `pasta` de cada nó no `/api/grafo`.
 - J2: skills `obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli` e `defuddle` de obsidianmd/obsidian-skills (MIT, sem alteração) e skill `prometeu`, empacotadas no wheel. Comando `prometeu integrar`: detecta Obsidian, Claude Code, Claude Desktop, Hermes, Codex e `~/.agents` sem rede, mostra como ligar o MCP em cada um e, com `--instalar-skills`, copia as skills sem sobrescrever as que não forem do Prometeu.
+- J6: documentos organizados por assunto em `prometeu/documentos/<assunto>/`, decididos sem IA pelas normas citadas (mesmo extrator do grafo) e por palavras-chave de 18 áreas do direito; áreas do usuário em `.prometeu/assuntos.toml` (aviso `SUBJECT_RULES_INVALID` se o arquivo for recusado); `--sem-assunto` no `ingest`; nota existente fica onde está; `prometeu organizar [--aplicar]` move as notas antigas sem nunca sobrescrever.
 - J3: tela inicial Universo: céu com uma estrela por nota, órbitas por tipo ou pasta, núcleo em esfera armilar, feixes de fogo nas ligações, busca com `/`, painel da estrela com leitura da nota, ajustes salvos e passeio quando ninguém mexe.
 
 ### Alterado

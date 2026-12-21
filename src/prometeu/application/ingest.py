@@ -19,6 +19,7 @@ from tempfile import TemporaryDirectory
 from typing import Any, NoReturn
 
 from prometeu import __version__
+from prometeu.application.assuntos import ASSUNTOS_EMBUTIDOS, Area, carregar_areas, classificar
 from prometeu.application.safety import deadline, open_regular, remaining, snapshot
 from prometeu.conversion.safe_zip import SafeZip, ZipLimits
 from prometeu.document import serialization
@@ -53,7 +54,7 @@ from prometeu.document.model import SemanticDocument
 from prometeu.markdown.exporter import MarkdownNoteExporter
 from prometeu.markdown.validator import SubsetMarkdownValidator
 from prometeu.supervision import select_supervisor
-from prometeu.vault.layout import ROOT_FOLDER, VaultLayout
+from prometeu.vault.layout import INDEX_FOLDER, ROOT_FOLDER, VaultLayout
 from prometeu.vault.publish import PublishStatus, publish_document
 
 _PDF_SIGNATURE = b"%PDF-"
@@ -253,6 +254,19 @@ class _RunState:
     supervisor: Supervisor | None
     failure: PrometeuError | None
     prepared: bool = False
+    areas: tuple[Area, ...] | None = None
+
+    def subject_areas(self) -> tuple[tuple[Area, ...], Diagnostic | None]:
+        """Áreas de assunto do vault, lidas uma vez por execução (aviso só na primeira)."""
+        if self.areas is not None:
+            return self.areas, None
+        try:
+            index = self.layout.directory(INDEX_FOLDER)
+        except PrometeuError:
+            self.areas = ASSUNTOS_EMBUTIDOS
+            return self.areas, None
+        self.areas, warning = carregar_areas(index)
+        return self.areas, warning
 
     def ensure_vault(self) -> None:
         """Cria a estrutura `prometeu/` só quando há uma nota validada para publicar."""
@@ -306,7 +320,8 @@ class IngestPipeline:
                 )
         state = _RunState(layout, supervisor, run_failure)
         outcomes = tuple(
-            self._ingest_one(item, request.limits, state, request.force) for item in items
+            self._ingest_one(item, request.limits, state, request.force, request.subjects)
+            for item in items
         )
         mechanisms: tuple[str, ...] = ()
         if supervisor is not None:
@@ -327,7 +342,12 @@ class IngestPipeline:
         return None
 
     def _ingest_one(
-        self, item: _Item, limits: ConversionLimits, state: _RunState, force: bool = False
+        self,
+        item: _Item,
+        limits: ConversionLimits,
+        state: _RunState,
+        force: bool = False,
+        subjects: bool = True,
     ) -> FileOutcome:
         name = item.path.name or str(item.path)
         diagnostics: list[Diagnostic] = []
@@ -336,7 +356,7 @@ class IngestPipeline:
                 raise item.failure
             if state.failure is not None:
                 raise state.failure
-            return self._pipeline(item.path, limits, state, diagnostics, force)
+            return self._pipeline(item.path, limits, state, diagnostics, force, subjects)
         except PrometeuError as error:
             diagnostics.append(Diagnostic(error.code, str(error), Severity.ERROR))
             return _failed(name, error.code, error.exit_code, diagnostics)
@@ -366,8 +386,10 @@ class IngestPipeline:
         state: _RunState,
         diagnostics: list[Diagnostic],
         force: bool = False,
+        subjects: bool = True,
     ) -> FileOutcome:
         started = time.monotonic()
+        subject: str | None = None
         supervisor = state.supervisor
         assert supervisor is not None
 
@@ -409,9 +431,17 @@ class IngestPipeline:
                     remaining(started, limits)
                     self._validate(note, document, diagnostics)
                     remaining(started, limits)
+                    if subjects:
+                        areas, warning = state.subject_areas()
+                        if warning is not None:
+                            diagnostics.append(warning)
+                        subject = classificar(note.text, areas).assunto
+                        remaining(started, limits)
                     # O prazo encerra aqui: depois só resta a publicação atômica.
                 state.ensure_vault()
-                outcome = publish_document(state.layout, note, attachments, force=force)
+                outcome = publish_document(
+                    state.layout, note, attachments, force=force, subject=subject
+                )
         if outcome.backups:
             diagnostics.append(Diagnostic("VAULT_BACKUP_SAVED", outcome.message))
         status = (

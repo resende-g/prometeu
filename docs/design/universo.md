@@ -49,9 +49,18 @@ Decisões:
 - **Acessibilidade:** o canvas tem descrição; busca, lista de órbitas, cartão, painel e ajustes são HTML; `/` foca a busca, Esc limpa; `prefers-reduced-motion` para o giro e o pulso; nomes sobrepostos são omitidos no quadro em vez de empilhados.
 - **Identidade escura na interface toda:** a proposta pendente de `docs/brand/UI_GUIDELINES.md` §4 foi aplicada (tokens em `tokens.css`, contraste AA conferido em `tokens.test.ts`). Ver `ui-ux.md` §8.6.
 
-## 5. Fora deste gate
+## 5. Subpastas por assunto (J6)
 
-- Organizar documentos ingeridos em subpastas por assunto: hoje a organização é por tipo (`prometeu/documentos`, `normas`, `julgados`…), e o céu por pasta já mostra as pastas do usuário. Classificar por assunto sem LLM pede regra própria e decisão de design.
+Pedido do Gabriel depois da primeira entrega: organizar os documentos ingeridos por assunto.
+
+- **Determinístico, sem LLM nem embeddings** (`application/assuntos.py`): cada citação de uma norma da área vale 3 pontos (até 10 citações por norma), pelo mesmo extrator do grafo, então `CDC` e `Lei 8.078/1990` contam igual; cada palavra-chave da área vale 1 (até 5 por palavra, sem acento e sem caixa, palavra inteira). Vence a maior pontuação a partir de 4; empate fica com a área que vem antes. Sem assunto, a nota fica em `prometeu/documentos/`.
+- **18 áreas embutidas** do direito brasileiro (consumidor, locação, proteção de dados, trabalho, penal, processo penal, tributário, licitações, improbidade, servidor público, recuperação e falência, previdência, infância e juventude, ambiental, família e sucessões, processo civil, civil, constitucional). O usuário cria ou amplia áreas em `.prometeu/assuntos.toml` (ou troca todas com `substituir = true`); arquivo inválido, link ou com mais de 64 KiB vira o aviso `SUBJECT_RULES_INVALID` e valem as embutidas.
+- **Onde a nota mora não muda sozinha:** `VaultLayout.find_document` acha a nota existente em `documentos/` ou numa subpasta (link e junção ignorados) e a publicação vai para lá; o assunto só decide o lugar da nota nova. Assim, se o usuário move uma nota de pasta, a reingestão respeita.
+- **Publicação:** a subpasta passa pelas mesmas regras de nome e de caminho das demais pastas e é fixada (`_pinned`) antes da escrita, com as garantias de sempre. Os anexos continuam em `prometeu/anexos/<nota>/`, citados a partir da raiz do vault, então mudar a nota de pasta não quebra as imagens.
+- **Notas antigas:** `prometeu organizar` mostra o plano; com `--aplicar`, liga a nota no destino e só depois a remove da origem, nunca sobrescreve, e mexe só em notas de documento geradas pelo Prometeu e soltas em `documentos/`.
+- A tela Universo, agrupada por pasta, passa a mostrar uma órbita por assunto.
+
+## 6. Fora deste gate
 - Gerar `.base` e `.canvas` no vault a partir do mapa (as skills já ensinam o agente a fazê-lo).
 - Modo "cérebro" 3D da referência.
 - Smoke test manual no Obsidian e CI hospedado deste gate.

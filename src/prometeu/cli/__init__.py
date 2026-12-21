@@ -9,6 +9,7 @@ from prometeu.application.ingest import IngestPipeline
 from prometeu.application.pipeline import ConversionPipeline
 from prometeu.cli import index as index_command
 from prometeu.cli import integrar as integrar_command
+from prometeu.cli import organizar as organizar_command
 from prometeu.document.contracts import ConversionRequest, PrometeuError
 from prometeu.document.ingest import IngestRequest, IngestResult, IngestStatus
 
@@ -68,8 +69,14 @@ def main(argv: list[str] | None = None) -> int:
         help="substitui a parte gerada de notas editadas à mão; "
         "a nota antiga vai antes para .prometeu/backup/",
     )
+    ingest.add_argument(
+        "--sem-assunto",
+        action="store_true",
+        help="não organiza por assunto: a nota nova fica em prometeu/documentos/",
+    )
     index_command.registrar(subcommands)
     integrar_command.registrar(subcommands)
+    organizar_command.registrar(subcommands)
     mcp_parser = subcommands.add_parser(
         "mcp", help="Expor o grafo local pelo Model Context Protocol."
     )
@@ -114,6 +121,8 @@ def main(argv: list[str] | None = None) -> int:
             print(_escape(f"erro: {erro.code}: {erro}"), file=sys.stderr)
             return erro.exit_code
         return 0
+    if args.command == "organizar":
+        return organizar_command.executar(args, _escape)
     if args.command == "integrar":
         return integrar_command.executar(args, _escape)
     if args.command == "index":
@@ -121,7 +130,9 @@ def main(argv: list[str] | None = None) -> int:
         return index_command.executar(args, _escape)
     if args.command == "ingest":
         outcome = IngestPipeline().run(
-            IngestRequest(tuple(args.input), args.vault, force=args.force)
+            IngestRequest(
+                tuple(args.input), args.vault, force=args.force, subjects=not args.sem_assunto
+            )
         )
         _print_ingest(outcome)
         return outcome.exit_code

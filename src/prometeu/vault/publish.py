@@ -649,10 +649,20 @@ def publish_document(
     attachments_dir: Path | None,
     *,
     force: bool = False,
+    subject: str | None = None,
 ) -> PublishOutcome:
-    """Publica ``note`` em ``prometeu/documentos/``; ``attachments_dir`` é a pasta de
-    preparo dos anexos citados (``None`` não publica anexos)."""
-    return publish_note(layout, "documentos", note, attachments_dir, force=force)
+    """Publica ``note`` em ``prometeu/documentos/`` ou ``prometeu/documentos/<subject>/``;
+    ``attachments_dir`` é a pasta de preparo dos anexos citados (``None`` não publica anexos).
+
+    Nota que já existe fica onde está (inclusive se o usuário a moveu de assunto): o
+    ``subject`` só decide o lugar de uma nota nova.
+    """
+    where = layout.find_document(note.filename)
+    if where is None:
+        where = subject or ""
+    return publish_note(
+        layout, "documentos", note, attachments_dir, force=force, subfolder=where or None
+    )
 
 
 def publish_note(
@@ -662,8 +672,9 @@ def publish_note(
     attachments_dir: Path | None = None,
     *,
     force: bool = False,
+    subfolder: str | None = None,
 ) -> PublishOutcome:
-    """Publica ``note`` em ``prometeu/<folder>/`` com todas as garantias do módulo.
+    """Publica ``note`` em ``prometeu/<folder>/[<subfolder>/]`` com todas as garantias do módulo.
 
     ``folder`` é uma das pastas de ``VaultLayout`` (``documentos``, ``normas``...); quem
     chama decide quais lhe cabem (o indexador só usa as cinco de entidade). Uma nota de
@@ -672,11 +683,13 @@ def publish_note(
     ``id``: outro ``id`` no mesmo nome é ``VAULT_ID_COLLISION`` e a nota só é reescrita se o
     ``gerado_sha256`` novo for diferente (a nota gerada não carrega versão do conversor).
     """
-    path = layout.note_path(folder, note.filename)  # valida a pasta, o nome e o caminho
-    relative = Path(ROOT_FOLDER) / folder / note.filename
+    # valida a pasta, a subpasta, o nome e o caminho
+    path = layout.note_path(folder, note.filename, subfolder)
+    parts = (folder,) if subfolder is None else (folder, subfolder)
+    relative = Path(ROOT_FOLDER, *parts, note.filename)
     _ensure_fits([path, *_longest_paths(layout, note, path)])
     try:
-        return _publish(layout, folder, note, attachments_dir, force, relative)
+        return _publish(layout, parts, note, attachments_dir, force, relative)
     except OSError as error:
         if _is_too_long(error):
             raise _too_long() from error
@@ -685,7 +698,7 @@ def publish_note(
 
 def _publish(
     layout: VaultLayout,
-    subfolder: str,
+    parts: tuple[str, ...],
     note: NotaMarkdown,
     staging: Path | None,
     force: bool,
@@ -693,7 +706,8 @@ def _publish(
 ) -> PublishOutcome:
     name = note.filename
     backups: list[Path] = []
-    with _pinned(layout, ROOT_FOLDER, subfolder) as folder:
+    # A subpasta de assunto é criada aqui; as pastas de ``FOLDERS`` já vêm de ``ensure``.
+    with _pinned(layout, ROOT_FOLDER, *parts, create=len(parts) > 1) as folder:
         plan = _decide(folder.read(name), note, force)
         if staging is not None:
             _check_attachments(layout, note, staging)  # antes de qualquer escrita

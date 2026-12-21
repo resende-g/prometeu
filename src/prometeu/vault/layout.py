@@ -27,6 +27,7 @@ FOLDERS = (
     "_entrada",
 )
 ROOT_FOLDER = "prometeu"
+DOCUMENTS_FOLDER = "documentos"
 INDEX_FOLDER = ".prometeu"
 MAX_NAME_LENGTH = 200
 # Limite de um componente: 255 bytes UTF-8 (Linux) ou 255 unidades UTF-16 (NTFS).
@@ -166,12 +167,13 @@ class VaultLayout:
         base = self.root / ROOT_FOLDER
         folders = [self.root / INDEX_FOLDER, self.root / INDEX_FOLDER / "backup"]
         folders += [base / folder for folder in FOLDERS]
-        with suppress(OSError):
-            folders += [
-                Path(entry.path)
-                for entry in os.scandir(base / "anexos")
-                if entry.is_dir(follow_symlinks=False)
-            ]
+        for nested in ("anexos", "documentos"):  # anexos/<nota>/ e documentos/<assunto>/
+            with suppress(OSError):
+                folders += [
+                    Path(entry.path)
+                    for entry in os.scandir(base / nested)
+                    if entry.is_dir(follow_symlinks=False)
+                ]
         limit = time.time() - ORPHAN_AGE_SECONDS
         for folder in folders:
             with suppress(OSError), os.scandir(folder) as entries:
@@ -217,11 +219,16 @@ class VaultLayout:
             raise _outside()
         return current
 
-    def _file(self, folder: str, name: str, suffix: str | None) -> Path:
+    def _file(
+        self, folder: str, name: str, suffix: str | None, subfolder: str | None = None
+    ) -> Path:
         if folder not in FOLDERS:
             raise _outside("Pasta desconhecida do vault.")
+        if subfolder is not None and folder != DOCUMENTS_FOLDER:
+            raise _outside("Só os documentos são organizados em subpastas.")
         check_name(name, suffix)
-        path = self.directory(ROOT_FOLDER, folder) / name
+        extra = () if subfolder is None else (subfolder,)
+        path = self.directory(ROOT_FOLDER, folder, *extra) / name
         try:
             info = os.lstat(path)
         except FileNotFoundError:
@@ -232,8 +239,41 @@ class VaultLayout:
             raise _outside("Já existe uma pasta com o nome da nota.")
         return path
 
-    def note_path(self, folder: str, name: str) -> Path:
-        return self._file(folder, name, ".md")
+    def note_path(self, folder: str, name: str, subfolder: str | None = None) -> Path:
+        """``prometeu/<folder>/[<subfolder>/]<name>``; subpasta só em ``documentos`` (J6)."""
+        return self._file(folder, name, ".md", subfolder)
+
+    def find_document(self, name: str) -> str | None:
+        """Onde a nota ``name`` já está: ``""`` em ``documentos/``, o nome da subpasta em
+        ``documentos/<assunto>/``, ``None`` se não existe. Link e junção são ignorados; com o
+        mesmo nome em duas subpastas, vale a primeira em ordem alfabética (determinístico)."""
+        check_name(name, ".md")
+        base = self.directory(ROOT_FOLDER, DOCUMENTS_FOLDER)
+        try:
+            if stat.S_ISREG(os.lstat(base / name).st_mode):
+                return ""
+        except OSError:
+            pass
+        try:
+            with os.scandir(base) as entries:
+                subfolders = sorted(
+                    e.name
+                    for e in entries
+                    if e.is_dir(follow_symlinks=False) and not e.is_symlink()
+                )
+        except OSError:
+            return None
+        for sub in subfolders:
+            try:
+                check_name(sub)
+                info = os.lstat(base / sub)
+                if is_link(info):
+                    continue
+                if stat.S_ISREG(os.lstat(base / sub / name).st_mode):
+                    return sub
+            except (OSError, InputError):
+                continue
+        return None
 
     def attachment_dir(self, stem: str, *, create: bool = False) -> Path:
         """``prometeu/anexos/<stem>/``, em que ``stem`` é o nome da nota sem ``.md``."""

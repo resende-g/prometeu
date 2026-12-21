@@ -37,6 +37,7 @@ busca recomeça no fim da anterior. A ligação entre dispositivo e norma é por
 """
 
 import re
+from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -274,6 +275,15 @@ def _citacoes(texto: str) -> list[_Citacao]:
             achadas.append(_Citacao(lei.inicio, lei.fim, lei.norma, None))
     achadas.sort(key=lambda c: (c.inicio, c.fim))
     return achadas
+
+
+def normas_citadas(texto: str) -> Counter[str]:
+    """Quantas vezes cada norma é citada no texto, pelo ``id_base`` (``lei-8078-1990``).
+
+    Mesmas regras da extração do grafo (sigla sozinha não conta); usado para decidir o
+    assunto de um documento na ingestão (gate J).
+    """
+    return Counter(c.norma.id_base for c in _citacoes(texto))
 
 
 def _entre_parenteses(texto: str, token: _Token) -> bool:
