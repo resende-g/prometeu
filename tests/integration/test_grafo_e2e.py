@@ -492,3 +492,19 @@ def test_reindexar_sem_mudanca_edicao_pontual_e_rebuild_equivalente(tmp_path: Pa
     assert _arquivos(vault) == depois  # reconstruir o índice não toca nas notas
     _sem_texto_de_documento(reconstruido)
     assert c.log_rede.read_text(encoding="utf-8") == ""
+
+
+def test_vault_so_com_notas_do_usuario_ganha_as_notas_de_entidade(tmp_path: Path) -> None:
+    # Vault em que o Prometeu nunca ingeriu nada: sem ``prometeu/``. As notas de entidade das
+    # normas e dos julgados citados pelo usuário precisam ser criadas mesmo assim.
+    vault = tmp_path / "vault"
+    (vault / "notas").mkdir(parents=True)
+    (vault / "notas" / "a.md").write_text(
+        "# Estudo\n\nO STF julgou a ADPF 130. Art. 7º da Lei 13.709/2018.\n", "utf-8"
+    )
+    from prometeu.graph.indexer import indexar_vault
+
+    resultado = indexar_vault(vault)
+    assert not [a for a in resultado.avisos if a.code == "INDEX_NOTE_SKIPPED"]
+    assert (vault / "prometeu" / "julgados" / "stf-adpf-130.md").is_file()
+    assert (vault / "prometeu" / "normas" / "lei-13709-2018.md").is_file()

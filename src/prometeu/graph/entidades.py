@@ -320,6 +320,9 @@ def _publicar(
             max_citado_em=max_citado_em,
             total_citacoes=None if orfa else dados.get("total"),
         )
+        # Vault sem nenhum documento ingerido ainda não tem ``prometeu/<tipo>/``: a pasta é
+        # criada aqui, só quando há uma nota de entidade para gravar.
+        layout.directory(ROOT_FOLDER, pasta_do_tipo, create=True)
         saida = publish_note(layout, pasta_do_tipo, nota)
     except PrometeuError as erro:
         if erro.code == _COLISAO and orfa:
