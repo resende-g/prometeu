@@ -2,6 +2,25 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [Não lançado] — 2026-12-21 — Nova identidade visual
+
+Por decisão do mantenedor, o projeto adota a identidade de uma arte-mestra fornecida por ele (`docs/brand/fonte/prometeu-arte.png`): retrato em gravura sobre chapa de aço escovado, cabelo em chamas cor de osso, chama vermelha e o logotipo PRO/ME/TEU em grafite escorrido.
+
+### Alterado
+- Paleta nova, medida na arte: tinta `#000000`, carvão `#121110`, aço (`#B5AEA6`, `#8A837B`, `#5F5A54`), osso (`#EBD5B3`, `#F6EAD5`) e brasa (`#EC2024`, `#9C1015`). Contraste conferido em `docs/brand/DESIGN_TOKENS.md` e em `tokens.test.ts`.
+- README: a capa passa a ser a arte (`docs/brand/assets/prometeu-capa.jpg`); o diagrama da arquitetura foi redesenhado (cartões em carvão com faixa de aço, título com escorridos) e mostra os gates F a I como feitos.
+- Interface web: tema escuro; `.glass` virou `.chapa` e `--glass-*` virou `--chapa-*`; cabeçalho com o logotipo, navegação em placas de aço, retrato na página inicial, favicon com a marca, cores dos nós do grafo na paleta (com amostra no filtro) e rótulos em osso.
+- Desktop: tema escuro, logotipo e retrato novos, ícone do app (`src-tauri/icons/icon.png`) com a cabeça em chamas. O logotipo antigo (`prometeu-logo.png`) saiu.
+- Servidor web: serve `.jpg` como `image/jpeg`.
+- `docs/brand/`: diretrizes, tokens, especificação do herói e diretrizes de interface reescritos; `docs/design/ui-ux.md` §8 marcado como substituído.
+
+### Adicionado
+- `docs/brand/gerar_ativos_raster.py`: recorta da arte a capa, o retrato, o logotipo e o ícone do desktop.
+- `docs/brand/gerar_svgs_readme.py`: aço escovado, escorridos e a nova marca (a chama vermelha sobre a chapa de aço).
+
+### Removido
+- `docs/brand/assets/readme-hero.svg` e o desenho por código do herói com a balança em chamas (continuam no histórico do Git).
+
 ## [0.3.0] — 2026-12-17 — Gates F, G, H e I: grafo, MCP e interface web
 
 Release que reúne os gates F (ingestão, 0.2.1), G (grafo), H (MCP) e I (interface web). Versão do pacote: 0.2.1 → 0.3.0. A tag não foi criada; o PR e o merge são do Gabriel.

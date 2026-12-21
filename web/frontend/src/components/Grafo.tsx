@@ -2,6 +2,8 @@ import type Graph from "graphology";
 import type Sigma from "sigma";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  COR_ROTULO,
+  COR_TIPO,
   ROTULO_TIPO,
   TIPOS_NO,
   aplicarEstadoVisual,
@@ -73,6 +75,7 @@ export function Grafo({ dados, criarTrabalhador = criarTrabalhadorPadrao }: Prop
             ...DEFAULT_STYLES.nodes,
             visibility: { whenData: "hidden", then: "hidden", else: "visible" },
             zIndex: { attribute: "zIndex", defaultValue: 0 },
+            labelColor: COR_ROTULO,
           },
           edges: {
             ...DEFAULT_STYLES.edges,
@@ -107,7 +110,7 @@ export function Grafo({ dados, criarTrabalhador = criarTrabalhadorPadrao }: Prop
 
   return (
     <section className="grafo" aria-label="Grafo de conhecimento">
-      <div className="glass grafo__painel" role="search">
+      <div className="chapa grafo__painel" role="search">
         <label className="grafo__busca">
           <Icone nome="buscar" />
           <span className="visually-hidden">Buscar no grafo</span>
@@ -129,6 +132,7 @@ export function Grafo({ dados, criarTrabalhador = criarTrabalhadorPadrao }: Prop
                 checked={!filtros.tiposOcultos.has(tipo)}
                 onChange={() => alternarTipo(tipo)}
               />
+              <span className="grafo__cor" style={{ background: COR_TIPO[tipo] }} aria-hidden="true" />
               {ROTULO_TIPO[tipo]}
             </label>
           ))}
@@ -154,7 +158,7 @@ export function Grafo({ dados, criarTrabalhador = criarTrabalhadorPadrao }: Prop
         )}
       </div>
       {dados.nos.length === 0 ? (
-        <p role="status" className="glass grafo__vazio">
+        <p role="status" className="chapa grafo__vazio">
           Nenhum nó para mostrar.
         </p>
       ) : (

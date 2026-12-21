@@ -1,54 +1,63 @@
-/* Tokens do Prometeu. Paleta derivada do design-base-kit (kit só como base:
-   cores são fatos de design, nenhum ativo copiado). Variantes de texto são
-   escurecidas dos verdes/neutros do kit para cumprir WCAG AA. */
+/* Tokens do Prometeu (docs/brand/DESIGN_TOKENS.md). Cores medidas na arte-mestra
+   (docs/brand/fonte/prometeu-arte.png): preto da moldura, chapa de aço escovado,
+   osso do logotipo e do cabelo em chamas, brasa da chama vermelha. Tema escuro só. */
 :root {
-  /* Fundo: degradê verde suave (tints do kit) */
-  --bg: #f5f7fa;
-  --bg-elevated: #ffffff;
-  --bg-gradient-from: #e8f5e9;
-  --bg-gradient-to: #c8e6c9;
+  color-scheme: dark;
 
-  /* Vidro */
-  --glass-bg: rgba(255, 255, 255, 0.7);
-  --glass-border: rgba(255, 255, 255, 0.55);
-  --glass-blur: blur(16px);
-  --glass-shadow: 0 8px 32px rgba(38, 50, 56, 0.16);
+  /* Fundo: o preto da moldura e o carvão das superfícies */
+  --bg: #000000;
+  --bg-elevated: #121110;
+
+  /* Aço escovado (gráfico; texto sobre aço é sempre tinta preta) */
+  --aco-claro: #b5aea6;
+  --aco: #8a837b;
+  --aco-escuro: #5f5a54;
+
+  /* Chapa: painel em carvão, levemente translúcido sobre o grafo */
+  --chapa-bg: rgba(18, 17, 16, 0.9);
+  --chapa-borda: #5f5a54;
+  --chapa-blur: blur(10px);
+  --chapa-sombra: 0 12px 32px rgba(0, 0, 0, 0.7);
 
   /* Texto */
-  --text: #263238;
-  --text-muted: #4d4d4d;
+  --text: #ebd5b3;
+  --text-muted: #b5aea6;
+  --tinta: #000000;
 
-  /* Marca */
-  --primary: #28cb8b;
-  --primary-on: #263238;
-  --accent: #1b5e1f;
-  --accent-hover: #103e13;
-  --accent-on: #ffffff;
-  --focus-ring: #1b5e1f;
+  /* Marca: osso é a cor principal; brasa é sinal */
+  --primary: #ebd5b3;
+  --primary-on: #000000;
+  --brasa: #ec2024;
+  --accent: #f23a3a;
+  --accent-hover: #ff5a55;
+  --accent-on: #000000;
+  --focus-ring: #ec2024;
 
-  /* Estados (versões de texto escurecidas dos tons do kit) */
-  --danger: #b71c1c;
-  --warning: #7a5200;
-  --success: #1b5e1f;
-  --info: #0b5394;
+  /* Estados: nunca só a cor, sempre com ícone e texto */
+  --danger: #ff5a55;
+  --warning: #f0b45e;
+  --success: #d8cfc2;
+  --info: #ebd5b3;
 
-  /* Tipos de nó do grafo */
-  --node-doc: #237d31;
-  --node-norma: #1565c0;
-  --node-secao: #c62828;
-  --node-trecho: #7b1fa2;
-  --node-julgado: #bf4e00;
-  --node-orgao: #00796b;
-  --node-obra: #9a6200;
-  --node-pessoa: #c2185b;
-  --node-tag: #00838f;
-  --node-url: #5f6b76;
+  /* Tipos de nó do grafo: tons de osso, brasa, fogo e aço, todos ≥ 3:1 sobre o fundo */
+  --node-doc: #ebd5b3;
+  --node-secao: #b8a486;
+  --node-trecho: #8f8170;
+  --node-norma: #f23a3a;
+  --node-julgado: #ff7a66;
+  --node-orgao: #e8915a;
+  --node-obra: #d9a15b;
+  --node-pessoa: #c9472f;
+  --node-tag: #a39b93;
+  --node-url: #77716a;
 
   /* Escala */
-  --radius: 16px;
+  --radius: 6px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 16px;
   --space-4: 24px;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --font-titulo: Impact, Haettenschweiler, "Arial Narrow Bold", "Roboto Condensed", "Helvetica Neue", sans-serif;
 }

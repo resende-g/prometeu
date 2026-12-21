@@ -16,7 +16,7 @@ interface Props {
 
 export function Configuracoes({ estado, reduzirTransparencia, aoAlternar }: Props) {
   return (
-    <section className="glass pagina" aria-labelledby="t-config">
+    <section className="chapa pagina" aria-labelledby="t-config">
       <h1 id="t-config">Configurações</h1>
       {estado.tipo === "carregando" && <Carregando />}
       {estado.tipo === "erro" && <Erro mensagem={estado.mensagem} />}

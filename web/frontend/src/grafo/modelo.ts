@@ -1,19 +1,23 @@
 import Graph from "graphology";
 import type { Filtros, RespostaGrafo, TipoNo } from "./tipos";
 
-// Cores por tipo: paleta do projeto (tokens.css), escolhidas para contrastar com o vidro claro.
+// Cores por tipo: os mesmos valores de --node-* em tokens.css (o sigma desenha em WebGL e não lê
+// CSS). Tons de osso, brasa, fogo e aço da arte-mestra, todos ≥ 3:1 sobre o fundo preto.
 export const COR_TIPO: Record<TipoNo, string> = {
-  documento: "#237D31",
-  secao: "#43A046",
-  trecho: "#81C784",
-  norma: "#2194F3",
-  julgado: "#E53835",
-  orgao: "#FBC02D",
-  obra: "#263238",
-  pessoa: "#717171",
-  tag: "#28CB8B",
-  url: "#89939E",
+  documento: "#EBD5B3",
+  secao: "#B8A486",
+  trecho: "#8F8170",
+  norma: "#F23A3A",
+  julgado: "#FF7A66",
+  orgao: "#E8915A",
+  obra: "#D9A15B",
+  pessoa: "#C9472F",
+  tag: "#A39B93",
+  url: "#77716A",
 };
+
+/** Cor dos rótulos dos nós: osso sobre o fundo preto. */
+export const COR_ROTULO = "#EBD5B3";
 
 export const ROTULO_TIPO: Record<TipoNo, string> = {
   documento: "Documento",
@@ -30,7 +34,8 @@ export const ROTULO_TIPO: Record<TipoNo, string> = {
 
 export const TIPOS_NO = Object.keys(ROTULO_TIPO) as TipoNo[];
 
-const COR_DESMAIADA = "#ABBED1";
+// Esmaecido e arestas: aço quase apagado, que recua para o preto.
+const COR_DESMAIADA = "#34302C";
 
 /** Remove caixa e acentos para comparar textos. */
 export function normalizar(texto: string): string {

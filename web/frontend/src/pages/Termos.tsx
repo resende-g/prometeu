@@ -1,6 +1,6 @@
 export function Termos() {
   return (
-    <section className="glass pagina" aria-labelledby="t-termos">
+    <section className="chapa pagina" aria-labelledby="t-termos">
       <h1 id="t-termos">Termos e privacidade</h1>
       <ul>
         <li>O Prometeu é local: seus documentos e o grafo ficam no seu computador.</li>

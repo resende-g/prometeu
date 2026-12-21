@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BookOpen, Check, FilePlus2, FileText, FolderOpen, Library, LockKeyhole, Plus, RefreshCw, Settings, TriangleAlert } from 'lucide-react';
 import { convertSelected, revealEpub, selectAndInspect } from './desktop';
 import type { Conversion, ConversionMetadata, Inspection } from './desktop';
-import prometeuLogo from './assets/prometeu-logo.png';
+import logotipo from './assets/prometeu-logotipo.png';
+import retrato from './assets/prometeu-retrato.jpg';
 
 type State =
   | { phase: 'library' | 'selecting' | 'inspecting' }
@@ -85,7 +86,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <div className="brand"><img src={prometeuLogo} alt="" /><span>PROMETEU</span></div>
+        <div className="brand"><img src={logotipo} alt="Prometeu" /><span>Conhecimento<br />local</span></div>
         <nav aria-label="Navegação principal">
           <button className={`nav-item ${state.phase === 'library' ? 'active' : ''}`} onClick={() => setState({ phase: 'library' })} aria-current={state.phase === 'library' ? 'page' : undefined}>
             <Library aria-hidden="true" size={18} />Biblioteca
@@ -98,7 +99,6 @@ export default function App() {
           </button>
         </nav>
         <div className="sidebar-signature">
-          <img src={prometeuLogo} alt="" />
           <p>Transformando conhecimento<br />em liberdade.</p>
         </div>
       </aside>
@@ -115,7 +115,7 @@ export default function App() {
               <button className="primary" onClick={selectPdf}><Plus aria-hidden="true" size={18} />Converter PDF</button>
             </div>
             <section className="empty-state" aria-labelledby="empty-title">
-              <img className="hero-logo" src={prometeuLogo} alt="" />
+              <img className="hero-logo" src={retrato} alt="" />
               <h2 id="empty-title">Bem-vindo ao Prometeu</h2>
               <p className="muted">Transforme seu PDF em um livro digital.</p>
               <p className="privacy-copy">Seus documentos permanecem neste computador.<br />Nenhum arquivo é enviado para servidores.</p>
