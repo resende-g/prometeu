@@ -118,6 +118,15 @@ palavras = ["condomínio", "síndico", "assembleia"]
 normas = ["lei-4591-1964"]
 ```
 
+Para não montar as áreas do zero, peça um rascunho tirado do seu próprio vault. O comando lê só o índice (rode `prometeu index` antes) e propõe uma área para cada tag e cada pasta sua com duas ou mais notas, com as normas que elas citam em comum. Também aponta quais áreas embutidas aparecem no vault e quais normas citadas nenhuma área cobre:
+
+```sh
+prometeu assuntos sugerir --vault ~/brain
+prometeu assuntos sugerir --vault ~/brain --escrever
+```
+
+Com `--escrever`, o rascunho vai também para `.prometeu/assuntos.sugeridos.toml`; revise e renomeie para `assuntos.toml` para usar. O `assuntos.toml` em uso nunca é alterado.
+
 Uma nota que já existe fica onde está, mesmo que você a tenha movido de pasta. Para organizar as notas que já estavam soltas em `prometeu/documentos/`, veja o plano e depois aplique:
 
 ```sh

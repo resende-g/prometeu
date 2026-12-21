@@ -322,7 +322,9 @@ passam do limiar; senão ela fica em `prometeu/documentos/`. Nota que já existe
 (`VaultLayout.find_document`). `SUBJECT_RULES_INVALID` avisa que `.prometeu/assuntos.toml`
 foi recusado (TOML inválido, chave desconhecida, nome que não serve de pasta, link ou mais de
 64 KiB) e que valem só as áreas embutidas. `prometeu organizar` move as notas já ingeridas
-de `prometeu/documentos/` para as subpastas, só com `--aplicar`.
+de `prometeu/documentos/` para as subpastas, só com `--aplicar`. `prometeu assuntos sugerir`
+(`application/sugerir_assuntos.py`) monta um rascunho de `assuntos.toml` a partir do índice;
+o teste garante que o rascunho passa por `ler_regras` sem edição.
 
 Indexador do grafo (`graph/indexer.py`; escreve em `.prometeu/` e, no passo 8, só nas notas
 de entidade): os avisos acima saem

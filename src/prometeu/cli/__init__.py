@@ -7,6 +7,7 @@ from pathlib import Path
 
 from prometeu.application.ingest import IngestPipeline
 from prometeu.application.pipeline import ConversionPipeline
+from prometeu.cli import assuntos as assuntos_command
 from prometeu.cli import index as index_command
 from prometeu.cli import integrar as integrar_command
 from prometeu.cli import organizar as organizar_command
@@ -77,6 +78,7 @@ def main(argv: list[str] | None = None) -> int:
     index_command.registrar(subcommands)
     integrar_command.registrar(subcommands)
     organizar_command.registrar(subcommands)
+    assuntos_command.registrar(subcommands)
     mcp_parser = subcommands.add_parser(
         "mcp", help="Expor o grafo local pelo Model Context Protocol."
     )
@@ -121,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
             print(_escape(f"erro: {erro.code}: {erro}"), file=sys.stderr)
             return erro.exit_code
         return 0
+    if args.command == "assuntos":
+        return assuntos_command.executar(args, _escape)
     if args.command == "organizar":
         return organizar_command.executar(args, _escape)
     if args.command == "integrar":

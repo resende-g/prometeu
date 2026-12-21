@@ -60,7 +60,17 @@ Pedido do Gabriel depois da primeira entrega: organizar os documentos ingeridos 
 - **Notas antigas:** `prometeu organizar` mostra o plano; com `--aplicar`, liga a nota no destino e só depois a remove da origem, nunca sobrescreve, e mexe só em notas de documento geradas pelo Prometeu e soltas em `documentos/`.
 - A tela Universo, agrupada por pasta, passa a mostrar uma órbita por assunto.
 
-## 6. Fora deste gate
+## 6. Sugestão de áreas (J7)
+
+As 18 áreas embutidas são genéricas; o vault de cada um tem os seus assuntos. `prometeu assuntos sugerir` lê o índice (`ConsultasSQLite.perfil`: caminho, normas citadas e tags de cada documento, com teto de 200 mil linhas por lista) e propõe, em TOML comentado:
+
+- uma área por **tag** marcada em 2 ou mais notas e por **pasta do usuário** (fora de `prometeu/` e de pastas ocultas) com 2 ou mais notas; tag e pasta de mesmo nome viram uma área só; nome que não serve de pasta fica de fora;
+- em cada área, as **normas** citadas por pelo menos metade das suas notas (e por duas), até 5;
+- em comentário, as áreas embutidas que aparecem no vault, as que não aparecem (para quem quiser `substituir = true`) e as normas citadas em várias notas que nenhuma área cobre.
+
+O rascunho é determinístico, passa pelo mesmo leitor de regras do `assuntos.toml` (teste) e só é gravado, com `--escrever`, em `.prometeu/assuntos.sugeridos.toml`; o usuário revisa e renomeia. O conteúdo das notas não sai da máquina.
+
+## 7. Fora deste gate
 - Gerar `.base` e `.canvas` no vault a partir do mapa (as skills já ensinam o agente a fazê-lo).
 - Modo "cérebro" 3D da referência.
 - Smoke test manual no Obsidian e CI hospedado deste gate.

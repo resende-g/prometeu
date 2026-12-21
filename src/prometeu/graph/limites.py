@@ -47,6 +47,7 @@ MAX_MAPA_DOCUMENTOS: Final = 40
 MAX_MAPA_ENTIDADES: Final = 10  # por tipo
 MAX_MAPA_TAGS: Final = 15
 MAX_MAPA_PASTAS: Final = 60
+MAX_PERFIL_LINHAS: Final = 200_000  # linhas por lista no perfil para sugerir assuntos
 
 MAX_CANDIDATOS_RELACIONADOS: Final = 1_000  # documentos comparados por Jaccard
 TETO_INTENSIDADE_OCORRENCIAS: Final = 64  # intensidade = log2(1 + n) / log2(1 + 64)

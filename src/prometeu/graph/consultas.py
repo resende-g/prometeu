@@ -93,6 +93,7 @@ from prometeu.graph.limites import (
     MAX_MAPA_TAGS,
     MAX_NOS_GRAFO,
     MAX_NOS_VIZINHANCA,
+    MAX_PERFIL_LINHAS,
     MAX_SALTOS_CAMINHO,
     MAX_SALTOS_VIZINHANCA,
     MAX_TERMOS_CONSULTA,
@@ -125,6 +126,7 @@ __all__ = [
     "PaginaNota",
     "Passo",
     "PastaMapa",
+    "PerfilVault",
     "Relacionado",
     "ResultadoBusca",
     "ResumoEntidade",
@@ -389,6 +391,22 @@ _SQL_MAPA_DOCUMENTOS: Final = (
     "FROM nos AS n LEFT JOIN arquivos AS a ON a.id = n.arquivo_id "
     "WHERE n.tipo = 'documento') ORDER BY peso DESC, grau DESC, id LIMIT ?1"
 )
+# Perfil do vault para sugerir assuntos (gate J, J7): três listas cruas, agregadas em Python.
+_SQL_PERFIL_DOCUMENTOS: Final = (
+    "SELECT n.id, a.caminho FROM nos AS n JOIN arquivos AS a ON a.id = n.arquivo_id "
+    "WHERE n.tipo = 'documento' ORDER BY n.id LIMIT ?1"
+)
+_SQL_PERFIL_CITACOES: Final = (
+    "SELECT s.origem, s.destino FROM sinapses AS s JOIN nos AS d ON d.id = s.destino "
+    "WHERE s.tipo = 'cita' AND d.tipo = 'norma' ORDER BY s.origem, s.destino LIMIT ?1"
+)
+_SQL_PERFIL_TAGS: Final = (
+    "SELECT s.origem, t.titulo FROM sinapses AS s JOIN nos AS t ON t.id = s.destino "
+    "WHERE s.tipo = 'marcado_com' AND t.tipo = 'tag' ORDER BY s.origem, t.titulo LIMIT ?1"
+)
+_SQL_PERFIL_NORMAS: Final = (
+    "SELECT id, titulo FROM nos WHERE tipo = 'norma' AND id IN (SELECT value FROM json_each(?1))"
+)
 _SQL_PASTAS_DOS_NOS: Final = (
     "SELECT n.id, a.caminho FROM nos AS n JOIN arquivos AS a ON a.id = n.arquivo_id "
     "WHERE n.id IN (SELECT value FROM json_each(?1))"
@@ -578,6 +596,21 @@ class MapaVault:
     nos_por_tipo: Mapping[str, int]
     arquivos: int
     geracao: int
+
+
+@dataclass(frozen=True, slots=True)
+class PerfilVault:
+    """Matéria-prima para sugerir assuntos: quem é cada documento, o que cita e como é marcado.
+
+    ``citacoes`` e ``tags`` são por documento (id agregado); ``normas`` dá o título de cada
+    norma citada, já no id base (``norma-lei-8078-1990``, sem artigo).
+    """
+
+    caminhos: Mapping[str, str]
+    citacoes: Mapping[str, frozenset[str]]
+    tags: Mapping[str, frozenset[str]]
+    normas: Mapping[str, str]
+    truncado: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -994,6 +1027,15 @@ def _expandir(
             if depois_da_chave >= parar_apos:
                 break
     return _Expansao(distancia, sorted((d, i) for i, d in distancia.items()), corte)
+
+
+_NORMA_BASE: Final = re.compile(r"norma-(?:constituicao-1988|[a-z]+(?:-[a-z]+)*-\d+-\d{4})")
+
+
+def _norma_base(id_no: str) -> str | None:
+    """``norma-lei-13709-2018-art-7-paragrafo-1`` → ``norma-lei-13709-2018``."""
+    achado = _NORMA_BASE.match(id_no)
+    return None if achado is None else achado.group(0)
 
 
 def _pasta_de(caminho: object) -> str:
@@ -1711,6 +1753,40 @@ class ConsultasSQLite:
             nos_por_tipo=nos_por_tipo,
             arquivos=arquivos,
             geracao=geracao,
+        )
+
+    def perfil(self) -> PerfilVault:
+        """Documentos (com caminho), normas que cada um cita e tags de cada um; tetos fixos."""
+        with self._consulta() as ex:
+            ex.checar()
+            docs = ex.c.execute(_SQL_PERFIL_DOCUMENTOS, (MAX_PERFIL_LINHAS + 1,)).fetchall()
+            ex.checar()
+            cita = ex.c.execute(_SQL_PERFIL_CITACOES, (MAX_PERFIL_LINHAS + 1,)).fetchall()
+            ex.checar()
+            marcas = ex.c.execute(_SQL_PERFIL_TAGS, (MAX_PERFIL_LINHAS + 1,)).fetchall()
+            truncado = any(len(x) > MAX_PERFIL_LINHAS for x in (docs, cita, marcas))
+            citacoes: dict[str, set[str]] = {}
+            for origem, destino in cita[:MAX_PERFIL_LINHAS]:
+                base = _norma_base(_como_texto(destino))
+                if base is not None:
+                    citacoes.setdefault(id_agregado(_como_texto(origem)), set()).add(base)
+            tags: dict[str, set[str]] = {}
+            for origem, titulo in marcas[:MAX_PERFIL_LINHAS]:
+                tags.setdefault(id_agregado(_como_texto(origem)), set()).add(
+                    _limpar_linha(titulo, MAX_TITULO)
+                )
+            todas = sorted({n for ns in citacoes.values() for n in ns})
+            ex.checar()
+            titulos = {
+                _como_texto(i): _limpar_linha(t, MAX_TITULO)
+                for i, t in ex.c.execute(_SQL_PERFIL_NORMAS, (_json_de(todas),)).fetchall()
+            }
+        return PerfilVault(
+            caminhos={_como_texto(i): _como_texto(c) for i, c in docs[:MAX_PERFIL_LINHAS]},
+            citacoes={k: frozenset(v) for k, v in citacoes.items()},
+            tags={k: frozenset(v) for k, v in tags.items()},
+            normas={n: titulos.get(n, n.removeprefix("norma-")) for n in todas},
+            truncado=truncado,
         )
 
     def subgrafo(
