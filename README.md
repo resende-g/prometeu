@@ -47,7 +47,9 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, notas de entidade, consultas | Concluído no gate G, nesta branch; aguarda merge do PR #18 |
 | `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (G13, PR #18, aguarda merge) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
-| Interface web | Grafo navegável em `127.0.0.1` | Funciona (gate I, 0.3.0); aguarda PR |
+| Interface web | Tela Universo (céu de notas) e grafo navegável em `127.0.0.1` | Funciona (gates I e J); Universo aguarda PR |
+| Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Feito no gate J; aguarda PR |
+| `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Feito no gate J; aguarda PR |
 | Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
 
 ## Documentação
@@ -187,6 +189,28 @@ mcp_servers:
 ```
 
 Depois, rode `hermes chat` e peça para usar as ferramentas do Prometeu.
+
+#### Mapa: por onde o agente começa
+
+A primeira ferramenta que o agente deve chamar é `mapa`: numa resposta só, ela diz em que pasta cada tipo de nota mora, quais documentos concentram as ligações (com o caminho do arquivo, pronto para abrir), as entidades e tags de topo e qual ferramenta usar em seguida. Em vez de listar pastas e abrir notas uma a uma, o agente parte do mapa direto para `buscar`, `vizinhanca` ou `ler_nota`.
+
+### Integrar com o que já está na máquina
+
+O Prometeu complementa o Obsidian e os agentes que você já usa. `prometeu integrar` mostra o que encontrou (Obsidian, Claude Code, Claude Desktop, Hermes, Codex e `~/.agents`), sem rede e sem executar nada, com o comando para ligar o MCP em cada um:
+
+```sh
+prometeu integrar --vault ~/brain
+```
+
+Com `--instalar-skills`, copia para os agentes encontrados a skill `prometeu` (como navegar o vault pelo `mapa`) e as skills do Obsidian incorporadas de [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) (`obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli` e `defuddle`, licença MIT). Uma skill de mesmo nome que não tenha sido instalada pelo Prometeu é mantida; a configuração MCP dos clientes nunca é editada.
+
+```sh
+prometeu integrar --instalar-skills
+```
+
+### Universo: o céu do seu conhecimento
+
+`prometeu graph serve --vault ~/brain` abre a tela inicial Universo: cada nota é uma estrela, as órbitas agrupam por tipo de nota ou por pasta do vault e, ao passar o mouse numa estrela, as ligações acendem. `/` leva à busca; clique numa estrela para ver as ligações e ler a nota. Com `prometeu index --watch` rodando, o céu indica "Ao vivo". Design em [docs/design/universo.md](docs/design/universo.md).
 
 ### Converter PDF em EPUB
 

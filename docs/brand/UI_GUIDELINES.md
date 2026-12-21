@@ -37,7 +37,7 @@ A interface web ainda não existe. O design aprovado está em [`docs/design/ui-u
 
 ### Proposta: interface web na identidade d-BMO (não aprovada)
 
-> **Decisão pendente do Gabriel.** Nada abaixo vale até ser aprovado e registrado em `docs/design/ui-ux.md`. Enquanto isso, o gate I segue o `ui-ux.md` como está.
+> **Aplicada em 2026-12-21** (gate J, `docs/design/ui-ux.md` §8.6), com ajustes conferidos por teste: primária `#B51D2A`, anel de foco `#FF4D5A` e perigo `#FF6B74` (o `#D92332` não passava 3:1 sobre o grafite), e cores de nó claras por tipo em vez de forma.
 
 A proposta é a interface usar a mesma família visual do README e do d-BMO: escura, com vermelho de sinal. Mudanças nos tokens do `ui-ux.md` §8.1:
 

@@ -676,6 +676,10 @@ html.reduced-transparency .glass {
 
 ---
 
+### 8.6 Identidade escura e tela Universo (2026-12-21)
+
+A pedido do Gabriel (interface semelhante à referência de céu escuro), a interface passa à identidade escura proposta em [`docs/brand/UI_GUIDELINES.md`](../brand/UI_GUIDELINES.md) §4, que prevalece sobre os placeholders claros do §8.1. Os valores vivem em `web/frontend/src/styles/tokens.css` e o contraste AA é conferido em `tokens.test.ts`. A rota `/` deixa de ser a tabela de contagens e vira a tela Universo, descrita em [`universo.md`](universo.md).
+
 ## 9. Desempenho com 10⁴–10⁵ nós
 
 ### 9.1 Orçamento proposto

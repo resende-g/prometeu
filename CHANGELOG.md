@@ -2,6 +2,18 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [Não lançado] — Gate J: Universo, mapa para agentes e integração
+
+Design em [`docs/design/universo.md`](docs/design/universo.md).
+
+### Adicionado
+- J1: mapa do vault (`ConsultasGrafo.mapa`): pastas com o número de notas, documentos centrais com o caminho do arquivo, entidades e tags de topo. Ferramenta MCP `mapa`, somente leitura, sugerida como primeira chamada do agente e com um roteiro de navegação; rota `/api/mapa`; `pasta` de cada nó no `/api/grafo`.
+- J2: skills `obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli` e `defuddle` de obsidianmd/obsidian-skills (MIT, sem alteração) e skill `prometeu`, empacotadas no wheel. Comando `prometeu integrar`: detecta Obsidian, Claude Code, Claude Desktop, Hermes, Codex e `~/.agents` sem rede, mostra como ligar o MCP em cada um e, com `--instalar-skills`, copia as skills sem sobrescrever as que não forem do Prometeu.
+- J3: tela inicial Universo: céu com uma estrela por nota, órbitas por tipo ou pasta, núcleo em esfera armilar, feixes de fogo nas ligações, busca com `/`, painel da estrela com leitura da nota, ajustes salvos e passeio quando ninguém mexe.
+
+### Alterado
+- Interface web na identidade escura do Prometeu (preto, grafite, osso, prata e brasa), com contraste AA conferido nos testes; navegação renomeada para "Universo" e "Grafo".
+
 ## [0.3.0] — 2026-12-17 — Gates F, G, H e I: grafo, MCP e interface web
 
 Release que reúne os gates F (ingestão, 0.2.1), G (grafo), H (MCP) e I (interface web). Versão do pacote: 0.2.1 → 0.3.0. A tag não foi criada; o PR e o merge são do Gabriel.

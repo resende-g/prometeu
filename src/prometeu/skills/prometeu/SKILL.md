@@ -18,7 +18,7 @@ Prometeu converts PDF, EPUB and DOCX into Markdown notes inside an Obsidian vaul
 4. **Read only what you need** with `ler_nota` (pages of 4,000 characters, continue with `cursor`).
 5. **Cite** as `path#^anchor`, e.g. `prometeu/documentos/contrato.md#^p-0003`, or as an Obsidian link `[[contrato#^p-0003]]`.
 
-Prefer the map and the graph over full-text scans: `mapa` + one `buscar` + one `vizinhanca` usually locate the answer in three calls.
+Prefer the map and the graph over scanning files: they point to the right note and paragraph without opening the rest of the vault.
 
 ## Where things live
 
