@@ -57,10 +57,11 @@ const t = (nome: string): Rgba => {
 };
 
 const OBRIGATORIOS = [
-  "--bg", "--bg-elevated", "--bg-gradient-from", "--bg-gradient-to",
-  "--glass-bg", "--glass-border", "--glass-shadow",
-  "--text", "--text-muted", "--accent", "--accent-hover", "--accent-on",
-  "--primary", "--primary-on", "--focus-ring",
+  "--bg", "--bg-elevated",
+  "--aco-claro", "--aco", "--aco-escuro",
+  "--chapa-bg", "--chapa-borda", "--chapa-sombra",
+  "--text", "--text-muted", "--tinta", "--accent", "--accent-hover", "--accent-on",
+  "--primary", "--primary-on", "--brasa", "--focus-ring",
   "--danger", "--warning", "--success", "--info",
   "--node-doc", "--node-norma", "--node-secao", "--node-trecho", "--node-julgado",
   "--node-orgao", "--node-obra", "--node-pessoa", "--node-tag", "--node-url",
@@ -71,25 +72,26 @@ describe("tokens obrigatórios", () => {
     expect(tokens.has(nome)).toBe(true);
   });
 
-  it("--glass-blur existe", () => {
-    expect(tokens.get("--glass-blur")).toMatch(/^blur\(\d+px\)$/);
+  it("--chapa-blur existe", () => {
+    expect(tokens.get("--chapa-blur")).toMatch(/^blur\(\d+px\)$/);
   });
 
-  it("usa o preto da marca no fundo", () => {
-    expect(tokens.get("--bg")?.toLowerCase()).toBe("#090a0c");
+  it("usa as cores medidas na arte-mestra (DESIGN_TOKENS.md §1)", () => {
+    expect(tokens.get("--bg")?.toLowerCase()).toBe("#000000");
+    expect(tokens.get("--primary")?.toLowerCase()).toBe("#ebd5b3");
+    expect(tokens.get("--brasa")?.toLowerCase()).toBe("#ec2024");
+    expect(tokens.get("--aco")?.toLowerCase()).toBe("#8a837b");
   });
 });
 
 describe("contraste WCAG AA — texto ≥ 4,5:1", () => {
   const bg = t("--bg");
   const elevado = t("--bg-elevated");
-  const de = t("--bg-gradient-from");
-  const ate = t("--bg-gradient-to");
-  // vidro é translúcido: testa sobre os extremos do degradê de fundo.
-  const vidros = [bg, elevado, de, ate].map((f) => compor(t("--glass-bg"), f));
+  // a chapa é translúcida: testa sobre os dois fundos opacos.
+  const chapas = [bg, elevado].map((f) => compor(t("--chapa-bg"), f));
   const fundosTexto: [string, Rgba][] = [
-    ["bg", bg], ["bg-elevated", elevado], ["gradiente-de", de], ["gradiente-ate", ate],
-    ...vidros.map((v, i): [string, Rgba] => [`vidro#${i}`, v]),
+    ["bg", bg], ["bg-elevated", elevado],
+    ...chapas.map((v, i): [string, Rgba] => [`chapa#${i}`, v]),
   ];
 
   it.each(["--text", "--text-muted", "--accent", "--accent-hover", "--danger", "--warning", "--success", "--info"])(
@@ -105,21 +107,27 @@ describe("contraste WCAG AA — texto ≥ 4,5:1", () => {
     expect(contraste(t("--primary-on"), t("--primary"))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("texto do botão de destaque (--accent-on sobre --accent e --accent-hover)", () => {
+  it("texto do botão de destaque (--accent-on sobre --accent, --accent-hover e --brasa)", () => {
     expect(contraste(t("--accent-on"), t("--accent"))).toBeGreaterThanOrEqual(4.5);
     expect(contraste(t("--accent-on"), t("--accent-hover"))).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(t("--accent-on"), t("--brasa"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("tinta sobre o aço (placas da navegação), do tom claro ao médio", () => {
+    expect(contraste(t("--tinta"), t("--aco-claro"))).toBeGreaterThanOrEqual(4.5);
+    expect(contraste(t("--tinta"), t("--aco"))).toBeGreaterThanOrEqual(4.5);
   });
 });
 
 describe("contraste WCAG AA — componentes ≥ 3:1", () => {
-  const fundos = ["--bg", "--bg-elevated", "--bg-gradient-from", "--bg-gradient-to"].map((n) => t(n));
+  const fundos = ["--bg", "--bg-elevated"].map((n) => t(n));
 
   it("anel de foco sobre os fundos", () => {
     for (const f of fundos) expect(contraste(t("--focus-ring"), f)).toBeGreaterThanOrEqual(3);
   });
 
-  it("borda do botão de destaque sobre os fundos", () => {
-    for (const f of fundos) expect(contraste(t("--accent"), f)).toBeGreaterThanOrEqual(3);
+  it("brasa (sinal gráfico) sobre os fundos", () => {
+    for (const f of fundos) expect(contraste(t("--brasa"), f)).toBeGreaterThanOrEqual(3);
   });
 
   it.each(OBRIGATORIOS.filter((n) => n.startsWith("--node-")))("%s sobre os fundos", (nome) => {
@@ -127,25 +135,43 @@ describe("contraste WCAG AA — componentes ≥ 3:1", () => {
   });
 });
 
-describe("glassmorphism", () => {
-  const glass = ler("glass.css");
+describe("cores do grafo em sincronia com os tokens", () => {
+  const ts = ler("../grafo/modelo.ts");
+  const pares: [string, string][] = [
+    ["documento", "--node-doc"], ["secao", "--node-secao"], ["trecho", "--node-trecho"],
+    ["norma", "--node-norma"], ["julgado", "--node-julgado"], ["orgao", "--node-orgao"],
+    ["obra", "--node-obra"], ["pessoa", "--node-pessoa"], ["tag", "--node-tag"], ["url", "--node-url"],
+  ];
+  it.each(pares)("COR_TIPO.%s = %s", (tipo, token) => {
+    const m = new RegExp(`\\b${tipo}: "(#[0-9A-Fa-f]{6})"`).exec(ts);
+    expect(m?.[1].toLowerCase()).toBe(tokens.get(token)?.toLowerCase());
+  });
+});
 
-  it("vidro é grafite translúcido", () => {
-    const [r, g, b, a] = t("--glass-bg");
-    expect([r, g, b]).toEqual([36, 39, 43]);
-    expect(a).toBeGreaterThan(0.3);
+describe("chapa de aço", () => {
+  const chapa = ler("chapa.css");
+
+  it("chapa é carvão translúcido", () => {
+    const [r, g, b, a] = t("--chapa-bg");
+    expect(Math.max(r, g, b)).toBeLessThan(32);
+    expect(a).toBeGreaterThan(0.5);
     expect(a).toBeLessThan(1);
   });
 
-  it(".glass usa fundo, desfoque, borda e sombra dos tokens", () => {
-    expect(glass).toMatch(/\.glass\s*{[^}]*background:\s*var\(--glass-bg\)/);
-    expect(glass).toMatch(/\.glass\s*{[^}]*backdrop-filter:\s*var\(--glass-blur\)/);
-    expect(glass).toMatch(/\.glass\s*{[^}]*border:[^;]*var\(--glass-border\)/);
-    expect(glass).toMatch(/\.glass\s*{[^}]*box-shadow:\s*var\(--glass-shadow\)/);
+  it(".chapa usa fundo, desfoque, borda e sombra dos tokens", () => {
+    expect(chapa).toMatch(/\.chapa\s*{[^}]*background:[^;]*var\(--chapa-bg\)/);
+    expect(chapa).toMatch(/\.chapa\s*{[^}]*backdrop-filter:\s*var\(--chapa-blur\)/);
+    expect(chapa).toMatch(/\.chapa\s*{[^}]*border:[^;]*var\(--chapa-borda\)/);
+    expect(chapa).toMatch(/\.chapa\s*{[^}]*box-shadow:\s*var\(--chapa-sombra\)/);
+  });
+
+  it(".aco põe tinta preta sobre o aço", () => {
+    expect(chapa).toMatch(/\.aco\s*{[^}]*color:\s*var\(--tinta\)/);
+    expect(chapa).toMatch(/\.aco\s*{[^}]*var\(--aco-claro\)/);
   });
 
   it("prefers-reduced-transparency → painéis sólidos", () => {
-    const bloco = /@media\s*\(prefers-reduced-transparency:\s*reduce\)\s*{([\s\S]*?)}\s*}/.exec(glass);
+    const bloco = /@media\s*\(prefers-reduced-transparency:\s*reduce\)\s*{([\s\S]*?)}\s*}/.exec(chapa);
     expect(bloco).not.toBeNull();
     expect(bloco?.[1]).toMatch(/background:\s*var\(--bg-elevated\)/);
     expect(bloco?.[1]).toMatch(/backdrop-filter:\s*none/);
@@ -157,7 +183,7 @@ describe("glassmorphism", () => {
 });
 
 describe("sem rede em tempo de execução", () => {
-  it.each(["tokens.css", "glass.css", "reset.css"])("%s sem url externa nem @import", (arq) => {
+  it.each(["tokens.css", "chapa.css", "reset.css", "paginas.css", "grafo.css"])("%s sem url externa nem @import", (arq) => {
     const css = ler(arq);
     expect(css).not.toMatch(/https?:\/\//);
     expect(css).not.toMatch(/@import/);

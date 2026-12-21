@@ -2,7 +2,7 @@ import { CLIENTES_MCP, MARCADOR_VAULT } from "./clientes-mcp";
 
 export function ConectarIA() {
   return (
-    <section className="glass pagina" aria-labelledby="t-conectar">
+    <section className="chapa pagina" aria-labelledby="t-conectar">
       <h1 id="t-conectar">Conectar com IA</h1>
       <p>
         <code>prometeu mcp serve</code> expõe o grafo, somente leitura, a um cliente de IA por

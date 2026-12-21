@@ -567,6 +567,8 @@ sequenceDiagram
 
 ## 8. Identidade visual
 
+> **Substituída em 2026-12-21.** Por decisão do mantenedor, a interface usa a identidade da arte-mestra (preto, aço escovado, osso e brasa; logotipo em grafite escorrido). Os valores normativos estão em [`docs/brand/DESIGN_TOKENS.md`](../brand/DESIGN_TOKENS.md) e [`docs/brand/UI_GUIDELINES.md`](../brand/UI_GUIDELINES.md) §4, e em código em `web/frontend/src/styles/tokens.css`. O vidro branco virou a `.chapa` (carvão), e `--glass-*` virou `--chapa-*`. As subseções abaixo ficam como registro do tema claro proposto em 2026-12-14; as regras de contraste AA e de "reduzir transparência" continuam valendo.
+
 ### 8.1 Tokens de cor (placeholders — **confirmar no kit Figma**)
 
 O design (§11) define: fundo claro, verde de destaque, degradê suave nos verdes do kit, painéis de vidro **branco translúcido** com borda clara e sombra do kit.
@@ -676,9 +678,9 @@ html.reduced-transparency .glass {
 
 ---
 
-### 8.6 Identidade escura e tela Universo (2026-12-21)
+### 8.6 Tela Universo (2026-12-21)
 
-A pedido do Gabriel (interface semelhante à referência de céu escuro), a interface passa à identidade escura proposta em [`docs/brand/UI_GUIDELINES.md`](../brand/UI_GUIDELINES.md) §4, que prevalece sobre os placeholders claros do §8.1. Os valores vivem em `web/frontend/src/styles/tokens.css` e o contraste AA é conferido em `tokens.test.ts`. A rota `/` deixa de ser a tabela de contagens e vira a tela Universo, descrita em [`universo.md`](universo.md).
+A pedido do Gabriel (interface semelhante à referência de céu escuro), a rota `/` deixa de ser a tabela de contagens e vira a tela Universo, descrita em [`universo.md`](universo.md). Ela segue a identidade da arte-mestra ([`docs/brand/UI_GUIDELINES.md`](../brand/UI_GUIDELINES.md)): fundo preto, osso, brasa e aço, painéis `.chapa`, com os tokens `--ceu-*` para o céu.
 
 ## 9. Desempenho com 10⁴–10⁵ nós
 

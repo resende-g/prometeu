@@ -12,13 +12,14 @@ import {
   velocidade,
 } from "./cena";
 
-// Os mesmos valores de tokens.css (--ceu-*, --text): o canvas não lê variáveis CSS.
-const NOITE = "#090a0c";
-const FUMACA = [58, 20, 24] as const;
-const GRAFITE = [36, 39, 43] as const;
-const BRASA = [217, 35, 50] as const;
-const CENTELHA = [243, 166, 90] as const;
-const OSSO = [242, 240, 235] as const;
+// Os mesmos valores de tokens.css (--bg, --bg-elevated, --ceu-*): o canvas não lê variáveis CSS.
+// Paleta da arte-mestra: preto da moldura, carvão, fumaça, brasa, centelha e osso.
+const NOITE = "#000000";
+const FUMACA = [58, 20, 22] as const;
+const GRAFITE = [18, 17, 16] as const;
+const BRASA = [236, 32, 36] as const;
+const CENTELHA = [232, 145, 90] as const;
+const OSSO = [235, 213, 179] as const;
 
 const rgba = (c: readonly [number, number, number], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
 
@@ -161,7 +162,7 @@ function pintarEstrela(
     ctx.fill();
   }
   ctx.globalAlpha = alfa;
-  ctx.fillStyle = e.tipo === "documento" ? rgba(OSSO, 1) : COR_TIPO[e.tipo];
+  ctx.fillStyle = COR_TIPO[e.tipo];
   ctx.beginPath();
   ctx.arc(p.x, p.y, raio, 0, Math.PI * 2);
   ctx.fill();

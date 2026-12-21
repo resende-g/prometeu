@@ -173,7 +173,7 @@ function blocos(texto: string): ReactNode[] {
 export function PainelMarkdown({ titulo, texto }: { titulo: string; texto: string }) {
   const corpo = blocos(limparTexto(texto));
   return (
-    <aside className="painel-md glass" aria-label="Nota selecionada">
+    <aside className="painel-md chapa" aria-label="Nota selecionada">
       <header className="painel-md__cabecalho">
         <h2>{limparTexto(titulo)}</h2>
       </header>

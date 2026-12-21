@@ -322,7 +322,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
           <kbd aria-hidden="true">/</kbd>
         </label>
         {achadas.length > 0 && (
-          <ul id="universo-achadas" className="universo__achadas glass" aria-label="Notas encontradas">
+          <ul id="universo-achadas" className="universo__achadas chapa" aria-label="Notas encontradas">
             {achadas.map((e) => (
               <li key={e.id}>
                 <button type="button" onClick={() => selecionar(e.id)}>
@@ -345,7 +345,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
         {aoVivo ? "Ao vivo" : "Índice parado"} <time>{hora}</time>
       </p>
 
-      <div ref={cartao} className="universo__cartao glass" aria-hidden={emFoco === undefined}>
+      <div ref={cartao} className="universo__cartao chapa" aria-hidden={emFoco === undefined}>
         {emFoco !== undefined && (
           <>
             <strong>{emFoco.titulo}</strong>
@@ -358,7 +358,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
       </div>
 
       {sel !== undefined && (
-        <aside className="universo__selecao glass" aria-label="Estrela selecionada">
+        <aside className="universo__selecao chapa" aria-label="Estrela selecionada">
           <header>
             <h2>{sel.titulo}</h2>
             <button type="button" className="universo__fechar" onClick={() => selecionar(null)}>
@@ -406,7 +406,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
         </aside>
       )}
 
-      <aside className={`universo__ajustes glass${painelAberto ? " universo__ajustes--aberto" : ""}`} aria-label="Ajustes do céu">
+      <aside className={`universo__ajustes chapa${painelAberto ? " universo__ajustes--aberto" : ""}`} aria-label="Ajustes do céu">
         <button
           type="button"
           className="universo__alternar"

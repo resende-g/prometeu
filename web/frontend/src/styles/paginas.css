@@ -1,53 +1,110 @@
 body {
-  background: linear-gradient(135deg, var(--bg-gradient-from), var(--bg-gradient-to));
+  background: var(--bg);
   min-height: 100vh;
 }
 
-.navegacao {
-  position: sticky;
-  top: var(--space-2);
-  margin: var(--space-2) var(--space-3);
-  padding: 0.3rem var(--space-2);
-  z-index: 4;
-  width: max-content;
-  max-width: calc(100% - 2 * var(--space-3));
-  border-radius: 12px;
+/* Cabeçalho: logotipo em grafite escorrido à esquerda, placas de aço à direita */
+.cabecalho {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  border-bottom: 1px solid var(--chapa-borda);
 }
+.cabecalho__marca {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text);
+  text-decoration: none;
+}
+.cabecalho__marca img {
+  height: 88px;
+  width: auto;
+  display: block;
+}
+.cabecalho__assinatura {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
 .navegacao ul {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  gap: var(--space-2);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .navegacao a {
-  display: block;
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  padding: 0.3rem 0.7rem;
-  border-radius: 8px;
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  border-radius: 3px;
+  font-family: var(--font-titulo);
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   text-decoration: none;
 }
 .navegacao a:hover {
-  color: var(--text);
-  background: rgba(213, 215, 217, 0.08);
+  outline: 2px solid var(--tinta);
+  outline-offset: -4px;
 }
-/* Página atual: texto claro e um traço de brasa, nunca só a cor. */
 .navegacao a[aria-current="page"] {
+  background: var(--brasa);
+  border-color: var(--brasa);
+  color: var(--accent-on);
+}
+/* sobre o aço, o anel de foco é tinta: a brasa não contrasta com a chapa */
+.navegacao a:focus-visible {
+  outline: 3px solid var(--tinta);
+  outline-offset: -5px;
+}
+
+a {
   color: var(--text);
-  box-shadow: inset 0 -2px 0 var(--ceu-brasa);
-  border-radius: 8px 8px 2px 2px;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 3px;
+}
+a:hover {
+  color: var(--accent-hover);
 }
 a:focus-visible,
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
+h1,
+h2 {
+  font-family: var(--font-titulo);
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+h1 {
+  font-size: 2.2rem;
+  margin: 0 0 var(--space-3);
+}
+h1::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 4px;
+  margin-top: var(--space-2);
+  background: var(--brasa);
+}
+
 main {
-  padding: var(--space-3);
+  padding: var(--space-4) var(--space-3);
 }
 .pagina {
   padding: var(--space-4);
@@ -64,8 +121,52 @@ main {
 .titulo-flutuante {
   display: inline-block;
   padding: var(--space-2) var(--space-3);
-  font-size: 1.1rem;
+  font-size: 1.4rem;
 }
+.titulo-flutuante::after {
+  display: none;
+}
+
+/* Início: o retrato na chapa de aço ao lado do texto, como na arte */
+.inicio {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.inicio__retrato {
+  width: 100%;
+  height: auto;
+  display: block;
+  border: 1px solid var(--chapa-borda);
+}
+@media (max-width: 640px) {
+  .inicio {
+    grid-template-columns: 1fr;
+  }
+  .inicio__retrato {
+    max-width: 240px;
+  }
+}
+
+table {
+  border-collapse: collapse;
+  margin-top: var(--space-3);
+  font-family: var(--font-mono);
+}
+caption {
+  text-align: left;
+  color: var(--text-muted);
+  padding-bottom: var(--space-1);
+}
+th,
+td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  border-bottom: 1px solid var(--chapa-borda);
+  text-align: left;
+  font-weight: 400;
+}
+
 .aviso {
   display: flex;
   align-items: center;
@@ -83,33 +184,58 @@ main {
     transform: rotate(360deg);
   }
 }
+code,
+pre {
+  font-family: var(--font-mono);
+}
 pre {
   overflow-x: auto;
   padding: var(--space-3);
-  border-radius: 8px;
-  background: var(--bg-elevated);
+  border-radius: 3px;
+  background: var(--bg);
+  border: 1px solid var(--chapa-borda);
   color: var(--text);
 }
+
+/* Botão: tinta osso, como o logotipo; em foco ou hover, a brasa */
 button {
-  background: var(--accent);
-  color: var(--accent-on);
+  background: var(--primary);
+  color: var(--primary-on);
   border: 0;
-  border-radius: 8px;
+  border-radius: 3px;
   padding: var(--space-2) var(--space-3);
+  font-family: var(--font-titulo);
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   cursor: pointer;
 }
 button:hover {
-  background: var(--accent-hover);
+  background: var(--accent);
+  color: var(--accent-on);
+}
+input,
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--aco-escuro);
+  border-radius: 3px;
+  padding: var(--space-1) var(--space-2);
+}
+input[type="checkbox"] {
+  accent-color: var(--brasa);
 }
 dt {
   font-weight: 600;
   margin-top: var(--space-2);
+  color: var(--text-muted);
 }
 dd {
   margin: 0;
 }
 
-:root[data-reduzir-transparencia="true"] .glass {
+:root[data-reduzir-transparencia="true"] .chapa {
   background: var(--bg-elevated);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
@@ -134,23 +260,25 @@ dd {
 }
 .painel-md__cabecalho h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 1.3rem;
 }
 .painel-md__corpo pre {
   overflow: auto;
   padding: 0.75rem;
-  border-radius: 0.5rem;
-  background: rgba(213, 215, 217, 0.08);
+  border-radius: 3px;
+  background: var(--bg);
 }
 .painel-md__corpo code {
-  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
 }
 .painel-md__corpo blockquote {
   margin: 0;
   padding-left: 0.75rem;
-  border-left: 3px solid var(--glass-border);
+  border-left: 3px solid var(--brasa);
+  color: var(--text-muted);
 }
 .painel-md__corpo a {
-  color: #237d31;
+  color: var(--text);
   text-decoration: underline;
+  text-decoration-color: var(--accent);
 }

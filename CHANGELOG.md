@@ -15,8 +15,27 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - J3: tela inicial Universo: céu com uma estrela por nota, órbitas por tipo ou pasta, núcleo em esfera armilar, feixes de fogo nas ligações, busca com `/`, painel da estrela com leitura da nota, ajustes salvos e passeio quando ninguém mexe.
 
 ### Alterado
-- Ícone do aplicativo: imagem fornecida pelo Gabriel (`docs/brand/assets/icone-fonte.webp`), em favicon e ícones da interface web e nos ícones do desktop (Tauri), gerados por `docs/brand/gerar_icones.py`.
-- Interface web na identidade escura do Prometeu (preto, grafite, osso, prata e brasa), com contraste AA conferido nos testes; navegação renomeada para "Universo" e "Grafo".
+- Ícone do aplicativo: imagem fornecida pelo Gabriel (`docs/brand/assets/icone-fonte.webp`, recorte da arte-mestra), em favicon e ícones da interface web, nos ícones do desktop (Tauri) e no instalador do Windows, gerados por `docs/brand/gerar_icones.py`; `gerar_ativos_raster.py` deixa de gravar o ícone do desktop.
+- A tela inicial (que mostrava o retrato) passa a ser o Universo, na identidade da arte-mestra (fundo preto, osso, brasa e aço; painéis `.chapa`); navegação renomeada para "Universo" e "Grafo".
+
+## [Não lançado] — 2026-12-21 — Nova identidade visual
+
+Por decisão do mantenedor, o projeto adota a identidade de uma arte-mestra fornecida por ele (`docs/brand/fonte/prometeu-arte.png`): retrato em gravura sobre chapa de aço escovado, cabelo em chamas cor de osso, chama vermelha e o logotipo PRO/ME/TEU em grafite escorrido.
+
+### Alterado
+- Paleta nova, medida na arte: tinta `#000000`, carvão `#121110`, aço (`#B5AEA6`, `#8A837B`, `#5F5A54`), osso (`#EBD5B3`, `#F6EAD5`) e brasa (`#EC2024`, `#9C1015`). Contraste conferido em `docs/brand/DESIGN_TOKENS.md` e em `tokens.test.ts`.
+- README: a capa passa a ser a arte (`docs/brand/assets/prometeu-capa.jpg`); o diagrama da arquitetura foi redesenhado (cartões em carvão com faixa de aço, título com escorridos) e mostra os gates F a I como feitos.
+- Interface web: tema escuro; `.glass` virou `.chapa` e `--glass-*` virou `--chapa-*`; cabeçalho com o logotipo, navegação em placas de aço, retrato na página inicial, favicon com a marca, cores dos nós do grafo na paleta (com amostra no filtro) e rótulos em osso.
+- Desktop: tema escuro, logotipo e retrato novos, ícone do app (`src-tauri/icons/icon.png`) com a cabeça em chamas. O logotipo antigo (`prometeu-logo.png`) saiu.
+- Servidor web: serve `.jpg` como `image/jpeg`.
+- `docs/brand/`: diretrizes, tokens, especificação do herói e diretrizes de interface reescritos; `docs/design/ui-ux.md` §8 marcado como substituído.
+
+### Adicionado
+- `docs/brand/gerar_ativos_raster.py`: recorta da arte a capa, o retrato, o logotipo e o ícone do desktop.
+- `docs/brand/gerar_svgs_readme.py`: aço escovado, escorridos e a nova marca (a chama vermelha sobre a chapa de aço).
+
+### Removido
+- `docs/brand/assets/readme-hero.svg` e o desenho por código do herói com a balança em chamas (continuam no histórico do Git).
 
 ## [0.3.0] — 2026-12-17 — Gates F, G, H e I: grafo, MCP e interface web
 

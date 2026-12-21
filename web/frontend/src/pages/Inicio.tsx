@@ -27,7 +27,7 @@ export function Inicio({ estado, mapa = null, aoVivo = false, lerNota }: Props) 
     <>
       <Universo dados={estado.dados} mapa={mapa} aoVivo={aoVivo} lerNota={lerNota} />
       {estado.dados.nos.length === 0 && (
-        <p className="universo__vazio glass">
+        <p className="universo__vazio chapa">
           Nenhum documento no vault ainda. <LinkSpa para="upload">Envie um documento</LinkSpa> para
           acender a primeira estrela.
         </p>

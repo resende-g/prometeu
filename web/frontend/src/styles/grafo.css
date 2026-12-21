@@ -25,8 +25,10 @@
   top: 1rem;
   left: 1rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
-  max-width: 18rem;
+  width: 18rem;
+  max-width: calc(100% - 2rem);
   padding: 1rem;
 }
 
@@ -41,4 +43,42 @@
 .grafo__vazio {
   padding: 2rem;
   text-align: center;
+}
+
+.grafo__tipos legend,
+.grafo__tag {
+  font-family: var(--font-titulo);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.grafo__tipos label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+/* Amostra da cor do tipo: a forma quadrada e o rótulo escrito também identificam o tipo */
+.grafo__cor {
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  border: 1px solid var(--tinta);
+  outline: 1px solid var(--chapa-borda);
+}
+
+.grafo__busca {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.grafo__busca input {
+  flex: 1 1 0;
+  width: 100%;
+  min-width: 0;
+}
+
+.grafo__aviso {
+  color: var(--warning);
 }

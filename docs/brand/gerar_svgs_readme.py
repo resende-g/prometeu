@@ -1,16 +1,19 @@
-"""Gera as imagens do README a partir de código: a capa com o herói e o diagrama da arquitetura.
+"""Gera os SVGs da marca a partir de código: o diagrama da arquitetura e a marca (a chama).
 
-Nada aqui vem de IA nem de imagem externa. Cores: docs/brand/DESIGN_TOKENS.md. Herói:
-docs/brand/CHARACTER_SPECIFICATION.md.
+A identidade vem da arte-mestra `docs/brand/fonte/prometeu-arte.png` (retrato sobre chapa de aço
+escovado, cabelo em chamas cor de osso, chama vermelha, logotipo em grafite escorrido). A capa,
+o retrato e o logotipo em bitmap saem de `gerar_ativos_raster.py`; este script desenha só o que
+precisa ser vetor. Cores: docs/brand/DESIGN_TOKENS.md.
 
 Uso, na raiz do repositório:
     python docs/brand/gerar_svgs_readme.py
 
-Saída, em docs/brand/assets/: readme-hero.svg (capa), readme-arquitetura.svg (diagrama) e
-prometeu-marca.svg (a balança em chamas sozinha).
-Só biblioteca padrão, sem rede e sem fonte externa: títulos são desenhados em blocos e o
-texto corrido usa as fontes do sistema. A saída é determinística (rodar duas vezes dá os
-mesmos bytes) e sai em UTF-8 com fim de linha LF em qualquer sistema.
+Saída, em docs/brand/assets/: readme-arquitetura.svg (diagrama) e prometeu-marca.svg (a chama
+vermelha sobre a chapa de aço, para ícone e favicon), copiada para
+web/frontend/public/favicon.svg.
+Só biblioteca padrão, sem rede e sem fonte externa: títulos são desenhados em blocos com
+escorridos de tinta e o texto corrido usa as fontes do sistema. A saída é determinística (rodar
+duas vezes dá os mesmos bytes) e sai em UTF-8 com fim de linha LF em qualquer sistema.
 """
 
 from __future__ import annotations
@@ -23,18 +26,16 @@ from xml.sax.saxutils import escape
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 SAIDA = RAIZ / "docs/brand/assets"
 
-# Tokens (DESIGN_TOKENS.md §1)
-BLACK = "#090A0C"
-GRAPHITE = "#24272B"
-OFFWHITE = "#F2F0EB"
-SILVER = "#D5D7D9"
-SILVER_IND = "#AEB3B8"
-RED = "#D92332"
-RED_DARK = "#8F1722"
-
-# Tons exclusivos da ilustração do herói (CHARACTER_SPECIFICATION §4); não são cores da marca.
-PELE = "#5A3A2C"
-PELE_SOMBRA = "#3A2519"
+# Tokens (DESIGN_TOKENS.md §1), medidos na arte-mestra.
+TINTA = "#000000"  # fundo: o preto da moldura
+CARVAO = "#121110"  # superfícies e cartões
+ACO_ESCURO = "#5F5A54"  # aço na sombra; contornos e setas (só gráfico)
+ACO = "#8A837B"  # aço escovado, tom médio
+ACO_CLARO = "#B5AEA6"  # aço na luz; texto de apoio
+OSSO = "#EBD5B3"  # logotipo, títulos e texto principal
+OSSO_CLARO = "#F6EAD5"  # brilho do cabelo em chamas
+BRASA = "#EC2024"  # a chama vermelha: sinal, estado ativo, nós do grafo
+BRASA_ESCURA = "#9C1015"  # profundidade da chama e arestas
 
 MONO = "ui-monospace,'Cascadia Mono','SF Mono',Menlo,Consolas,'Liberation Mono',monospace"
 SANS = "system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
@@ -55,19 +56,6 @@ def pontos(pts: list[Ponto]) -> str:
 def poligono(pts: list[Ponto], fill: str, extra: str = "") -> str:
     sep = " " if extra else ""
     return f"<polygon points='{pontos(pts)}' fill='{fill}'{sep}{extra}/>"
-
-
-def membro(a: Ponto, b: Ponto, la: float, lb: float) -> list[Ponto]:
-    """Quadrilátero ao longo do segmento a→b, com largura la em a e lb em b."""
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    comp = math.hypot(dx, dy)
-    nx, ny = -dy / comp, dx / comp
-    return [
-        (a[0] + nx * la / 2, a[1] + ny * la / 2),
-        (b[0] + nx * lb / 2, b[1] + ny * lb / 2),
-        (b[0] - nx * lb / 2, b[1] - ny * lb / 2),
-        (a[0] - nx * la / 2, a[1] - ny * la / 2),
-    ]
 
 
 # --------------------------------------------------------------------------- blocos
@@ -171,430 +159,151 @@ def largura_blocos(texto: str, bloco: float) -> float:
     return (len(texto) * 6 - 1) * bloco
 
 
-# --------------------------------------------------------------------------- grafo de fundo
+# --------------------------------------------------------------------------- escorridos
 
 
-def grafo_fundo(
-    largura: int, altura: int, semente: int, quantidade: int
-) -> tuple[list[Ponto], list[tuple[int, int]]]:
-    """Nós espalhados por um gerador congruencial fixo e arestas aos dois vizinhos mais próximos.
-
-    O gerador é próprio para que a saída não dependa da implementação de `random`.
-    """
+def _sorteio(semente: int):
+    """Gerador congruencial fixo: a saída não depende da implementação de `random`."""
     estado = semente
 
-    def sorteio() -> float:
+    def proximo() -> float:
         nonlocal estado
         estado = (estado * 1103515245 + 12345) % 2**31
         return estado / 2**31
 
-    nos: list[Ponto] = []
-    tentativas = 0
-    while len(nos) < quantidade and tentativas < 5000:
-        tentativas += 1
-        p = (24 + sorteio() * (largura - 48), 24 + sorteio() * (altura - 48))
-        if all(math.hypot(p[0] - q[0], p[1] - q[1]) > 70 for q in nos):
-            nos.append(p)
-    arestas: set[tuple[int, int]] = set()
-    for i, p in enumerate(nos):
-        perto = sorted(
-            (math.hypot(p[0] - q[0], p[1] - q[1]), j) for j, q in enumerate(nos) if j != i
+    return proximo
+
+
+def escorridos(texto: str, x: float, y: float, bloco: float, cor: str, semente: int) -> str:
+    """Pingos de tinta que escorrem do pé das letras, como no logotipo em grafite.
+
+    Em cerca de um quarto das colunas, o bloco mais baixo solta um escorrido de 1 a 5 blocos,
+    mais fino que o traço e terminado numa gota. A escolha é determinística (semente fixa).
+    """
+    linhas = [""] * 12
+    for i, ch in enumerate(texto):
+        glifo = glifo_completo(ch)
+        sep = "." if i < len(texto) - 1 else ""
+        for r in range(12):
+            linhas[r] += glifo[r] + sep
+    sorteio = _sorteio(semente)
+    topo = y - 3 * bloco
+    d = []
+    for col in range(len(linhas[0])):
+        fundo = max((r for r in range(12) if linhas[r][col] == "#"), default=None)
+        if fundo is None or sorteio() > 0.24:
+            continue
+        comp = bloco * (1.2 + sorteio() * 4)
+        largura = bloco * (0.5 + sorteio() * 0.25)
+        cx = x + (col + 0.5) * bloco
+        y0 = topo + (fundo + 1) * bloco
+        r = largura * 0.62
+        d.append(
+            f"M{num(cx - largura / 2)} {num(y0 - 0.5)}h{num(largura)}v{num(comp)}"
+            f"a{num(r)} {num(r)} 0 1 1 -{num(largura)} 0z"
         )
-        for _, j in perto[:2]:
-            arestas.add((min(i, j), max(i, j)))
-    return nos, sorted(arestas)
+    return f"<path fill='{cor}' d='{''.join(d)}'/>" if d else ""
 
 
-def desenhar_grafo(
-    nos: list[Ponto], arestas: list[tuple[int, int]], pulsos: int
-) -> tuple[str, str]:
-    """Arestas e nós em vermelho; algumas sinapses ganham um pulso que corre pela aresta."""
-    svg = [f"<g stroke='{RED_DARK}' stroke-width='1.2' opacity='.7'>"]
-    for i, j in arestas:
-        (x1, y1), (x2, y2) = nos[i], nos[j]
-        svg.append(f"<line x1='{num(x1)}' y1='{num(y1)}' x2='{num(x2)}' y2='{num(y2)}'/>")
-    svg.append("</g>")
-    css = []
-    passo = max(1, len(arestas) // max(1, pulsos))
-    for k, (i, j) in enumerate(arestas[::passo][:pulsos]):
-        (x1, y1), (x2, y2) = nos[i], nos[j]
-        comp = math.hypot(x2 - x1, y2 - y1)
-        duracao = 2.6 + k * 0.7
-        atraso = k * 0.9
-        svg.append(
-            f"<line class='pulso p{k}' x1='{num(x1)}' y1='{num(y1)}' x2='{num(x2)}' y2='{num(y2)}' "
-            f"stroke='{RED}' stroke-width='2' stroke-linecap='round' "
-            f"stroke-dasharray='10 {num(comp + 10)}' stroke-dashoffset='10'/>"
-        )
-        css.append(
-            f"@keyframes p{k}{{from{{stroke-dashoffset:10}}to{{stroke-dashoffset:{num(-comp)}}}}}"
-            f".p{k}{{animation:p{k} {num(duracao)}s linear {num(atraso)}s infinite}}"
-        )
-    for n, (x, y) in enumerate(nos):
-        grau = sum(1 for a in arestas if n in a)
-        r = 2.2 + min(grau, 4) * 0.6
-        svg.append(f"<circle cx='{num(x)}' cy='{num(y)}' r='{num(r)}' fill='{RED}' opacity='.85'/>")
-        if grau >= 4:
-            svg.append(
-                f"<circle cx='{num(x)}' cy='{num(y)}' r='{num(r + 4)}' fill='none' "
-                f"stroke='{RED}' stroke-opacity='.35'/>"
-            )
-    # Sem movimento: os pulsos somem e o grafo fica parado.
-    css.append("@media (prefers-reduced-motion:reduce){.pulso{animation:none;opacity:0}}")
-    return "".join(svg), "".join(css)
+# --------------------------------------------------------------------------- aço e chama
 
 
-# --------------------------------------------------------------------------- herói
+def defs_aco(sufixo: str = "") -> str:
+    """Gradiente e textura de aço escovado (riscos horizontais finos), como a chapa da arte."""
+    return (
+        f"<linearGradient id='aco{sufixo}' x1='0' y1='0' x2='1' y2='1'>"
+        f"<stop offset='0' stop-color='{ACO_CLARO}'/><stop offset='.55' stop-color='{ACO}'/>"
+        f"<stop offset='1' stop-color='{ACO_ESCURO}'/></linearGradient>"
+        f"<filter id='escovado{sufixo}' x='0' y='0' width='100%' height='100%'>"
+        "<feTurbulence type='fractalNoise' baseFrequency='.004 .85' numOctaves='2' seed='7'/>"
+        "<feColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.25'/>"
+        "<feComposite in2='SourceGraphic' operator='in'/></filter>"
+    )
+
+
+def chapa(x: float, y: float, w: float, h: float, rx: float, sufixo: str = "") -> str:
+    """Retângulo de aço escovado: gradiente e, por cima, os riscos em tinta translúcida."""
+    base = f"x='{num(x)}' y='{num(y)}' width='{num(w)}' height='{num(h)}' rx='{num(rx)}'"
+    return (
+        f"<rect {base} fill='url(#aco{sufixo})'/>"
+        f"<rect {base} fill='{TINTA}' opacity='.38' filter='url(#escovado{sufixo})'/>"
+    )
+
 
 # Chama em coordenadas normalizadas: u em [-0,5; 0,5] (largura), v em [0; 1] (altura, 1 no topo).
-CHAMA_FORA = [
-    (-0.5, 0), (-0.47, 0.28), (-0.36, 0.52), (-0.25, 0.4), (-0.15, 0.78), (-0.05, 0.58),
-    (0.05, 1.0), (0.15, 0.62), (0.25, 0.76), (0.32, 0.47), (0.44, 0.34), (0.5, 0),
+# Três línguas, a do meio mais alta, como a chama vermelha da arte.
+CHAMA = [
+    ("M", [(0.0, 0.0)]),
+    ("C", [(-0.40, 0.0), (-0.52, 0.28), (-0.30, 0.48)]),
+    ("C", [(-0.22, 0.56), (-0.32, 0.66), (-0.22, 0.78)]),
+    ("C", [(-0.12, 0.66), (-0.12, 0.60), (-0.05, 0.58)]),
+    ("C", [(-0.10, 0.78), (0.06, 0.88), (0.02, 1.0)]),
+    ("C", [(0.18, 0.86), (0.12, 0.72), (0.15, 0.63)]),
+    ("C", [(0.21, 0.70), (0.27, 0.74), (0.31, 0.85)]),
+    ("C", [(0.39, 0.66), (0.30, 0.56), (0.38, 0.44)]),
+    ("C", [(0.52, 0.26), (0.40, 0.0), (0.0, 0.0)]),
 ]  # fmt: skip
-CHAMA_DENTRO = [
-    (-0.32, 0), (-0.27, 0.24), (-0.15, 0.44), (-0.07, 0.34), (0.03, 0.72), (0.11, 0.42),
-    (0.21, 0.52), (0.31, 0),
+NUCLEO = [
+    ("M", [(0.0, 0.0)]),
+    ("C", [(-0.22, 0.0), (-0.26, 0.18), (-0.12, 0.32)]),
+    ("C", [(-0.06, 0.38), (-0.02, 0.44), (0.03, 0.56)]),
+    ("C", [(0.08, 0.44), (0.20, 0.34), (0.20, 0.20)]),
+    ("C", [(0.22, 0.06), (0.12, 0.0), (0.0, 0.0)]),
 ]  # fmt: skip
-CHAMA_NUCLEO = [(-0.13, 0), (-0.07, 0.17), (0.02, 0.4), (0.08, 0.16), (0.13, 0)]
 
 
-def chama_pts(
-    forma: list[Ponto], cx: float, base: float, w: float, h: float, espelho: bool
-) -> list[Ponto]:
-    s = -1 if espelho else 1
-    return [(cx + s * u * w, base - v * h) for u, v in forma]
+def caminho_chama(forma: list, cx: float, base: float, w: float, h: float) -> str:
+    d = []
+    for cmd, pts in forma:
+        d.append(cmd + " ".join(f"{num(cx + u * w)} {num(base - v * h)}" for u, v in pts))
+    return "".join(d) + "z"
 
 
-def chama(cx: float, base: float, w: float, h: float, tipo: str) -> str:
-    """Chama vermelha ('vermelha') ou preta com brilho off-white ('preta'), angular e chapada."""
-    espelho = tipo == "preta"
-    fora = chama_pts(CHAMA_FORA, cx, base, w, h, espelho)
-    dentro = chama_pts(CHAMA_DENTRO, cx, base, w, h * 0.92, espelho)
-    nucleo = chama_pts(CHAMA_NUCLEO, cx, base, w, h * 0.9, espelho)
-    if tipo == "vermelha":
-        corpo = (
-            poligono(fora, RED, "filter='url(#brilho)' opacity='.55'")
-            + poligono(fora, RED_DARK)
-            + poligono(dentro, RED)
-            + poligono(nucleo, OFFWHITE, "opacity='.9'")
-        )
-    else:
-        corpo = (
-            poligono(fora, OFFWHITE, "filter='url(#brilho)' opacity='.5'")
-            + poligono(
-                fora, BLACK, f"stroke='{OFFWHITE}' stroke-width='1.3' stroke-linejoin='round'"
-            )
-            + poligono(dentro, GRAPHITE)
-            + poligono(nucleo, BLACK, f"stroke='{OFFWHITE}' stroke-opacity='.6' stroke-width='.8'")
-        )
-    return f"<g class='chama-{tipo}'>{corpo}</g>"
-
-
-CSS_CHAMAS = (
-    "@keyframes tremor{0%,100%{transform:scale(1,1)}25%{transform:scale(.95,1.06)}"
-    "50%{transform:scale(1.04,.95)}75%{transform:scale(.97,1.03)}}"
-    ".chama-vermelha,.chama-preta{transform-box:fill-box;transform-origin:50% 100%}"
-    ".chama-vermelha{animation:tremor 1.7s ease-in-out infinite}"
-    ".chama-preta{animation:tremor 2.1s ease-in-out .4s infinite}"
-    "@media (prefers-reduced-motion:reduce){.chama-vermelha,.chama-preta{animation:none}}"
-)
-
-
-def balanca(gancho: Ponto, meio: float, queda: float) -> str:
-    """Balança da justiça equilibrada, pendurada da mão; prato esquerdo vermelho, direito preto."""
-    gx, gy = gancho
-    viga_y = gy + 22
-    esq, dir_ = gx - meio, gx + meio
-    prato_y = viga_y + queda
-    p = [
-        f"<circle cx='{num(gx)}' cy='{num(gy - 14)}' r='6' fill='none' stroke='{SILVER}' "
-        "stroke-width='2.2'/>",
-        f"<path d='M{num(gx)} {num(gy - 8)}V{num(viga_y)}' stroke='{SILVER}' stroke-width='3'/>",
-    ]
-    for x in (esq, dir_):
-        for dx in (-26, 26):
-            p.append(
-                f"<path d='M{num(x)} {num(viga_y + 2)}L{num(x + dx)} {num(prato_y)}' "
-                f"stroke='{SILVER_IND}' stroke-width='1.2'/>"
-            )
-    p.append(chama(esq, prato_y, 46, 50, "vermelha"))
-    p.append(chama(dir_, prato_y, 46, 50, "preta"))
-    for x in (esq, dir_):
-        p.append(
-            poligono(
-                [
-                    (x - 30, prato_y),
-                    (x + 30, prato_y),
-                    (x + 21, prato_y + 11),
-                    (x - 21, prato_y + 11),
-                ],
-                "url(#prata)",
-            )
-        )
-        p.append(
-            f"<path d='M{num(x - 30)} {num(prato_y)}H{num(x + 30)}' stroke='#fff' "
-            "stroke-opacity='.6' stroke-width='1'/>"
-        )
-    viga = [
-        (esq, viga_y - 1.5),
-        (gx, viga_y - 4),
-        (dir_, viga_y - 1.5),
-        (dir_, viga_y + 1.5),
-        (gx, viga_y + 4),
-        (esq, viga_y + 1.5),
-    ]
-    p.append(poligono(viga, "url(#prata)"))
-    for x in (esq, dir_):
-        p.append(f"<circle cx='{num(x)}' cy='{num(viga_y)}' r='3.2' fill='{SILVER}'/>")
-    p.append(
-        f"<circle cx='{num(gx)}' cy='{num(viga_y)}' r='4.5' fill='{SILVER}' stroke='{GRAPHITE}'/>"
-    )
-    p.append(poligono([(gx - 5, gy + 2), (gx + 5, gy + 2), (gx, gy + 12)], SILVER_IND))
-    return "".join(p)
-
-
-def heroi() -> str:
-    """O herói em vista lateral, caminhando para a direita, em coordenadas 90..400 × 30..410.
-
-    Proporções da CHARACTER_SPECIFICATION §3: 7,5 cabeças; cabeça de 48 de altura.
-    """
-    p = []
-    sombra = "opacity='.32'"
-    # sombra no chão
-    p.append(
-        "<ellipse cx='170' cy='401' rx='96' ry='7' fill='#000' opacity='.6' filter='url(#sombra)'/>"
+def chama(cx: float, base: float, w: float, h: float) -> str:
+    """A chama vermelha: corpo em brasa, núcleo escuro e um fio de luz cor de osso."""
+    return (
+        "<g class='chama'>"
+        f"<path d='{caminho_chama(CHAMA, cx, base, w, h)}' fill='{BRASA}'/>"
+        f"<path d='{caminho_chama(NUCLEO, cx, base, w * 0.9, h * 0.62)}' fill='{BRASA_ESCURA}'/>"
+        f"<path d='{caminho_chama(NUCLEO, cx + w * 0.02, base, w * 0.34, h * 0.26)}' "
+        f"fill='{OSSO_CLARO}' opacity='.85'/>"
+        "</g>"
     )
 
-    # braço de trás (atrás do corpo), balançando para trás
-    p.append(poligono(membro((138, 112), (128, 164), 19, 16), GRAPHITE))
-    p.append(poligono(membro((128, 164), (118, 210), 16, 13), GRAPHITE))
-    p.append(poligono([(112, 208), (124, 206), (127, 220), (120, 226), (112, 220)], PELE_SOMBRA))
-    p.append(poligono(membro((128, 164), (118, 210), 16, 13), "#000", "opacity='.3'"))
 
-    # perna de trás (impulso), calça
-    calca = GRAPHITE
-    p.append(poligono(membro((142, 246), (134, 316), 24, 17), calca))
-    p.append(poligono(membro((134, 316), (112, 384), 17, 12), calca))
-    p.append(poligono(membro((142, 246), (134, 316), 24, 17), "#000", sombra))
-    p.append(poligono(membro((134, 316), (112, 384), 17, 12), "#000", sombra))
-    p.append(
-        poligono(
-            [(102, 378), (118, 382), (132, 396), (128, 401), (98, 392)],
-            BLACK,
-            f"stroke='{GRAPHITE}'",
-        )
-    )
-
-    # perna da frente
-    p.append(poligono(membro((164, 246), (190, 314), 24, 17), calca))
-    p.append(poligono(membro((190, 314), (204, 388), 17, 12), calca))
-    p.append(
-        poligono(
-            [(196, 384), (212, 384), (232, 394), (232, 401), (194, 401)],
-            BLACK,
-            f"stroke='{GRAPHITE}'",
-        )
-    )
-    p.append(
-        f"<path d='M196 300L212 386' stroke='{SILVER}' stroke-opacity='.35' stroke-width='1.2'/>"
-    )
-
-    # pescoço
-    p.append(poligono([(146, 80), (159, 84), (160, 104), (145, 104)], PELE_SOMBRA))
-
-    # casaco longo
-    casaco = [
-        (130, 108), (142, 98), (160, 97), (172, 105), (177, 150), (181, 200), (192, 294),
-        (160, 302), (122, 297), (117, 250), (122, 200), (125, 150),
-    ]  # fmt: skip
-    p.append(poligono(casaco, GRAPHITE))
-    p.append(
-        poligono(
-            [
-                (122, 200),
-                (125, 150),
-                (130, 108),
-                (138, 104),
-                (134, 200),
-                (128, 298),
-                (122, 297),
-                (117, 250),
-            ],
-            "#000",
-            "opacity='.25'",
-        )
-    )
-    lapela = [(156, 98), (165, 100), (171, 200), (180, 296), (170, 298), (163, 200), (155, 112)]
-    p.append(poligono(lapela, BLACK))
-    p.append(
-        f"<path d='M141 99L156 113L165 100' fill='none' stroke='{SILVER}' stroke-width='1.6' "
-        "stroke-linejoin='round'/>"
-    )
-    p.append(
-        f"<path d='M172 105L177 150L181 200L192 294' fill='none' stroke='{RED}' "
-        "stroke-opacity='.55' stroke-width='1.4'/>"
-    )
-
-    # braço da frente, erguido, segurando a balança
-    p.append(poligono(membro((160, 110), (208, 90), 19, 15), GRAPHITE))
-    p.append(poligono(membro((208, 90), (254, 64), 15, 12), GRAPHITE))
-    p.append(
-        f"<path d='M163 102L206 84L250 58' fill='none' stroke='{OFFWHITE}' "
-        "stroke-opacity='.35' stroke-width='1.2'/>"
-    )
-    p.append(poligono(membro((249, 67), (253, 65), 14, 14), SILVER_IND))  # punho da manga
-    mao = poligono([(252, 56), (263, 52), (270, 58), (268, 68), (257, 71), (252, 66)], PELE)
-
-    # cabeça (perfil voltado para a direita)
-    cabeca = [
-        (138, 44), (152, 40), (163, 45), (167, 53), (168, 58), (172, 64), (175, 69),
-        (170, 71), (171, 75), (169, 78), (170, 81), (167, 86), (159, 89), (150, 88),
-        (142, 80), (137, 68), (135, 54),
-    ]  # fmt: skip
-    p.append(poligono(cabeca, PELE))
-    # sombra do lado de trás do rosto
-    p.append(
-        poligono(
-            [(135, 54), (137, 68), (142, 80), (150, 88), (152, 78), (146, 66), (143, 54)],
-            PELE_SOMBRA,
-            "opacity='.8'",
-        )
-    )
-    # cabelo rente
-    cabelo = [
-        (135, 54),
-        (137, 66),
-        (141, 64),
-        (143, 55),
-        (151, 48),
-        (161, 48),
-        (166, 51),
-        (163, 45),
-        (152, 40),
-        (138, 44),
-    ]
-    p.append(poligono(cabelo, BLACK))
-    # barba curta
-    barba = [
-        (144, 76),
-        (151, 82),
-        (160, 83),
-        (166, 79),
-        (169, 78),
-        (170, 81),
-        (167, 86),
-        (159, 89),
-        (150, 88),
-        (143, 80),
-    ]
-    p.append(poligono(barba, BLACK))
-    # orelha, olho sereno e sobrancelha
-    p.append(poligono([(145, 60), (149, 59), (150, 67), (146, 69)], PELE_SOMBRA))
-    p.append(poligono([(159, 59), (166, 58), (165, 60.5), (159, 61)], BLACK))
-    p.append(poligono([(158, 55), (167, 53.5), (167, 55), (158, 56.5)], BLACK, "opacity='.7'"))
-    # luz da chama vermelha no perfil, vinda de baixo e da frente
-    p.append(
-        f"<path d='M167 53L168 58L172 64L175 69L170 71L171 75L169 78L170 81L167 86' fill='none' "
-        f"stroke='{RED}' stroke-opacity='.6' stroke-width='1.4' stroke-linejoin='round'/>"
-    )
-
-    # a balança, pendurada da mão; a mão fecha sobre a haste, na frente dela
-    p.append(balanca((262, 64), 70, 74))
-    p.append(mao)
-    return "".join(p)
-
-
-DEFS_BALANCA = (
-    "<linearGradient id='prata' x1='0' y1='0' x2='1' y2='1'>"
-    f"<stop offset='0' stop-color='#EEF0F2'/><stop offset='.4' stop-color='{SILVER}'/>"
-    f"<stop offset='1' stop-color='{SILVER_IND}'/></linearGradient>"
-    "<filter id='brilho' x='-50%' y='-50%' width='200%' height='200%'>"
-    "<feGaussianBlur stdDeviation='4'/></filter>"
+CSS_CHAMA = (
+    "@keyframes tremor{0%,100%{transform:scale(1,1)}25%{transform:scale(.96,1.05)}"
+    "50%{transform:scale(1.03,.96)}75%{transform:scale(.98,1.03)}}"
+    ".chama{transform-box:fill-box;transform-origin:50% 100%;"
+    "animation:tremor 2.2s ease-in-out infinite}"
+    "@media (prefers-reduced-motion:reduce){.chama{animation:none}}"
 )
 
 
 def gerar_marca() -> str:
-    """A marca sozinha: a balança equilibrada com as duas chamas, num quadrado preto."""
+    """A marca: a chama vermelha sobre a chapa de aço, rompendo a borda de cima como o cabelo
+    da arte rompe a moldura. Serve de ícone e favicon."""
     lado = 240
     return "\n".join(
         [
             f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {lado} {lado}' width='{lado}' "
             f"height='{lado}' role='img' aria-labelledby='t d'>",
             "<title id='t'>Marca do Prometeu</title>",
-            "<desc id='d'>Balança da justiça equilibrada: um prato com chamas vermelhas e o outro "
-            "com chamas pretas de brilho claro.</desc>",
-            f"<defs>{DEFS_BALANCA}</defs>",
-            f"<style>{CSS_CHAMAS}</style>",
-            f"<rect width='{lado}' height='{lado}' rx='28' fill='{BLACK}'/>",
-            balanca((120, 66), 70, 74),
-            f"<rect x='70' y='192' width='100' height='4' fill='{RED}'/>",
+            "<desc id='d'>Uma chama vermelha sobre uma chapa de aço escovado, num quadrado "
+            "preto.</desc>",
+            f"<defs>{defs_aco()}</defs>",
+            f"<style>{CSS_CHAMA}</style>",
+            f"<rect width='{lado}' height='{lado}' rx='36' fill='{TINTA}'/>",
+            chapa(34, 62, 172, 146, 6),
+            chama(120, 196, 128, 176),
             "</svg>",
         ]
     )
 
-
-def gerar_hero() -> str:
-    w, h = 960, 440
-    nos, arestas = grafo_fundo(w, h, semente=20261215, quantidade=34)
-    grafo_svg, css_grafo = desenhar_grafo(nos, arestas, pulsos=5)
-
-    x0 = 452
-    logo, _ = texto_blocos("PROMETEU", x0, 92, 10, OFFWHITE)
-    sub, _ = texto_blocos("CONHECIMENTO LOCAL", x0 + 1, 182, 4, SILVER_IND)
-    marca_largura = largura_blocos("PROMETEU", 10)
-
-    partes = [
-        f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='{w}' height='{h}' "
-        "role='img' aria-labelledby='t d'>",
-        "<title id='t'>Prometeu: conhecimento local</title>",
-        "<desc id='d'>Um homem negro caminha sereno carregando uma balança da justiça equilibrada: "
-        "um prato com chamas vermelhas e o outro com chamas pretas de brilho claro. Ao fundo, um "
-        "grafo de nós ligados em vermelho; ao lado, o logotipo PROMETEU em blocos.</desc>",
-        "<defs>",
-        DEFS_BALANCA,
-        f"<radialGradient id='halo' cx='.5' cy='.5' r='.5'><stop offset='0' stop-color='{RED}' "
-        f"stop-opacity='.22'/><stop offset='1' stop-color='{RED}' stop-opacity='0'/>"
-        "</radialGradient>",
-        "<linearGradient id='fade' x1='0' x2='1'>"
-        f"<stop offset='0' stop-color='{BLACK}' stop-opacity='.15'/>"
-        f"<stop offset='.42' stop-color='{BLACK}' stop-opacity='.35'/>"
-        f"<stop offset='.6' stop-color='{BLACK}' stop-opacity='.82'/>"
-        f"<stop offset='1' stop-color='{BLACK}' stop-opacity='.9'/></linearGradient>",
-        "<filter id='sombra' x='-20%' y='-300%' width='140%' height='700%'>"
-        "<feGaussianBlur stdDeviation='5'/></filter>",
-        f"<clipPath id='moldura'><rect width='{w}' height='{h}' rx='18'/></clipPath>",
-        "</defs>",
-        f"<style>{css_grafo}{CSS_CHAMAS}</style>",
-        f"<rect width='{w}' height='{h}' rx='18' fill='{BLACK}'/>",
-        f"<g clip-path='url(#moldura)'>{grafo_svg}",
-        f"<rect width='{w}' height='{h}' fill='url(#fade)'/>",
-        "<ellipse cx='232' cy='206' rx='210' ry='200' fill='url(#halo)'/>",
-        f"<g transform='translate(44 12)'>{heroi()}</g></g>",
-        logo,
-        f"<rect x='{x0}' y='{92 + 7 * 10 + 8}' width='{num(marca_largura)}' height='4' "
-        f"fill='{RED}'/>",
-        sub,
-        f"<text x='{x0}' y='262' font-family=\"{SANS}\" font-size='22' fill='{OFFWHITE}'>"
-        "Seus documentos viram Markdown e um grafo.</text>",
-        f"<text x='{x0}' y='292' font-family=\"{SANS}\" font-size='16' fill='{SILVER_IND}'>"
-        "Determinístico, auditável e sem rede: nada sai da máquina.</text>",
-        f"<rect x='{x0}' y='318' width='{num(marca_largura)}' height='30' rx='6' "
-        f"fill='{GRAPHITE}'/>",
-        f"<circle cx='{x0 + 16}' cy='333' r='4' fill='{RED}'/>",
-        f"<text x='{x0 + 30}' y='338' font-family=\"{MONO}\" font-size='13' fill='{SILVER}' "
-        "letter-spacing='.5'>PDF · EPUB · DOCX  →  Markdown  →  grafo</text>",
-        f"<text x='{w - 24}' y='{h - 20}' text-anchor='end' font-family=\"{MONO}\" font-size='11' "
-        f"fill='{SILVER_IND}'>desenhado por código: "
-        "docs/brand/gerar_svgs_readme.py</text>",
-        "</svg>",
-    ]
-    return "\n".join(partes)
-
-
 # --------------------------------------------------------------------------- arquitetura
 
 ICONES = {
-    # 12 × 12. '#' vermelho, '+' vermelho escuro, 'o' prata.
+    # 12 × 12, desenhados sobre a chapa de aço. '#' brasa, '+' brasa escura, 'o' tinta.
     "entrada": [
         "..ooooooo...",
         "..o.....oo..",
@@ -669,7 +378,7 @@ ICONES = {
 
 
 def grafo_icone() -> list[str]:
-    """Ícone do grafo: nós 2 × 2 em vermelho e arestas em vermelho escuro."""
+    """Ícone do grafo: nós 2 × 2 em brasa e arestas em brasa escura."""
     grade = [["."] * 12 for _ in range(12)]
     nos = {"a": (5, 0), "b": (0, 4), "c": (10, 3), "d": (2, 10), "e": (9, 9)}
     for u, v in ("ab", "ac", "bd", "ce", "de", "ae"):
@@ -691,7 +400,7 @@ ICONES["grafo"] = grafo_icone()
 
 def icone(nome: str, x: float, y: float, bloco: float) -> str:
     out = []
-    for ch, cor in (("o", SILVER_IND), ("+", RED_DARK), ("#", RED)):
+    for ch, cor in (("o", TINTA), ("+", BRASA_ESCURA), ("#", BRASA)):
         d = caminho_blocos(ICONES[nome], ch, bloco, x, y)
         if d:
             out.append(f"<path fill='{cor}' d='{d}'/>")
@@ -710,32 +419,35 @@ ESTADOS = {
 def selo(x: float, y: float, texto: str, estado: str) -> str:
     w = 26 + len(texto) * 7.3
     p = [
-        f"<rect x='{num(x)}' y='{num(y)}' width='{num(w)}' height='22' rx='11' fill='{BLACK}' "
-        f"stroke='{SILVER_IND}' stroke-opacity='.35'/>"
+        f"<rect x='{num(x)}' y='{num(y)}' width='{num(w)}' height='22' rx='11' fill='{TINTA}' "
+        f"stroke='{ACO_ESCURO}'/>"
     ]
     cx, cy = x + 12, y + 11
     marcador = ESTADOS[estado]
     if marcador == "cheio":
-        p.append(f"<circle cx='{num(cx)}' cy='{num(cy)}' r='4.5' fill='{RED}'/>")
+        p.append(f"<circle cx='{num(cx)}' cy='{num(cy)}' r='4.5' fill='{BRASA}'/>")
     elif marcador == "meio":
         p.append(
-            f"<circle cx='{num(cx)}' cy='{num(cy)}' r='4.5' fill='none' stroke='{RED}' "
+            f"<circle cx='{num(cx)}' cy='{num(cy)}' r='4.5' fill='none' stroke='{BRASA}' "
             "stroke-width='1.4'/>"
         )
         p.append(
             f"<path d='M{num(cx)} {num(cy - 4.5)}A4.5 4.5 0 0 0 {num(cx)} {num(cy + 4.5)}z' "
-            f"fill='{RED}'/>"
+            f"fill='{BRASA}'/>"
         )
     else:
         p.append(
-            f"<circle cx='{num(cx)}' cy='{num(cy)}' r='4.5' fill='none' stroke='{SILVER_IND}' "
+            f"<circle cx='{num(cx)}' cy='{num(cy)}' r='4.5' fill='none' stroke='{ACO_CLARO}' "
             "stroke-width='1.4' stroke-dasharray='2 1.6'/>"
         )
     p.append(
         f"<text x='{num(x + 22)}' y='{num(y + 15)}' font-family=\"{MONO}\" font-size='12' "
-        f"fill='{SILVER}'>{escape(texto)}</text>"
+        f"fill='{OSSO}'>{escape(texto)}</text>"
     )
     return "".join(p)
+
+
+FAIXA = 44  # altura da faixa de aço no topo de cada cartão
 
 
 def cartao(
@@ -749,44 +461,55 @@ def cartao(
     linhas: list[str],
     estado: tuple[str, str],
 ) -> str:
+    """Cartão em carvão com uma faixa de aço escovado no topo (ícone e título em tinta)."""
     planejado = estado[1] == "planejado"
     borda = (
-        f"stroke='{SILVER_IND}' stroke-opacity='.45' stroke-dasharray='6 5'"
+        f"stroke='{ACO}' stroke-opacity='.6' stroke-dasharray='6 5'"
         if planejado
-        else f"stroke='{SILVER_IND}' stroke-opacity='.3'"
+        else f"stroke='{ACO_ESCURO}'"
     )
+    corte = f"c{num(x)}-{num(y)}"
     p = [
-        f"<rect x='{num(x)}' y='{num(y)}' width='{num(w)}' height='{num(h)}' rx='14' "
-        f"fill='{GRAPHITE}' fill-opacity='{'.55' if planejado else '1'}' {borda}/>",
-        icone(nome_icone, x + 20, y + 20, 3.5),
+        f"<clipPath id='{corte}'><rect x='{num(x)}' y='{num(y)}' width='{num(w)}' "
+        f"height='{num(h)}' rx='10'/></clipPath>",
+        f"<rect x='{num(x)}' y='{num(y)}' width='{num(w)}' height='{num(h)}' rx='10' "
+        f"fill='{CARVAO}'/>",
+        f"<g clip-path='url(#{corte})'>{chapa(x, y, w, FAIXA, 0)}</g>",
+        f"<rect x='{num(x)}' y='{num(y)}' width='{num(w)}' height='{num(h)}' rx='10' "
+        f"fill='none' {borda}/>",
+        icone(nome_icone, x + 16, y + 7, 2.5),
     ]
-    t, _ = texto_blocos(titulo, x + 72, y + 22, 3.2, OFFWHITE)
+    t, _ = texto_blocos(titulo, x + 58, y + 13, 2.6, TINTA)
     p.append(t)
     p.append(
-        f"<text x='{num(x + 72)}' y='{num(y + 60)}' font-family=\"{MONO}\" font-size='12.5' "
-        f"fill='{SILVER}'>{escape(rotulo)}</text>"
+        f"<text x='{num(x + 20)}' y='{num(y + FAIXA + (22 if not linhas else 24))}' "
+        f"font-family=\"{MONO}\" "
+        f"font-size='12.5' fill='{ACO_CLARO}'>{escape(rotulo)}</text>"
     )
     for i, linha in enumerate(linhas):
         p.append(
-            f"<text x='{num(x + 20)}' y='{num(y + 92 + i * 21)}' font-family=\"{SANS}\" "
-            f"font-size='14.5' fill='{SILVER}'>{escape(linha)}</text>"
+            f"<text x='{num(x + 20)}' y='{num(y + FAIXA + 52 + i * 21)}' font-family=\"{SANS}\" "
+            f"font-size='14.5' fill='{OSSO}'>{escape(linha)}</text>"
         )
-    p.append(selo(x + 20, y + h - 36, estado[0], estado[1]))
+    p.append(selo(x + 20, y + h - (30 if not linhas else 34), estado[0], estado[1]))
     return "".join(p)
 
 
 def seta(d: str, tracejada: bool = False) -> str:
     traco = " stroke-dasharray='6 5'" if tracejada else ""
     return (
-        f"<path d='{d}' stroke='{SILVER_IND}' stroke-width='2' fill='none' "
+        f"<path d='{d}' stroke='{ACO_CLARO}' stroke-width='2' fill='none' "
         f"marker-end='url(#seta)'{traco}/>"
     )
 
 
 def gerar_arquitetura() -> str:
     w, h = 960, 640
-    # Faixa da fronteira em blocos: legível e com o acento de MÁQUINA em qualquer escala.
-    faixa, faixa_w = texto_blocos("SUA MÁQUINA · NADA SAI DAQUI", 64, 23.5, 2.6, OFFWHITE)
+    # Faixa da fronteira em blocos, com escorridos: legível e com o acento de MÁQUINA em
+    # qualquer escala.
+    texto_faixa = "SUA MÁQUINA · NADA SAI DAQUI"
+    faixa, faixa_w = texto_blocos(texto_faixa, 64, 23.5, 2.6, OSSO)
+    pingos = escorridos(texto_faixa, 64, 23.5, 2.6, OSSO, semente=20261221)
     p = [
         f"<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 {w} {h}' width='{w}' height='{h}' "
         "role='img' aria-labelledby='t d'>",
@@ -794,81 +517,65 @@ def gerar_arquitetura() -> str:
         "<desc id='d'>PDF, EPUB e DOCX entram num worker supervisionado e sem rede, que publica "
         "Markdown com proveniência no vault do Obsidian. Um grafo determinístico em SQLite com "
         "FTS5 é derivado das notas por regras de normas, julgados, órgãos, obras, pessoas, "
-        "links, tags e URLs. Um servidor MCP somente leitura e uma interface web local, ambos "
-        "planejados, vão "
-        "consultar o grafo. Tudo acontece dentro da máquina do usuário.</desc>",
+        "links, tags e URLs. Um servidor MCP somente leitura e uma interface web local consultam "
+        "o grafo. Tudo acontece dentro da máquina do usuário.</desc>",
         "<defs>",
-        f"<pattern id='pontos' width='24' height='24' patternUnits='userSpaceOnUse'>"
-        f"<circle cx='1' cy='1' r='1' fill='{GRAPHITE}'/></pattern>",
+        defs_aco(),
         "<marker id='seta' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' "
-        f"orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='{SILVER_IND}'/></marker>",
+        f"orient='auto-start-reverse'><path d='M0 0L10 5L0 10z' fill='{ACO_CLARO}'/></marker>",
         "</defs>",
-        f"<rect width='{w}' height='{h}' rx='18' fill='{BLACK}'/>",
-        f"<rect width='{w}' height='{h}' rx='18' fill='url(#pontos)'/>",
+        f"<rect width='{w}' height='{h}' rx='18' fill='{TINTA}'/>",
         # fronteira: a máquina do usuário
-        f"<rect x='20' y='34' width='920' height='536' rx='16' fill='none' stroke='{RED}' "
+        f"<rect x='20' y='34' width='920' height='536' rx='16' fill='none' stroke='{BRASA}' "
         "stroke-width='1.5' stroke-dasharray='8 6'/>",
-        f"<rect x='34' y='12' width='{num(faixa_w + 46)}' height='40' fill='{BLACK}'/>",
-        f"<rect x='44' y='27' width='10' height='10' fill='{RED}'/>",
+        f"<rect x='34' y='12' width='{num(faixa_w + 46)}' height='44' fill='{TINTA}'/>",
+        f"<rect x='44' y='27' width='10' height='10' fill='{BRASA}'/>",
         faixa,
+        pingos,
         f"<text x='920' y='58' text-anchor='end' font-family=\"{MONO}\" font-size='12' "
-        f"fill='{SILVER_IND}'>sem rede · sem telemetria · sem conta</text>",
+        f"fill='{ACO_CLARO}'>sem rede · sem telemetria · sem conta</text>",
         # ligações
         seta("M290 170H350"),
         seta("M610 170H666"),
         seta("M796 270V322"),
-        f"<text x='808' y='300' font-family=\"{MONO}\" font-size='12' fill='{SILVER_IND}'>"
+        f"<text x='808' y='300' font-family=\"{MONO}\" font-size='12' fill='{ACO_CLARO}'>"
         "indexa</text>",
-        seta("M352 380H318", tracejada=True),
-        seta("M352 492H318", tracejada=True),
+        seta("M352 380H318"),
+        seta("M352 492H318"),
     ]
     p.append(
         cartao(40, 80, 250, 190, "entrada", "ENTRADA", "PDF · EPUB · DOCX", [
             "Arquivos não confiáveis:", "lidos como dado, nunca", "executados.",
-        ], ("0.2.1 · main", "feito"))
+        ], ("gate F · feito", "feito"))
     )  # fmt: skip
     p.append(
         cartao(355, 80, 255, 190, "worker", "WORKER", "prometeu.worker", [
             "Subprocesso supervisionado,", "sem rede e com limites;", "Job Objects no Windows.",
-        ], ("0.2.1 · main", "feito"))
+        ], ("gate F · feito", "feito"))
     )  # fmt: skip
     p.append(
         cartao(670, 80, 250, 190, "markdown", "MARKDOWN", "vault/prometeu/", [
             "Uma nota por documento,", "proveniência no frontmatter",
             "e âncoras ^p- por parágrafo.",
-        ], ("0.2.1 · main", "feito"))
+        ], ("gate F · feito", "feito"))
     )  # fmt: skip
     p.append(
         cartao(355, 326, 565, 222, "grafo", "GRAFO", ".prometeu/indice.sqlite", [
             "SQLite + FTS5, derivado do Markdown (a fonte da verdade).",
             "Regras determinísticas: normas, julgados, órgãos, obras,",
             "pessoas, links, tags e URLs. Sem LLM e sem embeddings.",
-        ], ("gate G · em andamento", "andamento"))
+        ], ("gate G · feito", "feito"))
     )  # fmt: skip
     p.append(
-        cartao(
-            40,
-            326,
-            278,
-            106,
-            "mcp",
-            "MCP",
-            "somente leitura",
-            [],
-            ("gate H · planejado", "planejado"),
-        )
+        cartao(40, 326, 278, 106, "mcp", "MCP", "somente leitura", [], ("gate H · feito", "feito"))
     )
+    p.append(cartao(40, 442, 278, 106, "web", "WEB", "127.0.0.1", [], ("gate I · feito", "feito")))
     p.append(
-        cartao(
-            40, 442, 278, 106, "web", "WEB", "127.0.0.1", [], ("gate I · planejado", "planejado")
-        )
-    )
-    p.append(
-        f"<text x='24' y='{h - 40}' font-family=\"{MONO}\" font-size='12' fill='{SILVER_IND}'>"
+        f"<text x='24' y='{h - 40}' font-family=\"{MONO}\" font-size='12' fill='{ACO_CLARO}'>"
         "O Prometeu não envia nada para fora. Um cliente de IA ligado ao MCP decide</text>"
     )
     p.append(
-        f"<text x='24' y='{h - 22}' font-family=\"{MONO}\" font-size='12' fill='{SILVER_IND}'>"
+        f"<text x='24' y='{h - 22}' font-family=\"{MONO}\" font-size='12' fill='{ACO_CLARO}'>"
         "por conta própria o que manda ao provedor dele.</text>"
     )
     p.append("</svg>")
@@ -876,14 +583,16 @@ def gerar_arquitetura() -> str:
 
 
 def gravar(caminho: pathlib.Path, conteudo: str) -> None:
+    caminho.parent.mkdir(parents=True, exist_ok=True)
     caminho.write_bytes((conteudo + "\n").encode("utf-8"))
 
 
 def main() -> None:
     SAIDA.mkdir(parents=True, exist_ok=True)
-    gravar(SAIDA / "readme-hero.svg", gerar_hero())
     gravar(SAIDA / "readme-arquitetura.svg", gerar_arquitetura())
-    gravar(SAIDA / "prometeu-marca.svg", gerar_marca())
+    marca = gerar_marca()
+    gravar(SAIDA / "prometeu-marca.svg", marca)
+    gravar(RAIZ / "web/frontend/public/favicon.svg", marca)
     print("ok:", ", ".join(sorted(f.name for f in SAIDA.glob("*.svg"))))
 
 
