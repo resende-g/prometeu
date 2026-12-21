@@ -24,3 +24,10 @@ https://github.com/obsidianmd/obsidian-skills (commit
 (@kepano), distribuídas sob a licença MIT, cujo texto está em
 src/prometeu/skills/obsidian/LICENSE. "Obsidian" é marca dos seus titulares;
 o Prometeu não é afiliado ao Obsidian.
+
+Ícones da interface (gate J)
+
+Os ícones da interface web (web/frontend/src/components/iconesKit.ts) são extraídos, sem
+alteração de traço, de docs/brand/fonte/icones.svg, folha de ícones fornecida pelo mantenedor
+em 2026-12-21 para uso no projeto. A folha parece vir do mesmo kit de interface citado acima,
+cuja licença não foi confirmada aqui; a verificação da licença é do mantenedor.

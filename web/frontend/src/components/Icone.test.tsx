@@ -1,43 +1,26 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ICONES, Icone, type NomeIcone } from "./Icone";
+import { ICONES_KIT } from "./iconesKit";
 
-// Classe que o lucide-react põe em cada SVG: "lucide lucide-<nome-kebab>".
-const ESPERADO: Record<NomeIcone, string> = {
-  upload: "lucide-file-plus",
-  conhecimento: "lucide-layers",
-  "conectar-ia": "lucide-link",
-  configuracoes: "lucide-settings",
-  termos: "lucide-lock-keyhole",
-  buscar: "lucide-search",
-  filtrar: "lucide-filter",
-  mostrar: "lucide-eye",
-  ocultar: "lucide-eye-off",
-  expandir: "lucide-expand",
-  erro: "lucide-triangle-alert",
-  carregando: "lucide-loader-circle",
-  confirmar: "lucide-check",
-};
-
-describe("Icone (lucide-react)", () => {
-  it("mapeia exatamente os usos da tabela de grafo-mcp.md", () => {
-    expect(Object.keys(ICONES).sort()).toEqual(Object.keys(ESPERADO).sort());
+describe("Icone (folha de ícones do Prometeu)", () => {
+  it("todo nome de uso aponta para um desenho da folha", () => {
+    for (const desenho of Object.values(ICONES)) expect(ICONES_KIT[desenho]).toBeDefined();
   });
 
-  it.each(Object.keys(ESPERADO) as NomeIcone[])(
-    "renderiza %s como SVG decorativo com a classe lucide esperada",
-    (nome) => {
-      const html = renderToStaticMarkup(<Icone nome={nome} />);
-      expect(html.startsWith("<svg")).toBe(true);
-      expect(html).toContain(ESPERADO[nome]);
-      expect(html).toContain('aria-hidden="true"');
-    },
-  );
+  it.each(Object.keys(ICONES) as NomeIcone[])("%s vira SVG decorativo em currentColor", (nome) => {
+    const html = renderToStaticMarkup(<Icone nome={nome} />);
+    expect(html.startsWith("<svg")).toBe(true);
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain(`data-icone="${nome}"`);
+    expect(html).toContain("currentColor");
+    expect(html).not.toContain("#717171");
+  });
 
-  it("repassa tamanho e classe ao SVG", () => {
-    const html = renderToStaticMarkup(
-      <Icone nome="buscar" size={32} className="extra" />,
-    );
+  it("recorta a célula 24 × 24 da folha e repassa tamanho e classe", () => {
+    const html = renderToStaticMarkup(<Icone nome="buscar" size={32} className="extra" />);
+    const { x, y } = ICONES_KIT.buscar;
+    expect(html).toContain(`viewBox="${x} ${y} 24 24"`);
     expect(html).toContain('width="32"');
     expect(html).toContain("extra");
   });

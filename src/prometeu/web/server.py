@@ -19,6 +19,7 @@ from urllib.parse import unquote
 
 from prometeu.document.contracts import InputError
 from prometeu.graph.limites import PRAZO_CONSULTA_WEB_S, TETO_RESPOSTA_WEB_BYTES
+from prometeu.web import integracoes
 from prometeu.web.api import (
     ErroWeb,
     LeituraGrafo,
@@ -47,6 +48,7 @@ _PREFIXO_ANEXO = "/api/anexo/"
 _PREFIXO_NO = "/api/no/"
 _PREFIXO_INGESTAO = "/api/ingestoes/"
 _ROTA_UPLOAD = "/api/upload"
+_ROTA_INTEGRACOES = "/api/integracoes"
 _ROTAS_LEITURA = {
     "/api/grafo": "grafo",
     "/api/buscar": "buscar",
@@ -371,6 +373,17 @@ class _Tratador(BaseHTTPRequestHandler):
             if self.command != "POST":
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
             self._receber_upload()
+        elif caminho == "/api/atualizacoes":
+            if self.command != "POST":
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            corpo_json = integracoes.procurar_atualizacoes()
+            self._enviar(
+                200,
+                json.dumps(corpo_json, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+                "application/json",
+            )
+        elif caminho == _ROTA_INTEGRACOES or caminho.startswith(_ROTA_INTEGRACOES + "/"):
+            self._integracoes(caminho[len(_ROTA_INTEGRACOES) :].lstrip("/"))
         elif caminho.startswith(_PREFIXO_INGESTAO):
             if self.command not in ("GET", "HEAD"):
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
@@ -379,6 +392,27 @@ class _Tratador(BaseHTTPRequestHandler):
             self._enviar(200, corpo, "application/json")
         else:
             raise ErroWeb(404, *_MENSAGENS_HTTP[404])
+
+    def _integracoes(self, alvo: str) -> None:
+        """``GET`` lista as IAs; ``POST <cliente>`` conecta; ``POST skills`` instala as skills.
+
+        Escrever fora do vault só acontece aqui, por um clique na interface (token e CSRF já
+        conferidos), nos arquivos fixos de cada cliente (``application/conectar_ia.py``).
+        """
+        web = self.server.web
+        if not alvo:
+            if self.command not in ("GET", "HEAD"):
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            corpo = integracoes.listar(web.vault)
+        else:
+            if self.command != "POST":
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            corpo = integracoes.executar(web.vault, alvo)
+        self._enviar(
+            200,
+            json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+            "application/json",
+        )
 
     def _receber_upload(self) -> None:
         """Valida pelos cabeçalhos e só então lê o corpo (``Content-Length`` já conferido)."""
