@@ -13,6 +13,8 @@ import pytest
 from prometeu.application import conectar_ia as ci
 
 AGORA = datetime(2026, 12, 21, 12, 0, 0, tzinfo=UTC)
+# O comando registrado usa o caminho no formato do sistema (``\`` no Windows).
+PY = str(Path("/opt/py/bin/python"))
 
 
 def _nada(_: str) -> None:
@@ -46,7 +48,12 @@ def vault(tmp_path: Path) -> Path:
 
 
 def test_comando_usa_este_python_e_troca_pythonw(tmp_path: Path, vault: Path) -> None:
-    assert ci.comando_mcp(vault, "/x/python")[:4] == ["/x/python", "-m", "prometeu", "mcp"]
+    assert ci.comando_mcp(vault, "/x/python")[:4] == [
+        str(Path("/x/python")),
+        "-m",
+        "prometeu",
+        "mcp",
+    ]
     (tmp_path / "python.exe").write_text("")
     cmd = ci.comando_mcp(vault, str(tmp_path / "pythonw.exe"))
     assert cmd[0] == str(tmp_path / "python.exe")
@@ -65,7 +72,7 @@ def test_claude_desktop_cria_e_atualiza_o_json_com_backup(tmp_path: Path, vault:
     assert estado.conectado
     dados = json.loads(arquivo.read_text("utf-8"))
     assert dados["tema"] == 1 and dados["mcpServers"]["outro"] == {"command": "x"}
-    assert dados["mcpServers"]["prometeu"]["command"] == "/opt/py/bin/python"
+    assert dados["mcpServers"]["prometeu"]["command"] == PY
     assert dados["mcpServers"]["prometeu"]["args"][-1] == str(vault)
     (backup,) = pasta.glob("claude_desktop_config.json.prometeu-*.bak")
     assert "prometeu" not in json.loads(backup.read_text("utf-8"))["mcpServers"]
@@ -167,7 +174,7 @@ def test_claude_code_pelo_cli_remove_e_adiciona(tmp_path: Path, vault: Path) -> 
     assert estado.conectado and estado.detalhe == "claude CLI"
     assert ["/usr/bin/claude", "mcp", "remove", "--scope", "user", "prometeu"] in chamadas
     add = next(c for c in chamadas if c[1:3] == ["mcp", "add"])
-    assert add[3:7] == ["--scope", "user", "prometeu", "--"] and add[7] == "/opt/py/bin/python"
+    assert add[3:7] == ["--scope", "user", "prometeu", "--"] and add[7] == PY
 
 
 def test_cli_que_recusa_vira_mensagem(tmp_path: Path, vault: Path) -> None:
