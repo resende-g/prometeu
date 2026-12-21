@@ -41,6 +41,13 @@ TETO_BFS_NOS: Final = 50_000  # nós visitados por busca em largura
 LIMITE_NOS_GRAFO_PADRAO: Final = 2_000
 MAX_NOS_GRAFO: Final = 10_000
 
+# mapa do vault (gate J): uma resposta pequena que orienta o agente antes de qualquer busca
+LIMITE_MAPA_DOCUMENTOS_PADRAO: Final = 12
+MAX_MAPA_DOCUMENTOS: Final = 40
+MAX_MAPA_ENTIDADES: Final = 10  # por tipo
+MAX_MAPA_TAGS: Final = 15
+MAX_MAPA_PASTAS: Final = 60
+
 MAX_CANDIDATOS_RELACIONADOS: Final = 1_000  # documentos comparados por Jaccard
 TETO_INTENSIDADE_OCORRENCIAS: Final = 64  # intensidade = log2(1 + n) / log2(1 + 64)
 MAX_TEXTO_NOTA: Final = 4_000  # caracteres de `texto` por página de ler_nota (arquitetura 3.5)

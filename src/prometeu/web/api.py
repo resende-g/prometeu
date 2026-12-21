@@ -1,7 +1,8 @@
 """Rotas e verificações da API (``/api/*``).
 
 I5: token, ``Host``, ``/api/config`` e ``/api/anexo``. I6: leitura do grafo (``/api/grafo``,
-``/api/no/<id>``, ``/api/buscar``, ``/api/estatisticas``) sempre por ``ConsultasGrafo``. I7: o
+``/api/no/<id>``, ``/api/buscar``, ``/api/estatisticas``) sempre por ``ConsultasGrafo``; J: o
+mapa do vault (``/api/mapa``), que a tela Universo usa para nomear as órbitas. I7: o
 upload vive em ``web/upload.py`` e é reexportado aqui.
 """
 
@@ -20,6 +21,7 @@ from prometeu.document.ingest import is_safe_attachment_name
 from prometeu.graph.consultas import ConsultasGrafo, ConsultasSQLite, FiltroGrafo
 from prometeu.graph.indexer import NOME_INDICE
 from prometeu.graph.limites import (
+    LIMITE_MAPA_DOCUMENTOS_PADRAO,
     LIMITE_NOS_GRAFO_PADRAO,
     PRAZO_CONSULTA_WEB_S,
     TETO_RESPOSTA_WEB_BYTES,
@@ -161,6 +163,7 @@ _PARAMETROS_GRAFO = {
 }
 _PARAMETROS_BUSCA = {"q", "tipos", "tag", "limite", "cursor"}
 _PARAMETROS_NO = {"cursor"}
+_PARAMETROS_MAPA = {"documentos"}
 
 
 def _consulta_invalida(mensagem: str) -> InputError:
@@ -254,7 +257,7 @@ class LeituraGrafo:
             return self._consultas
 
     def responder(self, rota: str, resto: str, query: str) -> RespostaApi:
-        """``rota`` é ``grafo``, ``no``, ``buscar`` ou ``estatisticas``; ``resto`` é o id cru."""
+        """``rota``: grafo, no, buscar, mapa ou estatisticas; ``resto``: o id cru."""
         try:
             dados = self._consultar(rota, resto, query)
         except (InputError, GraphIndexError) as erro:
@@ -277,6 +280,13 @@ class LeituraGrafo:
             return self._no(resto, _parametros(query, _PARAMETROS_NO))
         if rota == "buscar":
             return self._buscar(_parametros(query, _PARAMETROS_BUSCA))
+        if rota == "mapa":
+            p = _parametros(query, _PARAMETROS_MAPA)
+            return self._abrir().mapa(
+                documentos=_inteiro(
+                    p.get("documentos"), "documentos", LIMITE_MAPA_DOCUMENTOS_PADRAO
+                )
+            )
         _parametros(query, set())
         return self._abrir().estatisticas()
 

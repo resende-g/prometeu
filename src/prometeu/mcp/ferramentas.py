@@ -16,7 +16,7 @@ from typing import Any, Final
 from prometeu.document.contracts import PrometeuError
 from prometeu.graph.consultas import ConsultasGrafo
 from prometeu.mcp.paginas import compactar, limitar_resposta
-from prometeu.mcp.tools import grafo, ingestao, leitura, listas
+from prometeu.mcp.tools import grafo, ingestao, leitura, listas, mapa
 
 __all__ = [
     "AVISO_CONTEUDO",
@@ -33,6 +33,7 @@ __all__ = [
 logger = logging.getLogger(__name__)
 
 FERRAMENTAS_LEITURA: Final[Mapping[str, Callable[..., dict[str, Any]]]] = {
+    "mapa": mapa.mapa,
     "buscar": leitura.buscar,
     "ler_nota": leitura.ler_nota,
     "vizinhanca": grafo.vizinhanca,
@@ -53,6 +54,12 @@ AVISO_CONTEUDO: Final = (
 )
 
 DESCRICOES: Final[Mapping[str, str]] = {
+    "mapa": (
+        "Comece por aqui: mapa do vault numa resposta só. Pastas com o número de notas,"
+        " documentos centrais com `caminho` do arquivo (abra direto, sem procurar), entidades"
+        " e tags de topo e um `roteiro` de qual ferramenta usar em seguida. `limite` = número"
+        " de documentos (padrão 12, máx. 40); `entidades` = por tipo (0 a 10)."
+    ),
     "buscar": (
         "Busca textual no vault: 20 resultados por página (máx. 50), trecho de até 200"
         " caracteres; continue com `proxima_pagina` em `cursor`."

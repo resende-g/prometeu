@@ -400,6 +400,7 @@ _FERRAMENTAS_LEITURA = {
     "listar_entidades",
     "listar_tags",
     "estatisticas",
+    "mapa",
 }
 
 
