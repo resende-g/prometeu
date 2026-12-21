@@ -1,54 +1,61 @@
-/* Tokens do Prometeu. Paleta derivada do design-base-kit (kit só como base:
-   cores são fatos de design, nenhum ativo copiado). Variantes de texto são
-   escurecidas dos verdes/neutros do kit para cumprir WCAG AA. */
+/* Tokens do Prometeu: identidade d-BMO (preto, grafite, osso, prata e brasa), escura, aprovada
+   para a interface em 2026-12-21 junto com a tela Universo (docs/design/ui-ux.md §8.6).
+   Cores de texto e de componente conferidas em tokens.test.ts (WCAG AA). */
 :root {
-  /* Fundo: degradê verde suave (tints do kit) */
-  --bg: #f5f7fa;
-  --bg-elevated: #ffffff;
-  --bg-gradient-from: #e8f5e9;
-  --bg-gradient-to: #c8e6c9;
+  /* Fundo: noite, com um degradê quase imperceptível para o grafite */
+  --bg: #090a0c;
+  --bg-elevated: #24272b;
+  --bg-gradient-from: #090a0c;
+  --bg-gradient-to: #15171a;
 
-  /* Vidro */
-  --glass-bg: rgba(255, 255, 255, 0.7);
-  --glass-border: rgba(255, 255, 255, 0.55);
+  /* Vidro grafite */
+  --glass-bg: rgba(36, 39, 43, 0.72);
+  --glass-border: rgba(213, 215, 217, 0.16);
   --glass-blur: blur(16px);
-  --glass-shadow: 0 8px 32px rgba(38, 50, 56, 0.16);
+  --glass-shadow: 0 0 0 1px rgba(213, 215, 217, 0.05);
 
   /* Texto */
-  --text: #263238;
-  --text-muted: #4d4d4d;
+  --text: #f2f0eb;
+  --text-muted: #aeb3b8;
 
   /* Marca */
-  --primary: #28cb8b;
-  --primary-on: #263238;
-  --accent: #1b5e1f;
-  --accent-hover: #103e13;
-  --accent-on: #ffffff;
-  --focus-ring: #1b5e1f;
+  --primary: #b51d2a;
+  --primary-on: #f2f0eb;
+  --accent: #d5d7d9;
+  --accent-hover: #f2f0eb;
+  --accent-on: #090a0c;
+  --focus-ring: #ff4d5a;
 
-  /* Estados (versões de texto escurecidas dos tons do kit) */
-  --danger: #b71c1c;
-  --warning: #7a5200;
-  --success: #1b5e1f;
-  --info: #0b5394;
+  /* Universo: céu, fumaça e fogo (só gráficos; texto usa --text e --text-muted) */
+  --ceu-fumaca: #3a1418;
+  --ceu-brasa: #d92332;
+  --ceu-centelha: #f3a65a;
+  --ceu-estrela: #f2f0eb;
+
+  /* Estados: nunca só a cor, sempre com ícone e texto */
+  --danger: #ff6b74;
+  --warning: #f2c38b;
+  --success: #d5d7d9;
+  --info: #c9d3dd;
 
   /* Tipos de nó do grafo */
-  --node-doc: #237d31;
-  --node-norma: #1565c0;
-  --node-secao: #c62828;
-  --node-trecho: #7b1fa2;
-  --node-julgado: #bf4e00;
-  --node-orgao: #00796b;
-  --node-obra: #9a6200;
-  --node-pessoa: #c2185b;
-  --node-tag: #00838f;
-  --node-url: #5f6b76;
+  --node-doc: #f2f0eb;
+  --node-norma: #ff6b74;
+  --node-secao: #d5d7d9;
+  --node-trecho: #aeb3b8;
+  --node-julgado: #ff9f7a;
+  --node-orgao: #f3a65a;
+  --node-obra: #e8c48f;
+  --node-pessoa: #b9c4cf;
+  --node-tag: #8fb3c9;
+  --node-url: #8a9096;
 
   /* Escala */
-  --radius: 16px;
+  --radius: 14px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 16px;
   --space-4: 24px;
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
 }

@@ -1,0 +1,266 @@
+// Desenho do Universo num canvas 2D. Só pinta: a geometria vem de cena.ts.
+
+import { COR_TIPO } from "../grafo/modelo";
+import {
+  type Cena,
+  type Geometria,
+  type Projecao,
+  gerarNebulosa,
+  gerarPoeira,
+  hash32,
+  projetar,
+  velocidade,
+} from "./cena";
+
+// Os mesmos valores de tokens.css (--ceu-*, --text): o canvas não lê variáveis CSS.
+const NOITE = "#090a0c";
+const FUMACA = [58, 20, 24] as const;
+const GRAFITE = [36, 39, 43] as const;
+const BRASA = [217, 35, 50] as const;
+const CENTELHA = [243, 166, 90] as const;
+const OSSO = [242, 240, 235] as const;
+
+const rgba = (c: readonly [number, number, number], a: number) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+/** Fundo pintado uma vez por tamanho: noite, nebulosa de fumaça e brasa, poeira de estrelas. */
+export function pintarFundo(ctx: CanvasRenderingContext2D, largura: number, altura: number): void {
+  ctx.fillStyle = NOITE;
+  ctx.fillRect(0, 0, largura, altura);
+  const escala = Math.max(largura, altura);
+  ctx.globalCompositeOperation = "lighter";
+  for (const n of gerarNebulosa(0x9e3779b9)) {
+    const x = n.x * largura;
+    const y = n.y * altura;
+    const r = n.r * escala;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    const cor = n.calor === 1 ? BRASA : FUMACA;
+    g.addColorStop(0, rgba(cor, n.alfa * (n.calor === 1 ? 0.55 : 1)));
+    g.addColorStop(0.55, rgba(n.calor === 1 ? FUMACA : GRAFITE, n.alfa * 0.4));
+    g.addColorStop(1, rgba(GRAFITE, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.globalCompositeOperation = "source-over";
+  for (const p of gerarPoeira(0x85ebca6b)) {
+    ctx.fillStyle = rgba(OSSO, p.alfa * 0.7);
+    ctx.beginPath();
+    ctx.arc(p.x * largura, p.y * altura, p.r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+export interface Quadro {
+  cena: Cena;
+  g: Geometria;
+  tempo: number;
+  /** Estrela em foco (mouse, passeio ou seleção): acende os feixes. */
+  ativo: string | null;
+  selecionado: string | null;
+  /** Resultados da busca: o resto do céu esmaece. */
+  destaque: ReadonlySet<string>;
+  rotulos: ReadonlySet<string>;
+  nomesOrbitas: boolean;
+}
+
+// Poeira dos anéis: grãos decorativos (não são notas) que dão corpo de galáxia às órbitas.
+const GRAOS_POR_ANEL = 260;
+const POEIRA_ANEIS = Array.from({ length: GRAOS_POR_ANEL }, (_, i) => {
+  const h = hash32(`grao-${i}`);
+  return {
+    angulo: ((h & 0xffff) / 0x10000) * Math.PI * 2,
+    desvio: (((h >>> 16) & 0xff) / 0xff - 0.5) * 0.06,
+    alfa: 0.08 + (((h >>> 24) & 0xff) / 0xff) * 0.32,
+  };
+});
+
+function pintarOrbitas(ctx: CanvasRenderingContext2D, q: Quadro): void {
+  const { g } = q;
+  for (const o of q.cena.orbitas) {
+    const giro = q.tempo * velocidade(o.raio);
+    for (const grao of POEIRA_ANEIS) {
+      const theta = grao.angulo + giro;
+      const r = (o.raio + grao.desvio) * g.raio;
+      const z = Math.sin(theta);
+      ctx.fillStyle = rgba(OSSO, grao.alfa * (0.55 + 0.45 * ((z + 1) / 2)));
+      ctx.fillRect(g.cx + r * Math.cos(theta), g.cy + z * r * g.inclinacao, 1, 1);
+    }
+  }
+  ctx.lineWidth = 1;
+  for (const o of q.cena.orbitas) {
+    ctx.strokeStyle = rgba(OSSO, 0.06);
+    ctx.beginPath();
+    ctx.ellipse(g.cx, g.cy, o.raio * g.raio, o.raio * g.raio * g.inclinacao, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    if (!q.nomesOrbitas) continue;
+    // Nome no alto à esquerda do anel, onde quase nenhuma estrela fica na frente.
+    const a = -Math.PI * 0.62;
+    const x = g.cx + Math.cos(a) * o.raio * g.raio;
+    const y = g.cy + Math.sin(a) * o.raio * g.raio * g.inclinacao;
+    ctx.fillStyle = rgba(OSSO, 0.42);
+    ctx.font = "italic 12px 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif";
+    ctx.textAlign = "right";
+    ctx.fillText(o.nome, x - 6, y - 4);
+  }
+}
+
+/** Núcleo: uma brasa dentro de uma esfera armilar (os anéis de navegação do céu). */
+function pintarNucleo(ctx: CanvasRenderingContext2D, q: Quadro): void {
+  const { g, tempo } = q;
+  const r = g.raio * 0.105;
+  const brilho = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, r * 2.4);
+  brilho.addColorStop(0, rgba(CENTELHA, 0.95));
+  brilho.addColorStop(0.12, rgba(CENTELHA, 0.55));
+  brilho.addColorStop(0.35, rgba(BRASA, 0.22));
+  brilho.addColorStop(1, rgba(BRASA, 0));
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = brilho;
+  ctx.beginPath();
+  ctx.arc(g.cx, g.cy, r * 2.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.lineWidth = 0.9;
+  // Meridianos: três anéis que giram devagar em volta do eixo.
+  for (let k = 0; k < 3; k++) {
+    const fase = tempo * 0.012 + (k * Math.PI) / 3;
+    ctx.strokeStyle = rgba(OSSO, 0.38);
+    ctx.beginPath();
+    ctx.ellipse(g.cx, g.cy, r * Math.abs(Math.cos(fase)) + 0.5, r, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // Equador e eclíptica: o plano das órbitas e um anel inclinado sobre ele.
+  ctx.strokeStyle = rgba(OSSO, 0.6);
+  ctx.beginPath();
+  ctx.ellipse(g.cx, g.cy, r, r * g.inclinacao, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(CENTELHA, 0.55);
+  ctx.beginPath();
+  ctx.ellipse(g.cx, g.cy, r * 1.16, r * 0.3, -0.4, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+function pintarEstrela(
+  ctx: CanvasRenderingContext2D,
+  q: Quadro,
+  id: string,
+  p: Projecao,
+): void {
+  const e = q.cena.porId.get(id);
+  if (e === undefined) return;
+  const perto = 0.72 + 0.28 * ((p.z + 1) / 2);
+  const emFoco = id === q.ativo || id === q.selecionado;
+  const apagada = q.destaque.size > 0 && !q.destaque.has(id) && !emFoco;
+  const raio = (0.8 + e.brilho * 2.4) * perto * (emFoco ? 1.6 : 1);
+  const alfa = (apagada ? 0.18 : 0.55 + 0.45 * perto) * (q.ativo !== null && !emFoco ? 0.75 : 1);
+  if ((e.brilho > 0.45 || emFoco) && !apagada) {
+    const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, raio * 5);
+    halo.addColorStop(0, emFoco ? rgba(CENTELHA, 0.5) : rgba(OSSO, 0.22 * e.brilho));
+    halo.addColorStop(1, rgba(OSSO, 0));
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, raio * 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = alfa;
+  ctx.fillStyle = e.tipo === "documento" ? rgba(OSSO, 1) : COR_TIPO[e.tipo];
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, raio, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+/** Feixes de fogo do nó ativo para cada vizinho: mais fortes perto da origem. */
+function pintarFeixes(
+  ctx: CanvasRenderingContext2D,
+  q: Quadro,
+  posicoes: ReadonlyMap<string, Projecao>,
+): void {
+  const origens = [q.ativo, q.selecionado].filter((x, i, l): x is string => x !== null && l.indexOf(x) === i);
+  ctx.globalCompositeOperation = "lighter";
+  for (const id of origens) {
+    const de = posicoes.get(id);
+    if (de === undefined) continue;
+    for (const v of q.cena.vizinhos.get(id) ?? []) {
+      const para = posicoes.get(v);
+      if (para === undefined) continue;
+      const g = ctx.createLinearGradient(de.x, de.y, para.x, para.y);
+      g.addColorStop(0, rgba(CENTELHA, 0.85));
+      g.addColorStop(0.35, rgba(BRASA, 0.5));
+      g.addColorStop(1, rgba(BRASA, 0.08));
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.moveTo(de.x, de.y);
+      ctx.lineTo(para.x, para.y);
+      ctx.stroke();
+    }
+  }
+  ctx.globalCompositeOperation = "source-over";
+}
+
+const MAX_ROTULOS_VIZINHOS = 12;
+
+function pintarRotulos(
+  ctx: CanvasRenderingContext2D,
+  q: Quadro,
+  posicoes: ReadonlyMap<string, Projecao>,
+): void {
+  ctx.font = "11px system-ui, -apple-system, 'Segoe UI', sans-serif";
+  ctx.textAlign = "left";
+  // Vizinhos do foco: só os mais ligados ganham nome, para o feixe não virar um borrão de texto.
+  const vizinhosAtivos = new Set(
+    [...(q.ativo === null ? [] : (q.cena.vizinhos.get(q.ativo) ?? []))]
+      .sort((a, b) => (q.cena.porId.get(b)?.grau ?? 0) - (q.cena.porId.get(a)?.grau ?? 0))
+      .slice(0, MAX_ROTULOS_VIZINHOS),
+  );
+  // Prioridade: busca, depois vizinhos do foco, depois os fixos; quem chega depois e
+  // colide com um nome já escrito fica sem nome neste quadro.
+  const candidatos = [...posicoes].filter(
+    ([id]) =>
+      id !== q.ativo && (q.destaque.has(id) || vizinhosAtivos.has(id) || q.rotulos.has(id)),
+  );
+  const peso = (id: string) => (q.destaque.has(id) ? 0 : vizinhosAtivos.has(id) ? 1 : 2);
+  candidatos.sort((a, b) => peso(a[0]) - peso(b[0]) || b[1].z - a[1].z);
+  const ocupados: { x: number; y: number; w: number; h: number }[] = [];
+  for (const [id, p] of candidatos) {
+    const e = q.cena.porId.get(id);
+    if (e === undefined) continue;
+    const texto = e.titulo.length > 42 ? `${e.titulo.slice(0, 41)}…` : e.titulo;
+    const caixa = { x: p.x + 6, y: p.y - 7, w: ctx.measureText(texto).width + 4, h: 13 };
+    const colide = ocupados.some(
+      (o) => caixa.x < o.x + o.w && o.x < caixa.x + caixa.w && caixa.y < o.y + o.h && o.y < caixa.y + caixa.h,
+    );
+    if (colide) continue;
+    ocupados.push(caixa);
+    ctx.fillStyle = rgba(OSSO, q.destaque.has(id) ? 0.95 : 0.66);
+    ctx.fillText(texto, p.x + 7, p.y + 3.5);
+  }
+}
+
+/** Pinta um quadro e devolve onde cada estrela ficou (para o mouse encontrar). */
+export function pintarQuadro(
+  ctx: CanvasRenderingContext2D,
+  fundo: CanvasImageSource | null,
+  largura: number,
+  altura: number,
+  q: Quadro,
+): Map<string, Projecao> {
+  ctx.clearRect(0, 0, largura, altura);
+  if (fundo !== null) ctx.drawImage(fundo, 0, 0, largura, altura);
+  else pintarFundo(ctx, largura, altura);
+  pintarOrbitas(ctx, q);
+  const posicoes = new Map<string, Projecao>();
+  for (const e of q.cena.estrelas) posicoes.set(e.id, projetar(e, q.tempo, q.g));
+  const ordem = [...posicoes].sort((a, b) => a[1].z - b[1].z);
+  let nucleo = false;
+  for (const [id, p] of ordem) {
+    if (!nucleo && p.z >= 0) {
+      pintarNucleo(ctx, q);
+      nucleo = true;
+    }
+    pintarEstrela(ctx, q, id, p);
+  }
+  if (!nucleo) pintarNucleo(ctx, q);
+  pintarFeixes(ctx, q, posicoes);
+  pintarRotulos(ctx, q, posicoes);
+  return posicoes;
+}

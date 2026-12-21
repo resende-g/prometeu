@@ -7,26 +7,37 @@ body {
   position: sticky;
   top: var(--space-2);
   margin: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  z-index: 2;
+  padding: 0.3rem var(--space-2);
+  z-index: 4;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--space-3));
+  border-radius: 12px;
 }
 .navegacao ul {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-1);
   list-style: none;
   margin: 0;
   padding: 0;
 }
 .navegacao a {
-  color: var(--text);
-  padding: var(--space-1) var(--space-2);
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  padding: 0.3rem 0.7rem;
   border-radius: 8px;
   text-decoration: none;
 }
+.navegacao a:hover {
+  color: var(--text);
+  background: rgba(213, 215, 217, 0.08);
+}
+/* Página atual: texto claro e um traço de brasa, nunca só a cor. */
 .navegacao a[aria-current="page"] {
-  background: var(--accent);
-  color: var(--accent-on);
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--ceu-brasa);
+  border-radius: 8px 8px 2px 2px;
 }
 a:focus-visible,
 button:focus-visible,
@@ -129,7 +140,7 @@ dd {
   overflow: auto;
   padding: 0.75rem;
   border-radius: 0.5rem;
-  background: rgba(38, 50, 56, 0.08);
+  background: rgba(213, 215, 217, 0.08);
 }
 .painel-md__corpo code {
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;

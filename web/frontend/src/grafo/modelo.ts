@@ -1,18 +1,18 @@
 import Graph from "graphology";
 import type { Filtros, RespostaGrafo, TipoNo } from "./tipos";
 
-// Cores por tipo: paleta do projeto (tokens.css), escolhidas para contrastar com o vidro claro.
+// Cores por tipo: os mesmos valores de --node-* (tokens.css), legíveis sobre a noite e o grafite.
 export const COR_TIPO: Record<TipoNo, string> = {
-  documento: "#237D31",
-  secao: "#43A046",
-  trecho: "#81C784",
-  norma: "#2194F3",
-  julgado: "#E53835",
-  orgao: "#FBC02D",
-  obra: "#263238",
-  pessoa: "#717171",
-  tag: "#28CB8B",
-  url: "#89939E",
+  documento: "#F2F0EB",
+  secao: "#D5D7D9",
+  trecho: "#AEB3B8",
+  norma: "#FF6B74",
+  julgado: "#FF9F7A",
+  orgao: "#F3A65A",
+  obra: "#E8C48F",
+  pessoa: "#B9C4CF",
+  tag: "#8FB3C9",
+  url: "#8A9096",
 };
 
 export const ROTULO_TIPO: Record<TipoNo, string> = {
@@ -30,7 +30,7 @@ export const ROTULO_TIPO: Record<TipoNo, string> = {
 
 export const TIPOS_NO = Object.keys(ROTULO_TIPO) as TipoNo[];
 
-const COR_DESMAIADA = "#ABBED1";
+const COR_DESMAIADA = "#3A3E44";
 
 /** Remove caixa e acentos para comparar textos. */
 export function normalizar(texto: string): string {

@@ -75,8 +75,8 @@ describe("tokens obrigatórios", () => {
     expect(tokens.get("--glass-blur")).toMatch(/^blur\(\d+px\)$/);
   });
 
-  it("usa a primária do kit", () => {
-    expect(tokens.get("--primary")?.toLowerCase()).toBe("#28cb8b");
+  it("usa o preto da marca no fundo", () => {
+    expect(tokens.get("--bg")?.toLowerCase()).toBe("#090a0c");
   });
 });
 
@@ -130,9 +130,9 @@ describe("contraste WCAG AA — componentes ≥ 3:1", () => {
 describe("glassmorphism", () => {
   const glass = ler("glass.css");
 
-  it("vidro é branco translúcido", () => {
+  it("vidro é grafite translúcido", () => {
     const [r, g, b, a] = t("--glass-bg");
-    expect([r, g, b]).toEqual([255, 255, 255]);
+    expect([r, g, b]).toEqual([36, 39, 43]);
     expect(a).toBeGreaterThan(0.3);
     expect(a).toBeLessThan(1);
   });
