@@ -83,7 +83,18 @@ Pedido do Gabriel: os botões revelam opções em vez de levar a outra tela; o c
 - **Conectar com IA** e **Procurar atualizações**: ver `SECURITY.md` ("Gate J: escrita fora do vault e rede, só por clique").
 - **Ícones**: folha fornecida pelo Gabriel (`docs/brand/fonte/icones.svg`), extraída por `web/frontend/scripts/extrair-icones.mjs`; os das duas vistas (universo e cérebro), que a folha não tem, foram desenhados no mesmo traço em `components/iconesProprios.ts`.
 
-## 8. Fora deste gate
+## 8. Árvore, zoom, notas e canvas (J13–J16)
+
+Pedido do Gabriel em 2026-12-22.
+
+- **Árvore** (`universo/arvore.ts`, desenho em `pintarQuadroArvore`): terceira vista, sobre a mesma cena. A raiz do vault é o caule; cada pasta, um galho que nasce do galho da pasta de cima; cada nota, uma folha na ponta de um raminho. Pasta que só contém outra pasta se junta a ela. A grossura do galho segue o número de notas. Nó sem arquivo (tag, lei só citada) é folha no chão. A posição vem do hash do caminho, como nas outras vistas: a mesma pasta fica sempre no mesmo lugar.
+- **Zoom** (`universo/camera.ts`): de 50% a 800%, por botões, roda, teclado e pinça do touchpad. O ponto sob o mouse fica parado; a câmera nunca deixa o cosmos sair inteiro da tela; trocar de vista volta a 100%.
+- **Nota de texto** (`src/editor/`): ProseMirror com um esquema que só tem o que o Markdown tem, e leitor e escritor próprios (`markdown.ts`). Ao gravar, o texto é relido e comparado; o trecho que não voltaria igual é escapado. O que o esquema não representa (HTML, avisos, tabelas com alinhamento) vira um bloco de texto cru, editável e gravado como está.
+- **Canvas** (`src/desenho/`): sem dependência nova. O pacote do Excalidraw pediria estilos embutidos, que a CSP proíbe, e traria megabytes; o formato dos elementos é o dele, e o desenho é nosso. A nota guarda a cena num bloco ` ```excalidraw `, seguido dos textos e das ligações em Markdown, que é o que o índice lê; o JSON não é indexado. Tipos que o editor não conhece são preservados. Bloco danificado não é aberto nem sobrescrito.
+- **Salvar**: 1,5 s depois da última mudança, em `Ctrl+S` e ao fechar. A nota nova só vira arquivo quando tem título ou é salva.
+- **Aviso de carregando** (`IndicadorAtividade.tsx`): conta os pedidos em andamento em `api/cliente.ts` e aparece depois de 250 ms. Consultas de fundo são marcadas `silenciosa`. Com menos movimento, o sinal pulsa em vez de girar.
+
+## 9. Fora deste gate
 - Gerar `.base` e `.canvas` no vault a partir do mapa (as skills já ensinam o agente a fazê-lo).
 - Modo "cérebro" 3D da referência.
 - Smoke test manual no Obsidian e CI hospedado deste gate.

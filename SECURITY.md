@@ -135,6 +135,9 @@ clique** na interface web local (que já exige token e confere `Host` e `Origin`
   A conferência pega download corrompido ou trocado no caminho, não uma release publicada por
   quem controlasse a conta do GitHub do mantenedor (que deve usar verificação em duas etapas).
 
+O link do portfólio, em Configurações, é um link comum: só abre no navegador se for clicado e não
+leva nada do vault.
+
 Fora desses três cliques, `convert`, `ingest`, `index`, `mcp serve` e `graph serve` continuam
 sem rede e sem escrever fora do vault.
 
@@ -154,6 +157,26 @@ com token e conferência de `Host` e `Origin`) e só funciona com o servidor web
 - **Limite declarado:** a escolha acompanha o vault. Quem abre um vault copiado de outra pessoa com
   a opção ligada passa a ler os documentos novos da pasta de entrada dele; a opção aparece ligada em
   Configurações. O alcance é o da ingestão manual: notas dentro do próprio vault.
+
+## Notas escritas no Prometeu e troca de vault
+
+O editor (`POST /api/editor`, `web/editor.py` e `vault/escritas.py`) é a única rota que grava o que
+a pessoa digita. Exige o token e confere `Host` e `Origin`, como as outras, e só aceita JSON:
+
+- Escreve apenas em `prometeu/notas/`, em arquivos `.md`, com as regras de nome, link simbólico e
+  junção do resto do vault, até quatro subpastas. Caminho fora dali é `VAULT_PATH_OUTSIDE`.
+- Nota nova nunca cai em cima de outra. Salvar exige a versão (SHA-256) que foi aberta: se o
+  arquivo mudou no disco, a resposta é `NOTE_CHANGED` e nada é gravado sem a pessoa mandar. Antes
+  de gravar sobre um texto que não saiu dali, copia o anterior para `.prometeu/backup/`.
+- Mudar o título ou a pasta corrige os links só nas outras notas de `prometeu/notas/`. Notas fora
+  dela nunca são alteradas.
+- O texto da nota não vira HTML: o editor monta nós do próprio esquema e o desenho é pintado em
+  `<canvas>`, a partir de valores conferidos (cor, número, tipo). Nada de fora é baixado.
+- Propriedades do frontmatter que o editor não entende são mantidas como estão.
+
+**Mudar de vault** (`POST /api/vault/trocar`) só existe no aplicativo: a requisição não leva caminho
+nenhum, a pasta é escolhida na janela do sistema, e a troca não acontece durante a leitura de um
+documento. No servidor aberto pelo terminal a rota responde 409.
 
 ## Ingestão (PDF, EPUB, DOCX) e vault
 
