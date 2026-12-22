@@ -1,5 +1,6 @@
 """``prometeu/notas/``: criar, salvar e mover sem perder texto nem sair da pasta."""
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -100,9 +101,22 @@ def test_mudar_titulo_e_pasta_move_sem_sobrescrever(vault: Path, notas: NotasEsc
 )
 def test_so_le_dentro_de_prometeu_notas(caminho: str, vault: Path, notas: NotasEscritas) -> None:
     (vault / "Minha nota.md").write_text("x", "utf-8")
+    notas.criar("", "x", b"x")  # "notas//x.md" não pode ser outro nome para esta
     with pytest.raises(InputError) as erro:
         notas.ler(caminho)
     assert erro.value.code == "VAULT_PATH_OUTSIDE"
+
+
+def test_pasta_apagada_vale_como_nota_apagada(vault: Path, notas: NotasEscritas) -> None:
+    salva = notas.criar("Temas", "A", b"a")
+    shutil.rmtree(vault / "prometeu/notas/Temas")
+    with pytest.raises(InputError) as erro:
+        notas.ler(salva.caminho)
+    assert erro.value.code == "NOTE_UNAVAILABLE"
+    with pytest.raises(InputError) as erro:
+        notas.salvar(salva.caminho, salva.versao, b"b", pasta="Temas", titulo="A")
+    assert erro.value.code == "NOTE_UNAVAILABLE"
+    assert not (vault / "prometeu/notas/Temas").exists()
 
 
 def test_link_simbolico_e_recusado(tmp_path: Path, vault: Path, notas: NotasEscritas) -> None:

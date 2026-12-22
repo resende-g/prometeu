@@ -107,7 +107,13 @@ def _separar(caminho: str) -> tuple[tuple[str, ...], str]:
         )
     *pastas, nome = caminho[len(_PREFIXO) :].split("/")
     check_name(nome, ".md")
+    if "" in pastas:  # "notas//x.md" seria um segundo nome para "notas/x.md"
+        raise InputError("VAULT_PATH_OUTSIDE", "Caminho de nota inválido.")
     return partes_da_pasta("/".join(pastas)), nome
+
+
+def _sumiu() -> InputError:
+    return InputError(_SUMIU, "O arquivo desta nota mudou de lugar ou foi apagado.")
 
 
 def _juntar(partes: tuple[str, ...], nome: str) -> str:
@@ -169,11 +175,11 @@ class NotasEscritas:
         return saida
 
     def ler(self, caminho: str) -> NotaEmDisco:
-        partes, nome = _separar(caminho)
+        partes, nome = self._onde(caminho)
         with _pinned(self._layout, ROOT_FOLDER, NOTES_FOLDER, *partes) as pasta:
             dados = pasta.read(nome, self._max_bytes)
         if dados is None:
-            raise InputError(_SUMIU, "O arquivo desta nota mudou de lugar ou foi apagado.")
+            raise _sumiu()
         return NotaEmDisco(caminho, dados, _versao(dados))
 
     def criar(self, pasta: str, titulo: str, dados: bytes) -> NotaSalva:
@@ -198,13 +204,13 @@ class NotasEscritas:
         forcar: bool = False,
     ) -> NotaSalva:
         """Grava por cima da versão aberta e, se o título ou a pasta mudou, move o arquivo."""
-        partes, nome = _separar(caminho)
+        partes, nome = self._onde(caminho)
         novas = partes_da_pasta(pasta)
         copia: Path | None = None
         with _pinned(self._layout, ROOT_FOLDER, NOTES_FOLDER, *partes) as origem:
             achado = origem.read_with_mode(nome, self._max_bytes)
             if achado is None:
-                raise InputError(_SUMIU, "O arquivo desta nota mudou de lugar ou foi apagado.")
+                raise _sumiu()
             atual = _versao(achado[0])
             if atual != versao and not forcar:
                 raise VaultConflictError(_CONFLITO, "A nota foi alterada em outro programa.")
@@ -228,6 +234,13 @@ class NotasEscritas:
         self._minhas.pop(caminho, None)
         salva = self._gravada(_juntar(novas, nome), dados)
         return NotaSalva(salva.caminho, salva.versao, None if copia is None else copia.as_posix())
+
+    def _onde(self, caminho: str) -> tuple[tuple[str, ...], str]:
+        """Pasta e nome conferidos; pasta que não existe mais vale como nota apagada."""
+        partes, nome = _separar(caminho)
+        if not os.path.lexists(self._layout.directory(ROOT_FOLDER, NOTES_FOLDER, *partes)):
+            raise _sumiu()
+        return partes, nome
 
     def _gravada(self, caminho: str, dados: bytes) -> NotaSalva:
         versao = _versao(dados)
