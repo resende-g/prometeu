@@ -49,6 +49,7 @@ _PASTA_ESTATICA = Path(__file__).resolve().parent / "static"
 _PREFIXO_API = "/api/"
 _PREFIXO_ANEXO = "/api/anexo/"
 _PREFIXO_NO = "/api/no/"
+_PREFIXO_NOTA = "/api/nota/"
 _PREFIXO_INGESTAO = "/api/ingestoes/"
 _ROTA_UPLOAD = "/api/upload"
 _ROTA_INTEGRACOES = "/api/integracoes"
@@ -372,11 +373,12 @@ class _Tratador(BaseHTTPRequestHandler):
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
             resposta: RespostaApi = ler_anexo(web.vault, caminho[len(_PREFIXO_ANEXO) :])
             self._enviar(200, resposta.corpo, resposta.tipo)
-        elif caminho in _ROTAS_LEITURA or caminho.startswith(_PREFIXO_NO):
+        elif caminho in _ROTAS_LEITURA or caminho.startswith((_PREFIXO_NO, _PREFIXO_NOTA)):
             if self.command not in ("GET", "HEAD"):
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
-            rota = _ROTAS_LEITURA.get(caminho, "no")
-            resto = caminho[len(_PREFIXO_NO) :] if rota == "no" else ""
+            rota, resto = _ROTAS_LEITURA.get(caminho, ""), ""
+            if not rota:
+                _, _, rota, resto = caminho.split("/", 3)
             leitura = web.leitura.responder(rota, resto, query)
             self._enviar(200, leitura.corpo, leitura.tipo)
         elif caminho == _ROTA_UPLOAD:

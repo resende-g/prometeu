@@ -308,12 +308,14 @@ class TestSqlInjecaoMCPWeb:
             antes = contar_linhas(bancos[0])
             busca = requisitar(servidor, "GET", f"/api/buscar?q={quote(payload, safe='')}")
             no = requisitar(servidor, "GET", f"/api/no/{quote(payload, safe='')}")
+            nota = requisitar(servidor, "GET", f"/api/nota/{quote(payload, safe='')}")
             depois = contar_linhas(bancos[0])
 
         alvo = "doc-00000002" if payload == _PAYLOAD_OR else "doc-00000003"
         assert busca.status == 200
         assert [i["id"] for i in busca.json()["itens"]] == [alvo]
         assert (no.status, no.json()["codigo"]) == (400, "QUERY_INVALID")
+        assert (nota.status, nota.json()["codigo"]) == (400, "QUERY_INVALID")
         assert depois == antes
 
 

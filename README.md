@@ -12,17 +12,38 @@
 
 # Prometeu
 
-**O Prometeu é um motor local de conhecimento: lê documentos (PDF, EPUB e DOCX), publica cada um como nota Markdown com proveniência num vault do Obsidian e, a partir dessas notas, monta um grafo determinístico que liga normas, julgados, órgãos, obras, pessoas, links e tags citados. Tudo roda na sua máquina, sem rede, sem conta e sem telemetria. Também converte PDF textual em EPUB 3.**
+**O Prometeu é um motor local de conhecimento: lê documentos (PDF, EPUB e DOCX), publica cada um como nota Markdown com proveniência na sua pasta de notas e, a partir delas, monta um grafo determinístico que liga normas, julgados, órgãos, obras, pessoas, links e tags citados. Tudo roda na sua máquina, sem rede, sem conta e sem telemetria. Também converte PDF textual em EPUB 3.**
 
 O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
+<p align="center">
+  <img src="docs/brand/assets/readme-universo.jpg" alt="Tela Universo do Prometeu, com notas de exemplo: uma pequena esfera de Dyson de anéis no centro e três órbitas de estrelas ao redor (documentos, normas e tags); no alto, a dock de vidro com sete ícones e o campo de busca" width="100%">
+</p>
+
 > [!NOTE]
-> **Estado atual (2026-12-22):** versão **0.3.3**, com os gates A a J na `main`. O Prometeu converte PDF textual em EPUB (`prometeu convert`), ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), indexa o **grafo** (`prometeu index`), serve o vault a clientes de IA por **MCP** somente leitura (`prometeu mcp serve`) e abre a **interface web** local, com o Universo e o grafo navegável, em `127.0.0.1` (`prometeu graph serve`). No Windows, há um [instalador](#aplicativo-para-windows). Detalhes em [STATUS.md](STATUS.md).
+> **Estado atual (2026-12-22):** a versão mais nova é a [**0.3.3**](https://github.com/resende-g/prometeu/releases/tag/v0.3.3), com instalador para Windows. O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
+
+## Começar
+
+### Aplicativo para Windows
+
+É o jeito mais simples: não precisa de terminal nem de instalar Python.
+
+1. Baixe o `Prometeu-Setup-<versão>.exe` da [release mais recente](https://github.com/resende-g/prometeu/releases/latest).
+2. Abra o instalador. Ele não tem assinatura digital: se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. Para conferir o arquivo antes, compare o SHA-256 com o `SHA256SUMS.txt` da release.
+3. Abra o Prometeu pelo Menu Iniciar e escolha a sua pasta de notas Markdown (o vault). Ele lê as notas e abre o [Universo](#universo-o-céu-do-seu-conhecimento).
+4. Solte um PDF, EPUB ou DOCX em **Enviar**, e ele vira nota. Para ligar o vault à sua IA, use **Conectar com IA**.
+
+A partir da 0.3.3, as versões seguintes chegam pelo próprio aplicativo: **Configurações → Procurar atualizações → Atualizar agora**. Detalhes em [apps/windows/README.md](apps/windows/README.md).
+
+### Linux, macOS ou linha de comando
+
+Veja [Instalar pela linha de comando](#instalar-pela-linha-de-comando).
 
 ## Arquitetura
 
 <p align="center">
-  <img src="docs/brand/assets/readme-arquitetura.svg" alt="Arquitetura: PDF, EPUB e DOCX passam por um worker supervisionado sem rede, viram Markdown com proveniência no vault do Obsidian e alimentam um grafo determinístico em SQLite com FTS5, com regras de normas, julgados, órgãos, obras, pessoas, links, tags e URLs; um servidor MCP somente leitura e a interface web local consultam o grafo; tudo dentro da máquina do usuário" width="100%">
+  <img src="docs/brand/assets/readme-arquitetura.svg" alt="Arquitetura: PDF, EPUB e DOCX passam por um worker supervisionado sem rede, viram Markdown com proveniência na pasta de notas e alimentam um grafo determinístico em SQLite com FTS5, com regras de normas, julgados, órgãos, obras, pessoas, links, tags e URLs; um servidor MCP somente leitura e a interface web local consultam o grafo; tudo dentro da máquina do usuário" width="100%">
 </p>
 
 O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`) é derivado dele e pode ser reconstruído. O grafo liga as obras, a doutrina, as normas e os julgados **citados** nos seus documentos; ele não traz o conteúdo dessas obras. Camadas, contratos e fronteiras em [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -30,7 +51,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 ## Princípios
 
 - **Local:** leitura, conversão e indexação acontecem na sua máquina; nenhum documento é enviado a lugar nenhum.
-- **Sem rede em execução:** nenhum download, serviço remoto ou telemetria durante `convert` e `ingest`.
+- **Internet só no seu clique:** nenhuma telemetria e nenhum serviço remoto. O Prometeu só acessa a rede em **Procurar atualizações** e **Atualizar agora**.
 - **Documento é dado:** PDF, EPUB e DOCX são não confiáveis; são lidos num worker supervisionado e nunca executados.
 - **Proveniência:** cada nota guarda hash, formato e origem, e cada parágrafo tem âncora; cada ligação do grafo aponta para o arquivo e o trecho de onde veio.
 - **Determinismo:** o mesmo vault gera o mesmo grafo. Sem LLM e sem embeddings no núcleo.
@@ -47,10 +68,11 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, notas de entidade, consultas | Funciona (gate G, 0.3.0) |
 | `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (gate G, 0.3.0) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
-| Interface web | Tela Universo (céu de notas), grafo navegável e envio de documentos em `127.0.0.1` | Funciona (gates I e J) |
+| Interface web | Universo e Cérebro, grafo navegável e envio de vários documentos, em `127.0.0.1` | Funciona (gates I e J; interface em vidro na 0.3.3) |
+| Pasta de entrada | Com o Prometeu aberto, documento novo em `prometeu/_entrada/` vira nota sozinho | Funciona (0.3.3); desligada por padrão |
 | Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Funciona (gate J, 0.3.1) |
 | `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Funciona (gate J, 0.3.1) |
-| Aplicativo do Windows | Instalador com Python próprio e a interface numa janela | Funciona (gate J, 0.3.1); sem assinatura digital |
+| Aplicativo do Windows | Instalador com Python próprio, a interface numa janela e atualização em um clique | Funciona (0.3.3); sem assinatura digital |
 | Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
 
 ## Documentação
@@ -66,19 +88,23 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 - [docs/design/grafo-mcp.md](docs/design/grafo-mcp.md): design aprovado do grafo e do MCP.
 - [docs/design/arquitetura.md](docs/design/arquitetura.md): arquitetura dos gates G, H e I.
 - [docs/design/ui-ux.md](docs/design/ui-ux.md): design aprovado da interface web.
+- [docs/design/universo.md](docs/design/universo.md): design do Universo, do mapa e da integração (gate J).
+- [apps/windows/README.md](apps/windows/README.md): aplicativo do Windows: instalar, atualizar e montar.
 - [docs/plans/2026-12-14-gates-g-h-i.md](docs/plans/2026-12-14-gates-g-h-i.md): plano TDD dos gates G, H e I.
 - [docs/architecture.md](docs/architecture.md): contratos do caminho `convert`.
 - [docs/dependencies.md](docs/dependencies.md): dependências e decisões.
 - [docs/release-readiness.md](docs/release-readiness.md): prontidão de release combinada.
 - [docs/brand/README.md](docs/brand/README.md): identidade visual (arte-mestra, paleta, logotipo, herói e interface).
 
-## Início
+## Instalar pela linha de comando
 
 Python 3.11 ou mais novo. Instalação a partir do clone, com as dependências fixadas.
 
 Linux e macOS:
 
 ```sh
+git clone https://github.com/resende-g/prometeu.git
+cd prometeu
 python3.11 -m venv .venv
 . .venv/bin/activate
 python -m pip install -c constraints.txt -e '.[dev]'
@@ -88,6 +114,8 @@ prometeu --help
 Windows (PowerShell), sem precisar ativar o venv:
 
 ```powershell
+git clone https://github.com/resende-g/prometeu.git
+cd prometeu
 py -3 -m venv .venv
 .venv\Scripts\python.exe -m pip install -c constraints.txt -e ".[dev]"
 .venv\Scripts\prometeu.exe --help
@@ -101,13 +129,44 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
 prometeu --help
 ```
 
-### Aplicativo para Windows
+### Compilar a interface web
 
-O jeito mais simples de usar no Windows é o instalador `Prometeu-Setup-<versão>.exe`, anexado à [release mais recente](https://github.com/resende-g/prometeu/releases) a partir da 0.3.3, com o SHA-256 em `SHA256SUMS.txt`. Ele instala o Prometeu só para o seu usuário, com o ícone no Menu Iniciar, um Python próprio e a interface numa janela, sem terminal. Na primeira vez, pede a pasta do vault. As versões seguintes chegam por **Configurações → Procurar atualizações → Atualizar agora**, sem baixar instalador à mão. Detalhes em [apps/windows/README.md](apps/windows/README.md).
+O clone não traz a interface compilada; sem ela, `prometeu graph serve` abre só um aviso. Com Node 22, na raiz do clone:
+
+```sh
+cd web/frontend
+npm ci
+npm run build:prod
+```
+
+O resultado vai para `src/prometeu/web/static`; não o inclua em commits. O aplicativo do Windows já vem com ela.
+
+## Usar
+
+### Universo: o céu do seu conhecimento
+
+`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. A dock, no topo no computador e embaixo no celular, tem só ícones; passe o mouse para ver o nome:
+
+- **Ver como cérebro / Ver como universo**: alterna as duas vistas do cosmos. No cérebro, cada órbita ocupa um lobo.
+- **Ajustes do céu**: agrupamento, nomes, giro e passeio.
+- **Filtrar notas**: os tipos de nota que aparecem no cosmos.
+- **Grafo detalhado**: abre o grafo em outra tela.
+- **Enviar** (o ícone em brasa): solte ali um ou vários PDF, EPUB ou DOCX; cada um vira nota e aparece no cosmos.
+- **Pasta de entrada** (em Configurações, desligada por padrão): com a opção ligada e o Prometeu aberto, todo documento novo que você puser em `prometeu/_entrada/` vira nota sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
+- **Conectar com IA**: um clique registra o Prometeu no Claude Code, Claude Desktop, Codex ou Hermes; instala também as skills.
+- **Configurações**: pasta de entrada, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.
+
+<p align="center">
+  <img src="docs/brand/assets/readme-cerebro.jpg" alt="A mesma tela na vista Cérebro: as notas de exemplo brilham sobre um cérebro desenhado com pontos" width="100%">
+</p>
+
+Clique numa estrela para ver as ligações dela no painel lateral. **Ler nota** abre o leitor em tela cheia: a nota formatada como no arquivo (títulos, tabelas, tarefas, avisos, notas de rodapé e imagens do documento), com sumário, tags e propriedades. Os links entre notas abrem ali mesmo, com voltar e avançar; Esc volta ao cosmos. O leitor só lê: para editar, use o seu editor de notas.
+
+`/` leva à busca; segure uma estrela com o mouse para movê-la e, ao soltar, ela volta. Design em [docs/design/universo.md](docs/design/universo.md).
 
 ### Ingerir documentos no vault
 
-`prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num vault do Obsidian já existente, com frontmatter de proveniência (hash, formato, origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado, sem rede.
+`prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num vault (uma pasta de notas Markdown) já existente, com frontmatter de proveniência (hash, formato, origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado, sem rede.
 
 ```sh
 prometeu ingest livro.epub relatorio.docx artigo.pdf --vault ~/brain
@@ -162,7 +221,9 @@ prometeu index --vault ~/brain --watch --intervalo 5
 
 ### Conectar com IA (MCP)
 
-`prometeu mcp serve` expõe o grafo do vault a um cliente de IA pelo Model Context Protocol, por stdio, sem rede. As ferramentas são somente leitura. A ingestão só existe com `--permitir-ingestao`. Para usar o servidor, instale o extra `[mcp]`:
+`prometeu mcp serve` expõe o grafo do vault a um cliente de IA pelo Model Context Protocol, por stdio, sem rede. As ferramentas são somente leitura. A ingestão só existe com `--permitir-ingestao`. No aplicativo do Windows, basta **Conectar com IA**: um clique registra o Prometeu na IA escolhida, com cópia de segurança do arquivo de configuração antes. O que segue é a configuração à mão.
+
+Para usar o servidor a partir do clone, instale o extra `[mcp]`:
 
 ```sh
 python -m pip install -c constraints.txt -e '.[mcp]'
@@ -232,26 +293,11 @@ O Prometeu complementa o Obsidian e os agentes que você já usa. `prometeu inte
 prometeu integrar --vault ~/brain
 ```
 
-Com `--instalar-skills`, copia para os agentes encontrados a skill `prometeu` (como navegar o vault pelo `mapa`) e as skills do Obsidian incorporadas de [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) (`obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli` e `defuddle`, licença MIT). Uma skill de mesmo nome que não tenha sido instalada pelo Prometeu é mantida; a configuração MCP dos clientes nunca é editada.
+Com `--instalar-skills`, copia para os agentes encontrados a skill `prometeu` (como navegar o vault pelo `mapa`) e as skills do Obsidian incorporadas de [obsidianmd/obsidian-skills](https://github.com/obsidianmd/obsidian-skills) (`obsidian-markdown`, `obsidian-bases`, `json-canvas`, `obsidian-cli` e `defuddle`, licença MIT). Uma skill de mesmo nome que não tenha sido instalada pelo Prometeu é mantida. Este comando não edita a configuração MCP dos clientes; quem faz isso, no seu clique, é **Conectar com IA** na interface.
 
 ```sh
 prometeu integrar --instalar-skills
 ```
-
-### Universo: o céu do seu conhecimento
-
-`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. A dock, no topo no computador e embaixo no celular, tem só ícones; passe o mouse para ver o nome:
-
-- **Ver como cérebro / Ver como universo**: alterna as duas vistas do cosmos. No cérebro, cada órbita ocupa um lobo.
-- **Ajustes do céu**: agrupamento, nomes, giro e passeio.
-- **Filtrar notas**: os tipos de nota que aparecem no cosmos.
-- **Grafo detalhado**: abre o grafo em outra tela.
-- **Enviar** (o ícone em brasa): solte ali um ou vários PDF, EPUB ou DOCX; cada um vira nota e aparece no cosmos.
-- **Pasta de entrada** (em Configurações, desligada por padrão): com a opção ligada e o Prometeu aberto, todo documento novo que você puser em `prometeu/_entrada/` vira nota sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
-- **Conectar com IA**: um clique registra o Prometeu no Claude Code, Claude Desktop, Codex ou Hermes; instala também as skills.
-- **Configurações**: pasta de entrada, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.
-
-`/` leva à busca; clique numa estrela para ver as ligações e ler a nota; segure uma estrela com o mouse para movê-la e, ao soltar, ela volta. Design em [docs/design/universo.md](docs/design/universo.md).
 
 ### Converter PDF em EPUB
 
@@ -284,7 +330,7 @@ prometeu convert --help
 prometeu ingest --help
 ```
 
-No Windows (PowerShell), com o venv criado como em [Início](#início):
+No Windows (PowerShell), com o venv criado como em [Instalar pela linha de comando](#instalar-pela-linha-de-comando):
 
 ```powershell
 .venv\Scripts\python.exe -m ruff check .
@@ -306,7 +352,7 @@ A CLI continua independente de Node, React e Rust. Consulte as [instruções do 
 
 ## Segurança e dados
 
-Não há conta, serviço remoto, telemetria nem download durante a conversão ou a ingestão. Documentos de entrada são tratados como hostis; o worker supervisionado não é sandbox, e os testes não provam ausência de vulnerabilidades. O repositório contém só código, documentação e fixtures sintéticas: não versione livros, documentos reais, notas do seu vault, índices nem logs com conteúdo.
+Não há conta, serviço remoto nem telemetria. A internet só é usada quando você clica em **Procurar atualizações**, que lê a lista de versões no GitHub, ou em **Atualizar agora**, que baixa de lá o instalador e confere o SHA-256. Nenhum dos dois envia dados seus. Documentos de entrada são tratados como hostis; o worker supervisionado não é sandbox, e os testes não provam ausência de vulnerabilidades. O repositório contém só código, documentação e fixtures sintéticas: não versione livros, documentos reais, notas do seu vault, índices nem logs com conteúdo.
 
 Um cliente de IA que você ligar ao servidor MCP decide, por conta própria, o que envia ao provedor dele; o Prometeu não envia nada.
 
@@ -316,14 +362,16 @@ Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Não h�
 
 A identidade visual parte de uma arte-mestra fornecida pelo mantenedor ([`docs/brand/fonte/prometeu-arte.png`](docs/brand/fonte/prometeu-arte.png)): um homem negro em gravura sobre uma chapa de aço escovado, com o cabelo em chamas cor de osso, uma chama vermelha e o logotipo **PRO / ME / TEU** em grafite escorrido. A paleta sai dela: preto, aço, osso e brasa. Regras em [docs/brand/README.md](docs/brand/README.md); o herói está em [docs/brand/CHARACTER_SPECIFICATION.md](docs/brand/CHARACTER_SPECIFICATION.md).
 
-Os ativos são gerados por dois scripts, de forma determinística e sem rede: [`gerar_ativos_raster.py`](docs/brand/gerar_ativos_raster.py) recorta da arte a capa, o retrato, o logotipo e o ícone do desktop (Pillow, que já vem com o pdfplumber), e [`gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py) desenha o diagrama da arquitetura e a marca (só biblioteca padrão). As animações param com `prefers-reduced-motion`. Para gerar de novo, na raiz:
+A capa, a marca e o diagrama são gerados por dois scripts, de forma determinística e sem rede: [`gerar_ativos_raster.py`](docs/brand/gerar_ativos_raster.py) recorta da arte a capa, o retrato, o logotipo e o ícone do desktop (Pillow, que já vem com o pdfplumber), e [`gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py) desenha o diagrama da arquitetura e a marca (só biblioteca padrão). As animações param com `prefers-reduced-motion`.
 
-O ícone do aplicativo é outra imagem fornecida pelo autor, um perfil de cabelo em dreads com fumaça vermelha sobre fundo preto ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)); os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
+O ícone do aplicativo é outra imagem fornecida pelo autor, um perfil de cabelo em dreads com fumaça vermelha, de fundo transparente ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)); os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
 
+Para gerar de novo, na raiz:
 
 ```sh
 python docs/brand/gerar_ativos_raster.py
 python docs/brand/gerar_svgs_readme.py
+python docs/brand/gerar_icones.py
 ```
 
 ## Licença

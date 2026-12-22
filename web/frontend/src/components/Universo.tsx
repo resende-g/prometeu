@@ -14,7 +14,7 @@ import { useAjustes } from "../universo/estado";
 import { avancarMolas, type Deslocamento } from "../universo/mola";
 import { gerarCerebro, geometriaNeural, posicoesNeurais } from "../universo/neural";
 import { Icone } from "./Icone";
-import { PainelMarkdown } from "./PainelMarkdown";
+import { LeitorNota, type NotaLida } from "./LeitorNota";
 
 const ROTULOS_FIXOS = 10;
 const PASSO_PASSEIO_MS = 6000;
@@ -31,11 +31,6 @@ function movimentoReduzido(): boolean {
 function contextoPadrao(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
   if (/jsdom/i.test(navigator.userAgent)) return null;
   return canvas.getContext("2d");
-}
-
-export interface NotaLida {
-  titulo: string;
-  texto: string;
 }
 
 interface Props {
@@ -62,7 +57,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
   const [passeioId, setPasseioId] = useState<string | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
   const [arrastando, setArrastando] = useState(false);
-  const [nota, setNota] = useState<NotaLida | "lendo" | "erro" | null>(null);
+  const [lendo, setLendo] = useState<string | null>(null);
   const [hora, setHora] = useState(() => formatarHora(new Date()));
 
   const cena = useMemo(() => montarCena(dados, ajustes.agrupamento), [dados, ajustes.agrupamento]);
@@ -91,11 +86,12 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
   const molas = useRef(new Map<string, Deslocamento>());
   const segurada = useRef<{ id: string; inicioX: number; inicioY: number; base: Projecao; moveu: boolean } | null>(null);
   const destaque = useMemo(() => new Set(achadas.map((e) => e.id)), [achadas]);
-  const quadro = useRef({ ativo, selecionado, destaque, rotulos, ajustes, ocultas });
+  const coberto = lendo !== null;
+  const quadro = useRef({ ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto });
   // O laço de desenho lê o estado mais recente por ref, sem recriar o requestAnimationFrame.
   useEffect(() => {
-    quadro.current = { ativo, selecionado, destaque, rotulos, ajustes, ocultas };
-  }, [ativo, selecionado, destaque, rotulos, ajustes, ocultas]);
+    quadro.current = { ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto };
+  }, [ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto]);
 
   const tocar = useCallback(() => {
     ultimoToque.current = Date.now();
@@ -104,8 +100,15 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
 
   const selecionar = useCallback((id: string | null) => {
     setSelecionado(id);
-    setNota(null);
   }, []);
+  const ligacoesDe = useCallback(
+    (id: string) =>
+      (cena.vizinhos.get(id) ?? []).flatMap((v) => {
+        const e = cena.porId.get(v);
+        return e === undefined ? [] : [{ id: v, titulo: e.titulo, tipo: ROTULO_TIPO[e.tipo] }];
+      }),
+    [cena],
+  );
 
   // Relógio do céu.
   useEffect(() => {
@@ -179,6 +182,12 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
 
     const pintar = (agora: number) => {
       const q = quadro.current;
+      if (q.coberto) {
+        // O leitor cobre a tela: o céu espera parado, sem gastar processador.
+        antes = agora;
+        quadroId = requestAnimationFrame(pintar);
+        return;
+      }
       const dt = Math.min(agora - antes, 100) / 1000;
       // Com uma nota segurada o céu para de girar, para ela não fugir do mouse.
       if (q.ajustes.girar && !reduzido && segurada.current === null) tempo += dt;
@@ -233,16 +242,6 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
   const sel = selecionado === null ? undefined : cena.porId.get(selecionado);
   const vizinhosSel = selecionado === null ? [] : (cena.vizinhos.get(selecionado) ?? []);
   const vazio = dados.nos.length === 0;
-
-  const abrirNota = async (id: string) => {
-    if (lerNota === undefined) return;
-    setNota("lendo");
-    try {
-      setNota(await lerNota(id));
-    } catch {
-      setNota("erro");
-    }
-  };
 
   const aoTeclarBusca = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && achadas[0] !== undefined) {
@@ -387,17 +386,10 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
             )}
           </dl>
           {lerNota !== undefined && (
-            <button type="button" onClick={() => void abrirNota(sel.id)}>
+            <button type="button" onClick={() => setLendo(sel.id)}>
               Ler nota
             </button>
           )}
-          {nota === "lendo" && <p role="status">Lendo a nota…</p>}
-          {nota === "erro" && (
-            <p role="alert" className="aviso-erro">
-              <Icone nome="erro" /> Não foi possível ler a nota. Confira se o índice está atualizado.
-            </p>
-          )}
-          {nota !== null && typeof nota === "object" && <PainelMarkdown titulo={nota.titulo} texto={nota.texto} />}
           {vizinhosSel.length > 0 && (
             <>
               <h3>{plural(vizinhosSel.length, "ligação", "ligações")}</h3>
@@ -413,6 +405,17 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
             </>
           )}
         </aside>
+      )}
+
+      {lendo !== null && lerNota !== undefined && (
+        <LeitorNota
+          key={lendo}
+          id={lendo}
+          lerNota={lerNota}
+          ligacoesDe={ligacoesDe}
+          aoTrocar={selecionar}
+          aoFechar={() => setLendo(null)}
+        />
       )}
 
       <footer className="universo__rodape">

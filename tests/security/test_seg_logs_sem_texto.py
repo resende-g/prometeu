@@ -246,6 +246,8 @@ class TestLogsSegurosWeb:
                 requisitar(servidor, "GET", f"/api/buscar?q={CANARIO}&cursor={CANARIO}"),
                 requisitar(servidor, "GET", f"/api/no/doc-{CANARIO}"),
                 requisitar(servidor, "GET", "/api/no/doc-deadbeef"),
+                requisitar(servidor, "GET", f"/api/nota/doc-{CANARIO}"),
+                requisitar(servidor, "GET", "/api/nota/doc-deadbeef"),
                 requisitar(servidor, "GET", f"/api/anexo/{CANARIO}/{CANARIO}.png"),
                 requisitar(
                     servidor,

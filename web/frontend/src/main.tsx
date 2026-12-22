@@ -8,6 +8,7 @@ import "./styles/grafo.css";
 import "./styles/paginas.css";
 import "./styles/universo.css";
 import "./styles/cabecalho.css";
+import "./styles/leitor.css";
 
 const raiz = document.getElementById("raiz");
 if (!raiz) throw new Error("elemento #raiz ausente");

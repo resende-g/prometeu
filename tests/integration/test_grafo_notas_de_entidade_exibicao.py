@@ -192,6 +192,24 @@ def test_abrir_a_lei_pela_entidade_le_a_nota_dela(pequeno: Path) -> None:
     assert lida.atributos["numero"] == 8078
 
 
+def test_leitor_abre_a_lei_pela_entidade_com_o_texto_e_as_tags(pequeno: Path) -> None:
+    _anotar(pequeno, NOTA_DA_LEI, "Revisar o prazo.")
+    nota = pequeno / NOTA_DA_LEI
+    nota.write_text(nota.read_text("utf-8").replace("tags: []", "tags: [consumo]"), "utf-8")
+
+    def preparar(vault: Path) -> None:
+        shutil.copytree(pequeno, vault, dirs_exist_ok=True)
+
+    raiz = pequeno.parent / "servidor"
+    raiz.mkdir()
+    with servidor_web(raiz, preparar=preparar, indexar=True) as servidor:
+        lida = requisitar(servidor, "GET", f"/api/nota/{LEI}").json()
+
+    assert "Revisar o prazo." in lida["texto"]
+    assert lida["caminho"] == NOTA_DA_LEI
+    assert lida["tags"] == ["consumo"]
+
+
 def test_nota_longa_da_entidade_e_paginada(pequeno: Path) -> None:
     paragrafos = [f"Parágrafo {i:03d} " + "x" * 300 for i in range(30)]
     _anotar(pequeno, NOTA_DA_LEI, "\n\n".join(paragrafos))

@@ -293,6 +293,7 @@ não exigem token: não contêm dados do vault.
 | `GET /api/config` | — | `{vault,watch,limite_upload_bytes,versao}` |
 | `GET /api/grafo` | `tipos`, `tipos_aresta`, `tag`, `intensidade_min` (0–1, passo 0,05), `foco`, `saltos≤3`, `limite_nos≤10000 (2000)` | `{nos:[{id,tipo,titulo,grau,peso}],arestas:[{origem,destino,tipo,ocorrencias,intensidade}],parcial,total_nos,total_arestas,geracao}` |
 | `GET /api/no/<id>` | `cursor` | `{no,atributos,texto≤4000,proxima_pagina,evidencias≤50,relacionados≤10}` |
+| `GET /api/nota/<id>` | — | `{id,titulo,tipo,caminho,tags,propriedades:[{nome,valor}],texto,links:[{alvo,id,titulo}],cortada}`: o Markdown do arquivo, para o leitor (`web/leitor.py`). O caminho vem do índice e é conferido (dentro do vault, `.md`, sem link simbólico nem junção); arquivo ausente ou ilegível é 404 `NOTE_UNAVAILABLE`; `texto` até 1 milhão de caracteres |
 | `GET /api/buscar` | `q`, `tipos`, `tag`, `limite≤50`, `cursor` | igual a `buscar` do MCP |
 | `GET /api/estatisticas` | — | igual a `estatisticas` |
 | `GET /api/anexo/<doc>/<nome>` | — | bytes da imagem; nome validado por `is_safe_attachment_name` |
@@ -837,6 +838,7 @@ que ele não é um documento a mais; o Universo mostrava a lei duas vezes. Fica 
 - **`buscar`**: o nó `documento` dela não é resultado (a entidade já é); os trechos da seção do
   usuário são. Com filtro de tag ele volta, porque a tag é da nota e a entidade não a tem.
 - **`ler_nota` da entidade**: devolve o caminho, as tags e o texto da nota (a seção do usuário).
+  O leitor (`/api/nota/<id>`) deduz o arquivo do id da entidade e recebe as tags da nota.
 - **Órfã (P8)**: sem nó de entidade, não aparece no subgrafo global nem é contada; a busca nos
   trechos e o `foco` nela continuam funcionando.
 - **Cópia fora do caminho do próprio id**: é nota do usuário (seção 4.2) e aparece como documento.

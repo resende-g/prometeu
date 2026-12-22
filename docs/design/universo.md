@@ -47,6 +47,8 @@ Decisões:
 - **Sem dependência nova:** canvas 2D; a geometria é pura (`universo/cena.ts`) e testada; o desenho está em `universo/desenho.ts`.
 - **Estado verdadeiro:** "Ao vivo" só quando o servidor roda com `--watch`; senão "Índice parado". Resultado parcial do `/api/grafo` é dito no rodapé.
 - **Acessibilidade:** o canvas tem descrição; busca, lista de órbitas, cartão, painel e ajustes são HTML; `/` foca a busca, Esc limpa; `prefers-reduced-motion` para o giro e o pulso; nomes sobrepostos são omitidos no quadro em vez de empilhados.
+- **Painel lateral e leitor:** clicar numa estrela abre o painel lateral (tipo, órbita, pasta e ligações); **Ler nota** abre o leitor em tela cheia (`LeitorNota.tsx`), sobre fundo liso, em coluna de 44rem, com sumário a partir de 1.100 px. O texto é o Markdown do arquivo (`GET /api/nota/<id>`), convertido em elementos React por `PainelMarkdown.tsx`, sem HTML e sem biblioteca. Só vira link o que o servidor resolveu; seguir um link troca também a estrela selecionada. Alt+← e Alt+→ voltam e avançam, Esc devolve o foco ao painel. Com o leitor aberto, o céu para de ser desenhado.
+- **Imagens das notas:** só as que o Prometeu extraiu (`prometeu/anexos/`), pedidas com o token e desenhadas em canvas, para não abrir `blob:` na CSP. As outras aparecem pelo nome.
 - **Identidade escura na interface toda:** a proposta pendente de `docs/brand/UI_GUIDELINES.md` §4 foi aplicada (tokens em `tokens.css`, contraste AA conferido em `tokens.test.ts`). Ver `ui-ux.md` §8.6.
 
 ## 5. Subpastas por assunto (J6)
