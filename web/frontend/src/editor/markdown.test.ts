@@ -149,10 +149,24 @@ function visto(doc: No): string {
   return linhas.join("\n").replace(/[ \t]+/gu, " ");
 }
 
+describe("comentário e título de link", () => {
+  const volta = (t: string) => escreverMarkdown(lerMarkdown(t)).trimEnd();
+
+  it("comentário HTML de várias linhas no meio do parágrafo continua comentário", () => {
+    for (const t of ["a <!-- **x**\ny --> b", "> a <!-- x\n> y --> b", "- a <!-- x\n  y --> b"]) expect(volta(t)).toBe(t);
+    expect(lerMarkdown("a <!-- x\ny --> b").firstChild!.child(1).type.name).toBe("cru");
+  });
+
+  it("título entre aspas simples ou parênteses vira aspas duplas, sem desfazer o link", () => {
+    expect(volta("[a](http://x.y 'di\"z')")).toBe('[a](http://x.y "di\\"z")');
+    expect(volta("[a](http://x.y (diz))")).toBe('[a](http://x.y "diz")');
+  });
+});
+
 describe("entrada hostil", () => {
   it("não trava nem estoura a pilha, e não perde texto", () => {
     const inicio = performance.now();
-    for (const t of ["*a ", "**a", "[", "[[", "![", "`a``", "==a", "%%", "> ", "<b>", "_a", "- ", "|a", "[^1]", "[a](", "$a", "a*"]) {
+    for (const t of ["*a ", "**a", "[", "[[", "![", "`a``", "==a", "%%", "> ", "<b>", "_a", "- ", "|a", "[^1]", "[a](", "<!-- a", "[a](b (", "$a", "a*"]) {
       for (const texto of [t.repeat(3_000), `${t}\n`.repeat(1_000)]) {
         const volta = escreverMarkdown(lerMarkdown(texto));
         expect(volta.match(/a/gu)?.length ?? 0).toBeGreaterThanOrEqual(texto.match(/a/gu)?.length ?? 0);

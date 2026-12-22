@@ -23,7 +23,7 @@ const CRU = [
   /!\[[^\]\n]{0,400}\]\([^)\n]{0,2000}\)/uy,
   /\[\^[^\]\s]{1,60}\](?!\()/uy,
   /%%.+?%%/uy,
-  /<!--.*?-->/uy,
+  /<!--[\s\S]{0,4000}?-->/uy,
   /<\/?[A-Za-z][^<>\n]{0,1000}>/uy,
   /\$[^\s$\d](?:[^$\n]{0,1000}?[^\s$])?\$(?!\d)/uy,
   /&(?:#\d{1,7}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,30});/iuy,
@@ -99,11 +99,13 @@ function lerLink(texto: string, i: number): { rotulo: string; href: string; titu
     }
   }
   if (meio < 0 || texto[meio + 1] !== "(") return null;
-  const destino = /^\(\s*(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\([^\s()]*\))*))(?:\s+"((?:[^"\\]|\\.)*)")?\s*\)/u.exec(texto.slice(meio + 1));
+  const destino = /^\(\s*(?:<([^<>\n]*)>|((?:[^\s()\\]|\\.|\([^\s()]*\))*))(?:\s+(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|\(((?:[^()\\]|\\.)*)\)))?\s*\)/u.exec(texto.slice(meio + 1));
   if (!destino) return null;
   const href = destino[1] ?? destino[2] ?? "";
   if (href === "") return null;
-  return { rotulo: texto.slice(i + 1, meio), href, titulo: destino[3] ?? "", fim: meio + 1 + destino[0].length };
+  // O título é gravado sempre entre aspas duplas; as que vierem de dentro de '...' ou (...) são escapadas.
+  const titulo = destino[3] ?? (destino[4] ?? destino[5] ?? "").replace(/\\[\s\S]|"/gu, (c) => (c === '"' ? '\\"' : c));
+  return { rotulo: texto.slice(i + 1, meio), href, titulo, fim: meio + 1 + destino[0].length };
 }
 
 interface ModoLinha {
@@ -517,7 +519,7 @@ function escreverCodigo(texto: string, celula: boolean): string {
 }
 
 function linkFecho(m: Mark): string {
-  const href = String(m.attrs.href).replace(/[\s()<>]/gu, (c) => encodeURIComponent(c).replace("(", "%28").replace(")", "%29"));
+  const href = String(m.attrs.href).replace(/[\s()<>]/gu, (c) => (c === "(" ? "%28" : c === ")" ? "%29" : encodeURIComponent(c)));
   return `](${href}${m.attrs.titulo ? ` "${String(m.attrs.titulo)}"` : ""})`;
 }
 
