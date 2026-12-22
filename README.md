@@ -17,7 +17,7 @@
 O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
 > [!NOTE]
-> **Estado atual (2026-12-17):** a versão **0.3.0** (gates F, G, H e I; a tag só sai depois do merge) converte PDF textual em EPUB (`prometeu convert`), ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), indexa o **grafo** (`prometeu index`, gate G), serve o vault a clientes de IA por **MCP** somente leitura (`prometeu mcp serve`, gate H) e abre a **interface web** local com o grafo navegável em `127.0.0.1` (`prometeu graph serve`, gate I). A interface web e o fechamento da 0.3.0 estão na branch `feat/interface-grafo` e aguardam PR; o CI hospedado do gate I ainda não rodou, e o smoke test manual das notas no Obsidian segue pendente. Detalhes em [STATUS.md](STATUS.md).
+> **Estado atual (2026-12-22):** versão **0.3.3**, com os gates A a J na `main`. O Prometeu converte PDF textual em EPUB (`prometeu convert`), ingere PDF, EPUB e DOCX no vault (`prometeu ingest`), indexa o **grafo** (`prometeu index`), serve o vault a clientes de IA por **MCP** somente leitura (`prometeu mcp serve`) e abre a **interface web** local, com o Universo e o grafo navegável, em `127.0.0.1` (`prometeu graph serve`). No Windows, há um [instalador](#aplicativo-para-windows). Detalhes em [STATUS.md](STATUS.md).
 
 ## Arquitetura
 
@@ -44,12 +44,13 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | `prometeu convert` | PDF textual simples, em uma coluna → EPUB 3 reflowable validado | Funciona (gates A–E, `v0.1.0`) |
 | `prometeu ingest` | PDF, EPUB e DOCX → nota Markdown com proveniência no vault | Funciona (gate F, 0.2.1) |
 | Worker supervisionado | Lê documentos hostis em subprocesso, sem rede e com limites | Funciona (Linux, macOS; Windows com Job Objects) |
-| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, notas de entidade, consultas | Concluído no gate G, nesta branch; aguarda merge do PR #18 |
-| `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (G13, PR #18, aguarda merge) |
+| Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, notas de entidade, consultas | Funciona (gate G, 0.3.0) |
+| `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (gate G, 0.3.0) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
-| Interface web | Tela Universo (céu de notas) e grafo navegável em `127.0.0.1` | Funciona (gates I e J); Universo aguarda PR |
-| Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Feito no gate J; aguarda PR |
-| `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Feito no gate J; aguarda PR |
+| Interface web | Tela Universo (céu de notas), grafo navegável e envio de documentos em `127.0.0.1` | Funciona (gates I e J) |
+| Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Funciona (gate J, 0.3.1) |
+| `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Funciona (gate J, 0.3.1) |
+| Aplicativo do Windows | Instalador com Python próprio e a interface numa janela | Funciona (gate J, 0.3.1); sem assinatura digital |
 | Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
 
 ## Documentação
@@ -102,7 +103,7 @@ prometeu --help
 
 ### Aplicativo para Windows
 
-O jeito mais simples de usar no Windows é o instalador `Prometeu-Setup-<versão>.exe`, gerado pelo workflow **app-windows** (aba Actions, artefato `Prometeu-Setup-Windows`). Ele instala o Prometeu só para o seu usuário, com o ícone no Menu Iniciar, um Python próprio e a interface numa janela, sem terminal. Na primeira vez, pede a pasta do vault. Detalhes em [apps/windows/README.md](apps/windows/README.md).
+O jeito mais simples de usar no Windows é o instalador `Prometeu-Setup-<versão>.exe`, anexado à [release mais recente](https://github.com/resende-g/prometeu/releases) a partir da 0.3.3, com o SHA-256 em `SHA256SUMS.txt`. Ele instala o Prometeu só para o seu usuário, com o ícone no Menu Iniciar, um Python próprio e a interface numa janela, sem terminal. Na primeira vez, pede a pasta do vault. Detalhes em [apps/windows/README.md](apps/windows/README.md).
 
 ### Ingerir documentos no vault
 

@@ -8,12 +8,12 @@ Porta de entrada curta. O plano detalhado, tarefa por tarefa e com o teste que f
 |---|---|---|
 | A–E | Conversão de PDF textual em EPUB 3 (MVP) | Concluído em 2026-09-11; `v0.1.0` |
 | F | Ingestão de PDF, EPUB e DOCX como Markdown com proveniência no vault | Concluído em 2026-12-13; versão 0.2.1 na `main` |
-| G | Grafo determinístico: SQLite + FTS5, regras, indexador, consultas, `prometeu index` | Feito no PR #18, aguardando merge: G0–G14 (G0–G10 e G12 já estavam na `main`) |
+| G | Grafo determinístico: SQLite + FTS5, regras, indexador, consultas, `prometeu index` | Concluído; na `main` (PR #18) |
 | H | Servidor MCP somente leitura (stdio) | Concluído em 2026-12-16; na `main` (PR #21) |
-| I | Interface web local (`127.0.0.1`), grafo navegável | Concluído em 2026-12-17 na branch `feat/interface-grafo`; aguarda PR e merge |
-| J | Universo: tela inicial em céu, mapa do vault para agentes, skills do Obsidian, `prometeu integrar` e subpastas por assunto | J1–J3, J6 e J7 feitos em 2026-12-21 na branch `claude/tender-pascal-r3qxwe`; aguarda PR |
+| I | Interface web local (`127.0.0.1`), grafo navegável | Concluído em 2026-12-17; na `main` (PR #23); `v0.3.0` |
+| J | Universo: tela inicial em céu, mapa do vault para agentes, skills do Obsidian, `prometeu integrar`, subpastas por assunto e aplicativo do Windows | Na `main` (PRs #25 e #26); faltam a conferência nos clientes MCP (J4) e a proposta J5 |
 
-Os gates F, G, H e I fechados formam a versão **0.3.0** (decisão do Gabriel, 2026-12-17; plano, §6). O código já está em 0.3.0; a tag só sai depois do merge na `main`.
+Os gates F, G, H e I formam a versão **0.3.0** (`v0.3.0`, 2026-12-17). O gate J saiu na 0.3.1, sem release própria; a **0.3.3** é a primeira release com ele e com o instalador do Windows.
 
 ## Gate G — grafo
 
@@ -27,7 +27,7 @@ Os gates F, G, H e I fechados formam a versão **0.3.0** (decisão do Gabriel, 2
 - [x] G11 notas de entidade
 - [x] G12 consultas
 - [x] G13 comando `prometeu index`
-- [x] G14 fechamento ponta a ponta; CI nos três sistemas nos checks do PR #18 (aguardando)
+- [x] G14 fechamento ponta a ponta; CI nos três sistemas
 
 **Conclusão:** ingestão → índice → consultas sobre arquivos gerados, CI verde em Linux, macOS e Windows, `docs/execution-status.md` atualizado.
 
@@ -54,15 +54,22 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] J1 mapa do vault (`mapa` no MCP, `/api/mapa`, pasta por nó)
 - [x] J2 skills do Obsidian e do Prometeu, `prometeu integrar`
 - [x] J3 tela inicial Universo e identidade escura
-- [ ] J4 smoke test manual no Obsidian e nos clientes MCP; CI hospedado
+- [ ] J4 conferência manual: Obsidian feita pelo mantenedor (informada em 2026-12-22); falta nos clientes MCP
 - [ ] J5 (proposta) `.base` e `.canvas` gerados do mapa
 - [x] J6 subpastas por assunto na ingestão e `prometeu organizar`
 - [x] J7 `prometeu assuntos sugerir`: áreas tiradas das tags, pastas e normas do vault
-- [ ] J8 aplicativo do Windows instalável (código e workflow feitos; falta conferir o instalador numa máquina Windows)
+- [x] J8 aplicativo do Windows instalável, conferido pelo mantenedor numa máquina Windows (informado em 2026-12-22)
 - [x] J9 Conectar com IA em um clique (Claude Code, Claude Desktop, Codex, Hermes) e skills em um clique
 - [x] J10 Procurar atualizações (única consulta à internet, só no clique)
 - [x] J11 cabeçalho com painéis sobre o cosmos; envio em ícone com dica
 - [x] J12 vista Neural (cérebro de pontos) e arrastar com mola; versão 0.3.1
+
+## Versão 0.3.3
+
+- [x] Release publicada por workflow, com o instalador do Windows e o SHA-256
+- [x] CI sem run duplicado e com menos jobs de macOS
+- [x] Envio de vários arquivos, com o andamento de cada um
+- [ ] (proposta) ingestão automática do que cair em `prometeu/_entrada/`, desligada por padrão
 
 ## Fora do escopo
 

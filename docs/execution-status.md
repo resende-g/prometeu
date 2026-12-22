@@ -96,7 +96,7 @@ exige login; o run do commit de fechamento é a evidência final.
 - [x] Versão 0.2.1, `prometeu ingest` (com `--force`) no README, `SECURITY.md` e guia.
 - [x] Nenhum documento real no repositório.
 - [x] `ruff`, `mypy` e `pytest` verdes nos três sistemas **no CI**.
-- [ ] Notas abertas no Obsidian (headings e âncoras), verificação manual.
+- [x] Notas abertas no Obsidian, verificação manual do mantenedor (informada em 2026-12-22).
 
 ## 0.2.1 — o que mudou desde 0.2.0
 
@@ -197,7 +197,7 @@ devolvia primeiro o nó de entidade da súmula, e não o trecho), corrigido no m
   no fim do documento (G14-r1).
 - [x] Nenhum `xfail` do gate G em `tests/security` (`grep 'reason="gate G'` sai vazio): 0
   restantes (G14-r1, ver abaixo).
-- [ ] Notas de entidade abertas no Obsidian (verificação manual).
+- [x] Notas de entidade abertas no Obsidian, verificação manual do mantenedor (informada em 2026-12-22).
 
 ## `xfail` de segurança que continuam
 

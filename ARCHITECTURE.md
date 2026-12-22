@@ -16,9 +16,9 @@ Porta de entrada curta. Os documentos que decidem são:
 1. **Entrada.** PDF, EPUB e DOCX são tratados como não confiáveis: são dado, nunca código.
 2. **Worker supervisionado.** Toda leitura roda em `python -P -m prometeu.worker`, com ambiente limpo, sem rede e com limites (recursos POSIX no Linux e no macOS; Job Objects no Windows). A resposta volta como JSON com teto de bytes, nunca por pickle.
 3. **Markdown no vault.** Uma nota por documento em `prometeu/documentos/` do vault do Obsidian, com frontmatter de proveniência (hash, formato, origem), âncoras `^p-…` por parágrafo e uma linha-sentinela que protege o texto do usuário. Publicação atômica; nota editada à mão não é sobrescrita sem `--force`, e com `--force` vai antes para `.prometeu/backup/`.
-4. **Grafo determinístico** (gate G, concluído no PR #18, aguardando merge: regras, store, indexador, consultas, notas de entidade e o comando `prometeu index`). O Markdown é a fonte da verdade; o índice `.prometeu/indice.sqlite` (SQLite + FTS5) é derivado e pode ser reconstruído. Regras sem LLM e sem embeddings extraem documentos, seções, trechos, normas, julgados, órgãos, obras, pessoas, links, tags e URLs; cada ligação é uma sinapse com peso e ocorrências rastreáveis até o arquivo e a posição.
-5. **MCP somente leitura** (gate H, planejado). Consultas ao grafo para clientes de IA, por stdio.
-6. **Interface web local** (gate I, planejada). Grafo navegável em `127.0.0.1`, com token.
+4. **Grafo determinístico** (gate G: regras, store, indexador, consultas, notas de entidade e o comando `prometeu index`). O Markdown é a fonte da verdade; o índice `.prometeu/indice.sqlite` (SQLite + FTS5) é derivado e pode ser reconstruído. Regras sem LLM e sem embeddings extraem documentos, seções, trechos, normas, julgados, órgãos, obras, pessoas, links, tags e URLs; cada ligação é uma sinapse com peso e ocorrências rastreáveis até o arquivo e a posição.
+5. **MCP somente leitura** (gate H). Consultas ao grafo para clientes de IA, por stdio.
+6. **Interface web local** (gates I e J). Universo, grafo navegável e envio de documentos em `127.0.0.1`, com token.
 
 O caminho antigo `prometeu convert` (PDF textual → EPUB 3) continua existindo à parte, com os contratos de [`docs/architecture.md`](docs/architecture.md).
 
@@ -31,10 +31,10 @@ O caminho antigo `prometeu convert` (PDF textual → EPUB 3) continua existindo 
 | `extraction/`, `structure/`, `cleaning/`, `conversion/` | Leitura de documentos hostis (só dentro do worker) | Existe |
 | `markdown/`, `vault/` | Exportação, validação e publicação das notas | Existe |
 | `epub/`, `validation/` | Caminho `convert` | Existe |
-| `graph/` | Parser de nota, regras, store, indexador, consultas e notas de entidade | Concluído no gate G (PR #18, aguardando merge) |
-| `mcp/` | Servidor MCP | Planejado |
-| `web/` | Servidor local e app | Planejado |
-| `application/`, `cli/` | Casos de uso e linha de comando | Existe; `index` no gate G (PR #18); ganha `mcp serve` e `graph serve` nos gates seguintes |
+| `graph/` | Parser de nota, regras, store, indexador, consultas e notas de entidade | Existe |
+| `mcp/` | Servidor MCP | Existe |
+| `web/` | Servidor local e app | Existe |
+| `application/`, `cli/` | Casos de uso e linha de comando | Existe |
 
 Regras de dependência (testadas em `tests/unit/test_camadas.py`): `document` não importa nada do Prometeu; `graph` lê Markdown e nunca importa os leitores de documentos hostis; `mcp` e `web` só falam com o grafo por `graph.consultas`.
 
