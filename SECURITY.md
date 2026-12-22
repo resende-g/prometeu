@@ -59,10 +59,14 @@ está em docs/execution-status.md. Vulnerabilidades desconhecidas de dependênci
 continuam possíveis; processamento nunca deve ocorrer com privilégios elevados.
 Não se promete remoção de temporários após falha irrecuperável do sistema.
 
-Não há canal privado de reporte configurado nem contato de segurança inventado.
-Antes de divulgar uma vulnerabilidade, combine um canal com o mantenedor; não
-publique documentos privados nem detalhes desnecessários de exploração.
+## Como relatar uma falha
 
+Use o canal privado do GitHub: no repositório, abra **Security → Report a
+vulnerability** ([link direto](https://github.com/resende-g/prometeu/security/advisories/new)).
+É preciso ter uma conta no GitHub. O relato chega ao mantenedor sem ficar público.
+
+Não publique os detalhes numa issue ou num pull request, e não anexe documentos
+reais: se precisar de um exemplo, use um arquivo fictício que cause a mesma falha.
 
 ## Fronteira desktop experimental
 
