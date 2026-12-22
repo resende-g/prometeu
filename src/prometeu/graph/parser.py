@@ -77,6 +77,8 @@ _TIPO_DO_TRECHO = {
 # --- blocos -------------------------------------------------------------------------------
 
 _ITEM = re.compile(r"(?:[-+*]|[0-9]{1,9}[.)])(?:[ \t]+|$)")
+# Bloco de código com o desenho (JSON) de um canvas; os textos e os links dele vêm fora do bloco.
+LINGUAGEM_DO_DESENHO = "excalidraw"
 _ITEM_INICIO = frozenset("-+*0123456789")
 _TAREFA = re.compile(r"\[[ xX-]\][ \t]+")
 _DEFINICAO_DE_NOTA = re.compile(r"\[\^[^\[\]\s]{1,50}\]:[ \t]*")
@@ -89,7 +91,7 @@ _SEPARADOR = re.compile(r":?-+:?")
 
 @dataclass(slots=True)
 class _Bloco:
-    tipo: str  # titulo | paragrafo | item | tabela | html | codigo
+    tipo: str  # titulo | paragrafo | item | tabela | html | codigo | desenho
     linha: int  # 1-based, no arquivo
     linhas: list[str]
     nivel: int = 0
@@ -146,6 +148,8 @@ class _Escaner:
     # entrega ----------------------------------------------------------------------------
 
     def _entregar(self, bloco: _Bloco) -> None:
+        if bloco.tipo == "desenho":  # coordenadas do canvas não são texto da nota
+            return
         if self._pendente is not None:
             self._fila.append(self._pendente)
             self._pendente = None
@@ -204,7 +208,8 @@ class _Escaner:
             if c == "~" or "`" not in t[n:]:
                 self._soltar()
                 self._cerca = (c, n)
-                self._cerca_bloco = _Bloco("codigo", numero, [])
+                tipo = "desenho" if t[n:].strip() == LINGUAGEM_DO_DESENHO else "codigo"
+                self._cerca_bloco = _Bloco(tipo, numero, [])
                 return
         if c == "#":
             n = len(t) - len(t.lstrip("#"))

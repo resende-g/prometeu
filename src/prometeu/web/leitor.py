@@ -43,7 +43,9 @@ _ALVO_WIKI: Final = re.compile(r"\[\[([^\[\]|#^\n]{1,400})")
 _ALVO_MARKDOWN: Final = re.compile(r"\]\(([^()\s<>\"#]{1,400}\.md)[)#]")
 _CHAVE_VALOR: Final = re.compile(r"([^:\n]{1,80}):(?: (.*))?")
 # Tags já vêm do índice; as outras são de aparência e não dizem nada a quem lê.
-_SEM_EXIBIR: Final = frozenset({"tags", "tag", "cssclasses", "cssclass", "publish", "titulo"})
+_SEM_EXIBIR: Final = frozenset(
+    {"tags", "tag", "cssclasses", "cssclass", "publish", "titulo", "canvas"}
+)
 
 _NOMES: Final = {"aliases": "Outros nomes", "alias": "Outros nomes"}
 
@@ -145,6 +147,12 @@ def _propriedades(
     dados: dict[str, Any], usuario: tuple[tuple[str, tuple[str, ...]], ...]
 ) -> tuple[Propriedade, ...]:
     pares: list[tuple[str, str]] = []
+    if "prometeu" not in dados:  # nota da pessoa: estas chaves são metadados dela
+        pares.extend(
+            (chave[:1].upper() + chave[1:], _limpo(str(valor)))
+            for chave, valor in dados.items()
+            if chave not in _SEM_EXIBIR and isinstance(valor, (str, int))
+        )
     autores = dados.get("autores")
     if isinstance(autores, (list, tuple)):
         pares.append(("Autores", ", ".join(_limpo(str(a)) for a in autores)))
@@ -223,7 +231,8 @@ def abrir_nota(vault: Path, consultas: ConsultasGrafo, id_no: str) -> NotaAberta
     if caminho is not None:
         propriedades, corpo = _separar(_ler(vault, caminho))
         texto = _sem_marcas(corpo, entidade=entidade)
-    cortada = len(texto) > MAX_TEXTO
+    # Cortar um canvas ao meio estragaria o desenho; o arquivo já tem o teto do índice (4 MiB).
+    cortada = len(texto) > MAX_TEXTO and "\n```excalidraw\n" not in f"\n{texto[:4096]}"
     if cortada:
         texto = texto[: texto.rfind("\n\n", 0, MAX_TEXTO)] if "\n\n" in texto else texto[:MAX_TEXTO]
     return NotaAberta(

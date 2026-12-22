@@ -52,6 +52,7 @@ __all__ = [
     "detectar_formato_upload",
     "ler_anexo",
     "ler_corpo_upload",
+    "parametros",
     "validar_nome_anexo",
     "validar_nome_upload",
     "validar_upload",
@@ -88,13 +89,14 @@ def verificar_host_estatico(host: str | None, porta: int) -> None:
     verificar_host(host, porta)
 
 
-def config(vault: Path, *, watch: bool) -> dict[str, object]:
+def config(vault: Path, *, watch: bool, pode_trocar: bool = False) -> dict[str, object]:
     """``GET /api/config``: só leitura."""
     return {
         "vault": str(vault),
         "watch": watch,
         "limite_upload_bytes": LIMITE_UPLOAD_BYTES,
         "versao": prometeu.__version__,
+        "pode_trocar_vault": pode_trocar,
     }
 
 
@@ -171,7 +173,7 @@ def _consulta_invalida(mensagem: str) -> InputError:
     return InputError("QUERY_INVALID", mensagem)
 
 
-def _parametros(query: str, permitidos: set[str]) -> dict[str, str]:
+def parametros(query: str, permitidos: set[str]) -> dict[str, str]:
     """Query string estrita: sem repetição, sem nome desconhecido, UTF-8 válido."""
     try:
         pares = parse_qsl(
@@ -261,7 +263,7 @@ class LeituraGrafo:
         self._consultas = consultas
         self._trava = threading.Lock()
 
-    def _abrir(self) -> ConsultasGrafo:
+    def abrir(self) -> ConsultasGrafo:
         with self._trava:
             if self._consultas is None:  # erro ao abrir não fica guardado: o índice pode surgir
                 self._consultas = ConsultasSQLite(self._db, prazo_s=self._prazo_s)
@@ -286,24 +288,24 @@ class LeituraGrafo:
 
     def _consultar(self, rota: str, resto: str, query: str) -> object:
         if rota == "grafo":
-            return self._grafo(_parametros(query, _PARAMETROS_GRAFO))
+            return self._grafo(parametros(query, _PARAMETROS_GRAFO))
         if rota == "no":
-            cursor = _parametros(query, _PARAMETROS_NO).get("cursor")
-            return self._abrir().ler_nota(_id_do_caminho(resto), cursor=cursor)
+            cursor = parametros(query, _PARAMETROS_NO).get("cursor")
+            return self.abrir().ler_nota(_id_do_caminho(resto), cursor=cursor)
         if rota == "nota":
-            _parametros(query, set())
-            return abrir_nota(self._vault, self._abrir(), _id_do_caminho(resto))
+            parametros(query, set())
+            return abrir_nota(self._vault, self.abrir(), _id_do_caminho(resto))
         if rota == "buscar":
-            return self._buscar(_parametros(query, _PARAMETROS_BUSCA))
+            return self._buscar(parametros(query, _PARAMETROS_BUSCA))
         if rota == "mapa":
-            p = _parametros(query, _PARAMETROS_MAPA)
-            return self._abrir().mapa(
+            p = parametros(query, _PARAMETROS_MAPA)
+            return self.abrir().mapa(
                 documentos=_inteiro(
                     p.get("documentos"), "documentos", LIMITE_MAPA_DOCUMENTOS_PADRAO
                 )
             )
-        _parametros(query, set())
-        return self._abrir().estatisticas()
+        parametros(query, set())
+        return self.abrir().estatisticas()
 
     def _grafo(self, p: dict[str, str]) -> object:
         try:
@@ -320,7 +322,7 @@ class LeituraGrafo:
             saltos=_inteiro(p.get("saltos"), "saltos", FiltroGrafo().saltos),
         )
         limite = _inteiro(p.get("limite_nos"), "limite_nos", LIMITE_NOS_GRAFO_PADRAO)
-        return self._abrir().subgrafo(filtro, limite_nos=limite)
+        return self.abrir().subgrafo(filtro, limite_nos=limite)
 
     def _buscar(self, p: dict[str, str]) -> object:
         if "q" not in p:
@@ -334,4 +336,4 @@ class LeituraGrafo:
             argumentos["limite"] = _inteiro(p["limite"], "limite", 0)
         if "cursor" in p:
             argumentos["cursor"] = p["cursor"]
-        return self._abrir().buscar(p["q"], **argumentos)  # type: ignore[arg-type]
+        return self.abrir().buscar(p["q"], **argumentos)  # type: ignore[arg-type]

@@ -148,3 +148,78 @@ def test_so_o_aplicativo_instalado_recebe_o_atualizar_agora(
                 assert janela.fechada == 1
         finally:
             sessao.parar()
+
+
+def _trocar_pela_interface(url: str) -> dict[str, Any]:
+    token, base = url.split("#t=", 1)[1], url.split("#", 1)[0].rstrip("/")
+    pedido = urllib.request.Request(
+        f"{base}/api/vault/trocar", method="POST", headers={"X-Prometeu-Token": token}
+    )
+    with urllib.request.urlopen(pedido, timeout=5) as resposta:  # noqa: S310 (loopback)
+        lido = json.loads(resposta.read())
+    assert isinstance(lido, dict)
+    return lido
+
+
+def test_trocar_de_vault_reabre_na_outra_pasta_e_guarda(tmp_path: Path) -> None:
+    primeiro, outro = _vault(tmp_path), tmp_path / "outro"
+    outro.mkdir()
+    pasta = tmp_path / "config"
+    janela, sessao = _Janela(None), app._Sessao()
+    try:
+        sessao.iniciar(janela, _Webview, app.Configuracao(primeiro), pasta)
+        velho, observador = sessao.servidor, sessao.observador
+        assert _trocar_pela_interface(janela.urls[0]) == {"trocou": False}  # cancelou
+        assert sessao.servidor is velho
+        janela.escolha = [str(outro)]
+        assert _trocar_pela_interface(janela.urls[0]) == {"trocou": True}
+        assert sessao.troca is not None
+        sessao.troca.join(timeout=20)
+        assert sessao.servidor is not velho and sessao.servidor.vault == outro
+        assert len(janela.urls) == 2 and janela.titulos[-1] == "Prometeu · outro"
+        assert app.Configuracao.carregar(pasta).vault == outro
+        assert observador is not None
+        observador.join(timeout=10)
+        assert not observador.is_alive()
+    finally:
+        sessao.parar()
+
+
+def test_vault_que_nao_abre_nao_fica_guardado(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from prometeu.document.contracts import GraphIndexError
+    from prometeu.graph import watch
+
+    primeiro, outro = _vault(tmp_path), tmp_path / "outro"
+    outro.mkdir()
+    pasta, config = tmp_path / "config", app.Configuracao(primeiro)
+    config.salvar(pasta)
+    janela, sessao = _Janela([str(outro)]), app._Sessao()
+    try:
+        sessao.iniciar(janela, _Webview, config, pasta)
+
+        def quebra(*_a: Any, **_k: Any) -> int:
+            raise GraphIndexError("INDEX_CORRUPT", "Índice ilegível.")
+
+        monkeypatch.setattr(watch, "observar", quebra)
+        assert _trocar_pela_interface(janela.urls[0]) == {"trocou": True}
+        assert sessao.troca is not None
+        sessao.troca.join(timeout=20)
+        assert "INDEX_CORRUPT" in janela.htmls[-1] and "vault anterior" in janela.htmls[-1]
+        assert app.Configuracao.carregar(pasta).vault == primeiro
+    finally:
+        sessao.parar()
+
+
+def test_fechar_durante_a_troca_nao_deixa_servidor(tmp_path: Path) -> None:
+    sessao = app._Sessao()
+    sessao.parar()
+    janela = _Janela(None)
+    sessao.iniciar(janela, _Webview, app.Configuracao(_vault(tmp_path)), tmp_path / "config")
+    assert sessao.servidor is None and janela.urls == []
+
+
+def test_tela_de_espera_tem_indicador_que_gira() -> None:
+    assert "class='girar'" in app.tela("Abrindo…", carregando=True)
+    assert "class='girar'" not in app.tela("Falhou.")
