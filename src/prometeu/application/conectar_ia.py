@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from prometeu.application.integracao import Sistema, detectar
+from prometeu.application.processo import SEM_JANELA
 
 __all__ = [
     "CLIENTES",
@@ -75,6 +76,7 @@ def _executar_padrao(argumentos: Sequence[str]) -> "subprocess.CompletedProcess[
         timeout=_PRAZO_CLI_S,
         check=False,
         stdin=subprocess.DEVNULL,
+        creationflags=SEM_JANELA,
     )
 
 
