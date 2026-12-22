@@ -65,6 +65,28 @@ for (const [width, height] of [[320, 568], [721, 600], [844, 390], [1024, 768], 
   });
 }
 
+test("em nenhuma largura o busto do canto encosta na dock, na busca ou no estado do índice", async ({ page }) => {
+  await abrirPainel(page);
+  await page.getByRole("button", { name: "Fechar" }).click();
+  const busto = page.locator(".universo__busto");
+  await expect(busto).toBeVisible();
+  // Imagem de verdade, não o ícone de arquivo quebrado.
+  expect(await busto.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(192);
+  const cobertas: number[] = [];
+  for (let width = 320; width <= 1360; width += 8) {
+    await page.setViewportSize({ width, height: 768 });
+    const encosta = await page.evaluate(() => {
+      const caixa = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const a = caixa(".universo__busto");
+      return [".dock", ".universo__busca", ".universo__estado"].map(caixa).some(
+        (b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
+      );
+    });
+    if (encosta) cobertas.push(width);
+  }
+  expect(cobertas).toEqual([]);
+});
+
 test("em nenhuma largura a dock encosta no painel da nota", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 768 });
   await abrirPainel(page);
