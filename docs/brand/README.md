@@ -41,7 +41,7 @@ Os dois scripts são determinísticos (rodar duas vezes dá os mesmos bytes), n�
 | [`assets/readme-arquitetura.svg`](assets/readme-arquitetura.svg) | Diagrama da arquitetura com o estado de cada parte | `gerar_svgs_readme.py`, 2026-12-21 | em uso no README |
 | [`assets/icone-fonte.webp`](assets/icone-fonte.webp) | Ícone do aplicativo: perfil com cabelo em dreads e fumaça vermelha, fundo transparente, fornecido pelo Gabriel | Imagem do Gabriel, 2026-12-22 | em uso: favicon, ícones da web, do desktop e do instalador do Windows |
 
-Os tamanhos do ícone (`web/frontend/public/` e `apps/desktop/src-tauri/icons/`, inclusive `icon.ico`) saem de [`gerar_icones.py`](gerar_icones.py), que recorta um quadrado de `assets/icone-fonte.webp`, põe fundo preto e redimensiona. Para trocar o ícone, substitua essa imagem, ajuste `TOPO` e `FUNDO` no script e rode `python docs/brand/gerar_icones.py`.
+Os tamanhos do ícone (`web/frontend/public/` e `apps/desktop/src-tauri/icons/`, inclusive `icon.ico`) saem de [`gerar_icones.py`](gerar_icones.py), que recorta `assets/icone-fonte.webp` e redimensiona, com o fundo transparente. Até 48 px, a silhueta ganha um fio claro, para o busto escuro não sumir na barra de tarefas escura do Windows. O `apple-touch-icon.png` é o único com fundo (osso), porque o iOS pinta de preto o que é transparente. Para trocar o ícone, substitua essa imagem, ajuste `TOPO` no script e rode `python docs/brand/gerar_icones.py`.
 
 O logotipo é um recorte em bitmap da arte, não um vetor. Para tamanhos muito grandes (impressão, banner), gere um recorte maior da arte-mestra em vez de ampliar o PNG.
 
