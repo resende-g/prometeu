@@ -245,6 +245,8 @@ class ServicoUpload:
         self._vault = vault
         self._ingestor: Ingestor = ingestor if ingestor is not None else ingerir_em_subprocesso
         self.ingestoes = IngestaoManager()
+        # Chamado com o nome gravado, antes da ingestão (a entrada automática não o relê).
+        self.ao_depositar: Callable[[str], None] | None = None
 
     def receber(
         self,
@@ -271,6 +273,8 @@ class ServicoUpload:
             )
             detectar_formato_upload(dados)
             gravado = self._depositar(nome, dados)
+            if self.ao_depositar is not None:
+                self.ao_depositar(gravado)
             threading.Thread(target=self._executar, args=(id_, gravado), daemon=True).start()
             disparada = True
         finally:

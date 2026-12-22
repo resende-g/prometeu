@@ -2,6 +2,16 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [Não lançado]
+
+### Adicionado
+- Leitura automática da pasta de entrada, desligada por padrão (Configurações, "Pasta de entrada"): com a opção ligada e o Prometeu aberto, todo PDF, EPUB ou DOCX novo em `prometeu/_entrada/` vira nota sozinho. Só lê um arquivo depois que ele para de mudar, um por vez, na mesma vaga do envio pela página. O que já estava na pasta ao ligar não é lido; o arquivo original não é movido nem apagado; a falha aparece com o motivo e só se repete se o arquivo mudar ou em "Tentar de novo". Rotas `GET /api/entrada-automatica` e `POST /api/entrada-automatica/ligar`, `/desligar` e `/tentar`; a escolha fica no vault, em `.prometeu/entrada-automatica.json`.
+
+### Alterado
+- O cosmos também se atualiza 6 s depois de uma nota nova, para alcançar o índice da observação do vault; antes, só na hora em que o envio terminava.
+- O envio pela página espera a vez quando já há uma ingestão em andamento, em vez de falhar.
+- Formato não reconhecido e nome de arquivo recusado ganham uma frase no lugar do código.
+
 ## [0.3.3] — 2026-12-22 — Envio de vários documentos e release com instalador
 
 A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.0 e inclui tudo da 0.3.1, que não chegou a ser publicada (ver a seção 0.3.1 do `CHANGELOG.md`).

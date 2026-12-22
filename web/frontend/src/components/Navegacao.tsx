@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import logotipo from "../assets/prometeu-logotipo.png";
+import type { EntradaAutomatica } from "../hooks/useEntradaAutomatica";
 import type { FilaEnvio } from "../hooks/useFilaEnvio";
 import { ROTAS, navegar, type IdRota } from "../rotas";
 import { Icone } from "./Icone";
@@ -37,6 +38,7 @@ interface Props {
   atual: IdRota;
   fila: FilaEnvio;
   servidor?: InfoServidor | null;
+  entrada?: EntradaAutomatica | null;
   reduzirTransparencia?: boolean;
   aoAlternarTransparencia?: (valor: boolean) => void;
 }
@@ -50,6 +52,7 @@ export function Navegacao({
   atual,
   fila,
   servidor = null,
+  entrada = null,
   reduzirTransparencia = false,
   aoAlternarTransparencia = () => undefined,
 }: Props) {
@@ -159,6 +162,7 @@ export function Navegacao({
         >
           <PainelConfiguracoes
             servidor={servidor}
+            entrada={entrada}
             reduzirTransparencia={reduzirTransparencia}
             aoAlternarTransparencia={aoAlternarTransparencia}
           />

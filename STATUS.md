@@ -19,6 +19,7 @@
 | Comando `prometeu index` (`--watch`, `--rebuild`) e fechamento E2E (tarefas G13 e G14) | Concluído (gate G) | E2e em `tests/integration/test_grafo_e2e.py` |
 | Servidor MCP somente leitura | Concluído (gate H) | `prometeu mcp serve`; 8 ferramentas de leitura e `ingerir` opcional; cliente real do SDK no teste; job `mcp` no CI ([execution-status.md](docs/execution-status.md), seção do gate H) |
 | Interface web local | Concluída (gates I e J) | `prometeu graph serve` em `127.0.0.1` com token; Universo, vista Neural, grafo e envio de vários arquivos; zero `xfail` de segurança; job `web` no CI |
+| Leitura automática de `prometeu/_entrada/` | Funciona; desligada por padrão | Opção em Configurações; testes em `test_web_entrada_automatica*.py` e `test_seg_web_entrada_automatica.py`; conferida num navegador no Linux, ainda não no aplicativo do Windows |
 | Aplicativo do Windows | Funciona | Instalador montado pelo workflow `app-windows`; instalado e testado pelo mantenedor (informado em 2026-12-22); sem assinatura digital |
 | Desktop (`apps/desktop`) | Alpha experimental | Tauri + React; testado em macOS arm64; só o caminho `convert` ([apps/desktop/README.md](apps/desktop/README.md)) |
 | CI hospedado | Sem falha de teste na `main`, mas com jobs de macOS cancelados | Run [50921506245](https://github.com/resende-g/prometeu/actions/runs/50921506245) em `0ffc75d`: 10 de 14 jobs com sucesso; os 4 de macOS não receberam máquina do GitHub. A 0.3.3 reduz os jobs de macOS |

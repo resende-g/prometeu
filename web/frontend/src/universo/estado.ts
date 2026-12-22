@@ -104,3 +104,12 @@ export const EVENTO_ATUALIZAR = "prometeu:atualizar";
 export function avisarAtualizacao(janela: Window = window): void {
   janela.dispatchEvent(new Event(EVENTO_ATUALIZAR));
 }
+
+// A observação do vault só indexa um arquivo parado há duas varreduras de 2 s.
+const ESPERA_INDICE_MS = 6000;
+
+/** Nota nova no vault: atualiza o cosmos já e de novo quando o índice a tiver alcançado. */
+export function avisarNotaNova(janela: Window = window): void {
+  avisarAtualizacao(janela);
+  janela.setTimeout(() => avisarAtualizacao(janela), ESPERA_INDICE_MS);
+}

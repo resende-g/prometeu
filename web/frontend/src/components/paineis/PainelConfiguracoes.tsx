@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requisitar } from "../../api/cliente";
 import { mensagemDeErro } from "../../hooks/useApi";
+import type { EntradaAutomatica } from "../../hooks/useEntradaAutomatica";
 import { Termos } from "../../pages/Termos";
 import { Icone } from "../Icone";
+import { SecaoEntrada } from "./SecaoEntrada";
 
 export interface InfoServidor {
   vault: string;
@@ -50,10 +52,12 @@ function Situacao({ acao }: { acao: Acao }) {
 /** Painel do botão Configurações: IAs em um clique, atualizações, aparência, sobre e termos. */
 export function PainelConfiguracoes({
   servidor,
+  entrada = null,
   reduzirTransparencia,
   aoAlternarTransparencia,
 }: {
   servidor: InfoServidor | null;
+  entrada?: EntradaAutomatica | null;
   reduzirTransparencia: boolean;
   aoAlternarTransparencia: (valor: boolean) => void;
 }) {
@@ -171,6 +175,8 @@ export function PainelConfiguracoes({
           </div>
         )}
       </section>
+
+      {entrada && <SecaoEntrada entrada={entrada} />}
 
       <section aria-labelledby="cfg-atualizacoes">
         <h2 id="cfg-atualizacoes">
