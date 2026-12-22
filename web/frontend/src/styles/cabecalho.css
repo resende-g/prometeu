@@ -287,11 +287,39 @@
   border-color: var(--brasa);
   background: rgba(236, 32, 36, 0.08);
 }
-.painel__estado {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+.envio {
+  display: grid;
+  gap: 0.5rem;
+}
+.envio__resumo {
   margin: 0;
+}
+.envio__lista {
+  display: grid;
+  gap: 0.5rem;
+  max-height: min(16rem, 40vh);
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+.envio__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 0.5rem;
+}
+.envio__nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.envio__item small {
+  grid-column: 2;
+  color: var(--text-muted);
+}
+.envio__item--erro small {
+  color: var(--text);
 }
 .painel dl {
   display: grid;
