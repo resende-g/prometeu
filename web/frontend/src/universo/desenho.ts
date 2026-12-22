@@ -110,7 +110,9 @@ function pintarOrbitas(ctx: CanvasRenderingContext2D, q: Quadro): void {
   }
 }
 
-const RAIO_NUCLEO = 0.15;
+// Pequeno, por dentro da primeira órbita: o centro não disputa atenção com as notas.
+const RAIO_NUCLEO = 0.048;
+const RAIO_NUCLEO_MIN_PX = 19;
 
 const misturar = (a: readonly number[], b: readonly number[], t: number) =>
   a.map((v, i) => Math.round(v + ((b[i] ?? 0) - v) * t)).join(",");
@@ -118,7 +120,7 @@ const misturar = (a: readonly number[], b: readonly number[], t: number) =>
 /** Núcleo: a estrela dentro de uma esfera de Dyson de anéis (universo/dyson.ts). */
 function pintarNucleo(ctx: CanvasRenderingContext2D, q: Quadro): void {
   const { g } = q;
-  const r = g.raio * RAIO_NUCLEO;
+  const r = Math.max(RAIO_NUCLEO_MIN_PX, g.raio * RAIO_NUCLEO);
   const disco = (raio: number, paradas: readonly [number, string][]) => {
     const luz = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, raio);
     for (const [onde, cor] of paradas) luz.addColorStop(onde, cor);
@@ -136,7 +138,7 @@ function pintarNucleo(ctx: CanvasRenderingContext2D, q: Quadro): void {
 
   ctx.globalCompositeOperation = "lighter";
   disco(r * 1.7, [
-    [0, rgba(CENTELHA, 0.2)],
+    [0, rgba(CENTELHA, 0.14)],
     [0.5, rgba(BRASA, 0.09)],
     [1, rgba(BRASA, 0)],
   ]);
@@ -147,20 +149,20 @@ function pintarNucleo(ctx: CanvasRenderingContext2D, q: Quadro): void {
     if (p.z >= 0) continue;
     contorno(p.cantos);
     const luz = -p.z;
-    ctx.fillStyle = `rgba(${misturar(CENTELHA, OSSO, 0.45 + 0.5 * luz)},${(0.2 + 0.8 * luz) * (0.78 + 0.22 * p.tom)})`;
+    ctx.fillStyle = `rgba(${misturar(CENTELHA, OSSO, 0.45 + 0.5 * luz)},${(0.16 + 0.6 * luz) * (0.78 + 0.22 * p.tom)})`;
     ctx.fill();
   }
 
   ctx.globalCompositeOperation = "lighter";
   disco(r * 0.9, [
-    [0, rgba(OSSO, 0.85)],
-    [0.16, rgba(CENTELHA, 0.42)],
+    [0, rgba(OSSO, 0.7)],
+    [0.22, rgba(CENTELHA, 0.34)],
     [0.4, rgba(CENTELHA, 0.1)],
     [0.7, rgba(CENTELHA, 0.025)],
     [1, rgba(CENTELHA, 0)],
   ]);
   ctx.globalCompositeOperation = "source-over";
-  disco(r * 0.17, [
+  disco(r * 0.29, [
     [0, "#ffffff"],
     [0.55, "#ffffff"],
     [1, rgba(OSSO, 0)],
@@ -300,13 +302,10 @@ export function pintarQuadro(
     if (q.ocultas?.has(e.id)) continue;
     posicoes.set(e.id, deslocar(q, e.id, projetar(e, q.tempo, q.g)));
   }
-  // Um anel pode passar na frente de uma nota: a que estiver sobre a esfera é pintada por cima.
-  const naFrente = (p: Projecao) =>
-    p.z >= 0 || Math.hypot(p.x - q.g.cx, p.y - q.g.cy) < q.g.raio * RAIO_NUCLEO;
   const ordem = [...posicoes].sort((a, b) => a[1].z - b[1].z);
-  for (const [id, p] of ordem) if (!naFrente(p)) pintarEstrela(ctx, q, id, p);
+  for (const [id, p] of ordem) if (p.z < 0) pintarEstrela(ctx, q, id, p);
   pintarNucleo(ctx, q);
-  for (const [id, p] of ordem) if (naFrente(p)) pintarEstrela(ctx, q, id, p);
+  for (const [id, p] of ordem) if (p.z >= 0) pintarEstrela(ctx, q, id, p);
   pintarFeixes(ctx, q, posicoes);
   pintarRotulos(ctx, q, posicoes);
   return posicoes;

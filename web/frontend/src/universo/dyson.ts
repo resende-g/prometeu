@@ -8,10 +8,10 @@
 import type { Ponto3 } from "./neural";
 
 /** Placas por anel e quanto do passo cada uma ocupa (o resto é a fresta). */
-export const PLACAS = 48;
+export const PLACAS = 40;
 const OCUPA = 0.92;
 /** Meia largura do anel, em raios da esfera. */
-export const MEIA_LARGURA = 0.026;
+export const MEIA_LARGURA = 0.017;
 const GIRO = 0.11;
 /** Inclinação máxima de um anel fora do encaixe, em radianos, e a duração do ciclo em segundos. */
 const FOLGA = 0.34;
