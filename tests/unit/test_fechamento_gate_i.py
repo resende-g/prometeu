@@ -38,8 +38,9 @@ def test_job_web_roda_npm_ci_lint_typecheck_test_build() -> None:
 
 
 def test_actions_do_ci_fixadas_por_sha() -> None:
-    ci = (_RAIZ / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    usos = re.findall(r"uses:\s*(\S+)", ci)
-    assert usos
-    for uso in usos:
-        assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", uso), uso
+    for arquivo in sorted((_RAIZ / ".github" / "workflows").glob("*.yml")):
+        usos = re.findall(r"uses:\s*(\S+)", arquivo.read_text(encoding="utf-8"))
+        assert usos, arquivo.name
+        for uso in usos:
+            if not uso.startswith("./.github/workflows/"):
+                assert re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", uso), f"{arquivo.name}: {uso}"

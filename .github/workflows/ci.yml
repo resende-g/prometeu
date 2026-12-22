@@ -1,7 +1,16 @@
 name: checks
-on: [push, pull_request]
+# Um run por mudança: pull_request cobre a branch do PR e push, só a main. As máquinas macOS do
+# GitHub são poucas (jobs já foram cancelados por falta delas), então o macOS roda o Python mais
+# antigo e o mais novo; Linux e Windows, os três.
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
+concurrency:
+  group: checks-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   check:
     strategy:
@@ -9,6 +18,9 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
         python: ['3.11', '3.12', '3.13']
+        exclude:
+          - os: macos-latest
+            python: '3.12'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,11 +39,12 @@ jobs:
       - run: prometeu convert --help
       - run: prometeu ingest --help
 
+  # Os mesmos testes já rodam no job check, inclusive no macOS; aqui eles aparecem em separado.
   mcp:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

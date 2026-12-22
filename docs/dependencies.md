@@ -119,7 +119,7 @@ hash em `apps/windows/requirements-app.lock` e instaladas com `--no-deps`:
 `cffi`, `pycparser` e `typing-extensions`, também exigidos, já estão em `requirements*.lock`.
 O Python embutido é o pacote NuGet oficial `python` 3.13.17, com SHA-256 fixado em
 `apps/windows/montar.ps1`; o instalador é compilado pelo Inno Setup 6 no workflow
-`app-windows`. O `actions/upload-artifact@v4` desse workflow ainda não está fixado por SHA.
+`app-windows`. Todas as actions dos workflows são fixadas por SHA.
 
 ## Desktop — 2026-09-13
 
