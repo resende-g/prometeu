@@ -1,4 +1,5 @@
 import { useMemo, type ReactNode } from "react";
+import { DesenhoDaNota } from "./DesenhoDaNota";
 import { Icone } from "./Icone";
 import { ImagemDaNota } from "./ImagemDaNota";
 
@@ -621,6 +622,10 @@ function blocos(linhas: string[], ctx: Contexto, chave: string, fundo: number): 
       i++;
       while (i < linhas.length && !linhas[i]!.trimStart().startsWith(cerca[1]!)) codigo.push(linhas[i++]!);
       i++;
+      if (/^\s*(?:`{3,}|~{3,})\s*excalidraw\s*$/u.test(linha)) {
+        saida.push(<DesenhoDaNota key={k} json={codigo.join("\n")} />);
+        continue;
+      }
       saida.push(
         <pre key={k}>
           <code>{codigo.join("\n")}</code>

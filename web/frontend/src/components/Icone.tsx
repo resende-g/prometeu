@@ -27,6 +27,12 @@ export const ICONES = {
   atualizar: "atualizar",
   voltar: "chevron-esquerda",
   avancar: "chevron-direita",
+  mais: "mais",
+  menos: "menos",
+  ligar: "link",
+  copiar: "copiar",
+  salvar: "ok-caixa",
+  sair: "sair",
 } satisfies Record<string, NomeIconeKit>;
 
 type NomeProprio = keyof typeof ICONES_PROPRIOS;

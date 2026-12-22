@@ -41,9 +41,44 @@ export interface OpcoesRequisicao {
   metodo?: string;
   corpo?: BodyInit;
   cabecalhos?: Record<string, string>;
+  /** Consulta de fundo, que se repete sozinha: não acende o aviso de carregando. */
+  silenciosa?: boolean;
 }
 
-async function pedir(caminho: string, opcoes: OpcoesRequisicao): Promise<Response> {
+// --- atividade: quantos pedidos estão no ar -----------------------------------------------------
+
+let noAr = 0;
+const ouvintes = new Set<() => void>();
+
+function contar(quanto: 1 | -1): void {
+  noAr += quanto;
+  for (const ouvir of ouvintes) ouvir();
+}
+
+export function assinarAtividade(ouvir: () => void): () => void {
+  ouvintes.add(ouvir);
+  return () => ouvintes.delete(ouvir);
+}
+
+export function obterAtividade(): number {
+  return noAr;
+}
+
+async function pedir<T>(
+  caminho: string,
+  opcoes: OpcoesRequisicao,
+  ler: (resposta: Response) => Promise<T>,
+): Promise<T> {
+  if (opcoes.silenciosa) return ler(await buscarResposta(caminho, opcoes));
+  contar(1);
+  try {
+    return await ler(await buscarResposta(caminho, opcoes));
+  } finally {
+    contar(-1);
+  }
+}
+
+async function buscarResposta(caminho: string, opcoes: OpcoesRequisicao): Promise<Response> {
   const token = opcoes.token === undefined ? tokenAtual : opcoes.token;
   const buscar: Buscar = opcoes.buscar ?? ((e, i) => fetch(e, i));
   const cabecalhos: Record<string, string> = { ...(opcoes.cabecalhos ?? {}) };
@@ -68,16 +103,15 @@ async function pedir(caminho: string, opcoes: OpcoesRequisicao): Promise<Respons
 }
 
 export async function requisitar(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<unknown> {
-  const resposta = await pedir(caminho, opcoes);
-  return resposta.json().catch(() => null);
+  return pedir(caminho, opcoes, (resposta) => resposta.json().catch(() => null) as Promise<unknown>);
 }
 
 /** Bytes de um arquivo servido pela API (as imagens das notas). */
 export async function requisitarArquivo(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<Blob> {
-  return (await pedir(caminho, opcoes)).blob();
+  return pedir(caminho, opcoes, (resposta) => resposta.blob());
 }
 
 /** POST sem corpo: as ações de um clique (conectar, instalar, ligar, procurar). */
-export function acionar(caminho: string): Promise<unknown> {
-  return requisitar(caminho, { metodo: "POST", corpo: "", cabecalhos: { "Content-Type": "text/plain" } });
+export function acionar(caminho: string, opcoes: Pick<OpcoesRequisicao, "silenciosa"> = {}): Promise<unknown> {
+  return requisitar(caminho, { ...opcoes, metodo: "POST", corpo: "", cabecalhos: { "Content-Type": "text/plain" } });
 }

@@ -1,4 +1,4 @@
-import { mudarAjustes, useAjustes, type Passeio } from "../../universo/estado";
+import { mudarAjustes, useAjustes, type Passeio, type Vista } from "../../universo/estado";
 
 const PASSEIOS: readonly [Passeio, string][] = [
   ["desligado", "Desligado"],
@@ -6,12 +6,32 @@ const PASSEIOS: readonly [Passeio, string][] = [
   ["5", "Depois de 5 minutos"],
 ];
 
-/** Painel Ajustes do céu: valem para as duas vistas, universo e cérebro. */
+const VISTAS: readonly [Vista, string][] = [
+  ["universo", "Universo"],
+  ["neural", "Cérebro"],
+  ["arvore", "Árvore"],
+];
+
+/** Painel Ajustes do céu: valem para as três vistas, universo, cérebro e árvore. */
 export function PainelAjustes() {
   const ajustes = useAjustes();
   return (
     <div className="painel">
       <fieldset>
+        <legend>Ver como</legend>
+        {VISTAS.map(([valor, rotulo]) => (
+          <label key={valor}>
+            <input
+              type="radio"
+              name="vista"
+              checked={ajustes.vista === valor}
+              onChange={() => mudarAjustes({ vista: valor })}
+            />
+            {rotulo}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset disabled={ajustes.vista === "arvore"}>
         <legend>Agrupar por</legend>
         <label>
           <input
@@ -31,6 +51,7 @@ export function PainelAjustes() {
           />
           Pasta do vault
         </label>
+        {ajustes.vista === "arvore" && <p className="painel__dica">A árvore é sempre feita das pastas do vault.</p>}
       </fieldset>
       <fieldset>
         <legend>Mostrar</legend>
@@ -40,7 +61,7 @@ export function PainelAjustes() {
             checked={ajustes.nomesOrbitas}
             onChange={(e) => mudarAjustes({ nomesOrbitas: e.target.checked })}
           />
-          Nomes das órbitas
+          {ajustes.vista === "arvore" ? "Nomes das pastas nos galhos" : "Nomes das órbitas"}
         </label>
         <label>
           <input
@@ -73,7 +94,7 @@ export function PainelAjustes() {
           </label>
         ))}
       </fieldset>
-      <p className="painel__dica">Segure uma nota com o mouse para movê-la; ao soltar, ela volta.</p>
+      <p className="painel__dica">Segure uma nota com o mouse para movê-la; ao soltar, ela volta. Arraste o fundo para passear e use a roda do mouse, + ou − para o zoom.</p>
     </div>
   );
 }

@@ -54,7 +54,7 @@ export function useEntradaAutomatica(): EntradaAutomatica {
     if (!ligada) return;
     const relogio = window.setInterval(() => {
       // Uma consulta perdida não vira aviso: a próxima vem em 5 s.
-      requisitar(ROTA).then(receber, () => undefined);
+      requisitar(ROTA, { silenciosa: true }).then(receber, () => undefined);
     }, INTERVALO_MS);
     return () => window.clearInterval(relogio);
   }, [ligada, receber]);

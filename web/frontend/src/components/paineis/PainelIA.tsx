@@ -64,7 +64,11 @@ export function PainelIA() {
           <Icone nome="conectar-ia" size={18} /> Conectar com IA
         </h2>
         <p className="painel__dica">Um clique registra o Prometeu na IA. O arquivo de configuração dela ganha uma cópia de segurança antes.</p>
-        {integracoes === "carregando" && <p role="status">Procurando as IAs deste computador…</p>}
+        {integracoes === "carregando" && (
+          <p role="status" className="situacao">
+            <Icone nome="carregando" size={18} className="girar" /> Procurando as IAs deste computador…
+          </p>
+        )}
         {integracoes === "erro" && (
           <p role="alert" className="aviso-erro">
             Não foi possível ver as IAs instaladas.

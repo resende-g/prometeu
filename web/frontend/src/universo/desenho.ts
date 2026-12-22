@@ -1,6 +1,7 @@
 // Desenho do Universo num canvas 2D. Só pinta: a geometria vem de cena.ts.
 
 import { COR_TIPO } from "../grafo/modelo";
+import type { Arvore } from "./arvore";
 import {
   type Cena,
   type Geometria,
@@ -67,6 +68,8 @@ export interface Quadro {
   deslocamentos?: ReadonlyMap<string, { dx: number; dy: number }>;
   /** Notas escondidas pelo painel Grafo (tipos ocultos). */
   ocultas?: ReadonlySet<string>;
+  /** Zoom da câmera: as estrelas crescem menos que o espaço entre elas. */
+  zoom?: number;
 }
 
 // Poeira dos anéis: grãos decorativos (não são notas) que dão corpo de galáxia às órbitas.
@@ -188,7 +191,7 @@ function pintarEstrela(
   const perto = 0.72 + 0.28 * ((p.z + 1) / 2);
   const emFoco = id === q.ativo || id === q.selecionado;
   const apagada = q.destaque.size > 0 && !q.destaque.has(id) && !emFoco;
-  const raio = (0.8 + e.brilho * 2.4) * perto * (emFoco ? 1.6 : 1);
+  const raio = (0.8 + e.brilho * 2.4) * perto * (emFoco ? 1.6 : 1) * Math.pow(Math.max(1, q.zoom ?? 1), 0.4);
   const alfa = (apagada ? 0.18 : 0.55 + 0.45 * perto) * (q.ativo !== null && !emFoco ? 0.75 : 1);
   if ((e.brilho > 0.45 || emFoco) && !apagada) {
     const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, raio * 5);
@@ -238,10 +241,20 @@ function pintarFeixes(
 
 const MAX_ROTULOS_VIZINHOS = 12;
 
+interface Caixa {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+const colidem = (a: Caixa, b: Caixa) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
 function pintarRotulos(
   ctx: CanvasRenderingContext2D,
   q: Quadro,
   posicoes: ReadonlyMap<string, Projecao>,
+  jaOcupados: readonly Caixa[] = [],
 ): void {
   ctx.lineJoin = "round";
   ctx.font = "11px system-ui, -apple-system, 'Segoe UI', sans-serif";
@@ -260,16 +273,14 @@ function pintarRotulos(
   );
   const peso = (id: string) => (q.destaque.has(id) ? 0 : vizinhosAtivos.has(id) ? 1 : 2);
   candidatos.sort((a, b) => peso(a[0]) - peso(b[0]) || b[1].z - a[1].z);
-  const ocupados: { x: number; y: number; w: number; h: number }[] = [];
+  const ocupados: Caixa[] = [...jaOcupados];
+  const { width, height } = ctx.canvas;
   for (const [id, p] of candidatos) {
     const e = q.cena.porId.get(id);
-    if (e === undefined) continue;
+    if (e === undefined || p.x < -40 || p.y < -20 || p.x > width || p.y > height) continue;
     const texto = e.titulo.length > 42 ? `${e.titulo.slice(0, 41)}…` : e.titulo;
     const caixa = { x: p.x + 6, y: p.y - 7, w: ctx.measureText(texto).width + 4, h: 13 };
-    const colide = ocupados.some(
-      (o) => caixa.x < o.x + o.w && o.x < caixa.x + caixa.w && caixa.y < o.y + o.h && o.y < caixa.y + caixa.h,
-    );
-    if (colide) continue;
+    if (ocupados.some((o) => colidem(o, caixa))) continue;
     ocupados.push(caixa);
     // Contorno escuro: o nome continua legível quando passa na frente dos anéis acesos.
     ctx.strokeStyle = rgba(GRAFITE, 0.8);
@@ -349,5 +360,127 @@ export function pintarQuadroNeural(
   for (const [id, p] of [...posicoes].sort((a, b) => a[1].z - b[1].z)) pintarEstrela(ctx, q, id, p);
   pintarFeixes(ctx, q, posicoes);
   pintarRotulos(ctx, q, posicoes);
+  return posicoes;
+}
+
+// --- vista Árvore -------------------------------------------------------------------------------
+
+export interface QuadroArvore extends Quadro {
+  arvore: Arvore;
+}
+
+const MAX_NOMES_DE_GALHO = 16;
+
+/** A lâmina da folha, na cor do tipo da nota, atrás do ponto que marca a nota. */
+function pintarFolha(ctx: CanvasRenderingContext2D, q: Quadro, id: string, p: Projecao): void {
+  const e = q.cena.porId.get(id);
+  if (e === undefined) return;
+  const perto = (p.z + 1) / 2;
+  const apagada = q.destaque.size > 0 && !q.destaque.has(id);
+  const comprida = (3.4 + e.brilho * 4) * (0.7 + 0.5 * perto) * Math.pow(Math.max(1, q.zoom ?? 1), 0.6);
+  const angulo = ((hash32(id) & 0xff) / 0xff) * Math.PI;
+  ctx.globalAlpha = (apagada ? 0.08 : 0.26 + 0.3 * perto) * (q.ativo !== null && q.ativo !== id ? 0.7 : 1);
+  ctx.fillStyle = COR_TIPO[e.tipo];
+  ctx.beginPath();
+  ctx.ellipse(p.x, p.y, comprida, comprida * 0.42, angulo, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+/** Tronco e galhos em carvão com o contorno em osso, poeira de casca, folhas e folhas caídas. */
+export function pintarQuadroArvore(
+  ctx: CanvasRenderingContext2D,
+  largura: number,
+  altura: number,
+  q: QuadroArvore,
+): Map<string, Projecao> {
+  const { g, arvore } = q;
+  const ver = (p: Ponto3) => projetarNeural(p, q.tempo, g);
+  ctx.clearRect(0, 0, largura, altura);
+  ctx.fillStyle = NOITE;
+  ctx.fillRect(0, 0, largura, altura);
+  const halo = ctx.createRadialGradient(g.cx, g.cy - g.raio * 0.2, 0, g.cx, g.cy - g.raio * 0.2, g.raio * 1.5);
+  halo.addColorStop(0, rgba(FUMACA, 0.5));
+  halo.addColorStop(1, rgba(FUMACA, 0));
+  ctx.fillStyle = halo;
+  ctx.fillRect(0, 0, largura, altura);
+
+  // Primeiro o contorno de tudo, depois a madeira: nas forquilhas os galhos se fundem.
+  const linhas = [...arvore.raizes, ...arvore.galhos.map((x) => x.pontos)].map((pontos) => {
+    const vistos = pontos.map((p) => ({ ...ver(p), l: Math.max(0.7, p.grossura * 2 * g.raio) }));
+    return { vistos, z: vistos.reduce((s, p) => s + p.z, 0) / vistos.length };
+  });
+  linhas.sort((a, b) => a.z - b.z);
+  ctx.lineCap = "round";
+  for (const madeira of [false, true]) {
+    for (const { vistos, z } of linhas) {
+      const perto = (z + 1) / 2;
+      const folga = madeira ? 0 : 1.6;
+      ctx.strokeStyle = `rgb(${misturar(GRAFITE, OSSO, madeira ? 0.07 + 0.09 * perto : 0.3 + 0.25 * perto)})`;
+      for (let i = 1; i < vistos.length; i++) {
+        const a = vistos[i - 1]!;
+        const b = vistos[i]!;
+        ctx.lineWidth = (a.l + b.l) / 2 + folga;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+    }
+  }
+  for (const grao of arvore.poeira) {
+    const p = ver(grao);
+    const perto = (p.z + 1) / 2;
+    ctx.fillStyle = rgba(OSSO, grao.alfa * (0.2 + 0.6 * perto));
+    const lado = 0.8 + 0.8 * perto;
+    ctx.fillRect(p.x - lado / 2, p.y - lado / 2, lado, lado);
+  }
+
+  const posicoes = new Map<string, Projecao>();
+  for (const e of q.cena.estrelas) {
+    const ponto = arvore.folhas.get(e.id);
+    if (ponto === undefined || q.ocultas?.has(e.id)) continue;
+    posicoes.set(e.id, deslocar(q, e.id, ver(ponto)));
+  }
+  ctx.strokeStyle = rgba(OSSO, arvore.ramos.length > 1500 ? 0.07 : 0.2);
+  ctx.lineWidth = 0.8;
+  ctx.beginPath();
+  for (const ramo of arvore.ramos) {
+    const folha = posicoes.get(ramo.id);
+    if (folha === undefined) continue;
+    const de = ver(ramo.de);
+    ctx.moveTo(de.x, de.y);
+    ctx.lineTo(folha.x, folha.y);
+  }
+  ctx.stroke();
+  for (const [id, p] of [...posicoes].sort((a, b) => a[1].z - b[1].z)) {
+    pintarFolha(ctx, q, id, p);
+    pintarEstrela(ctx, q, id, p);
+  }
+  pintarFeixes(ctx, q, posicoes);
+
+  const ocupados: Caixa[] = [];
+  if (q.nomesOrbitas) {
+    ctx.font = "italic 13px 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.lineJoin = "round";
+    const nomeados = arvore.galhos
+      .filter((x) => x.nivel > 0)
+      .sort((a, b) => a.nivel - b.nivel || b.notas - a.notas)
+      .slice(0, Math.round(MAX_NOMES_DE_GALHO * Math.max(1, q.zoom ?? 1)));
+    for (const galho of nomeados) {
+      const p = ver(galho.pontos[Math.floor(galho.pontos.length * 0.55)]!);
+      const largo = ctx.measureText(galho.nome).width + 8;
+      const caixa = { x: p.x - largo / 2, y: p.y - 18, w: largo, h: 16 };
+      if (ocupados.some((o) => colidem(o, caixa))) continue;
+      ocupados.push(caixa);
+      ctx.strokeStyle = rgba(GRAFITE, 0.85);
+      ctx.lineWidth = 4;
+      ctx.strokeText(galho.nome, p.x, p.y - 6);
+      ctx.fillStyle = rgba(CENTELHA, 0.5 + 0.45 * ((p.z + 1) / 2));
+      ctx.fillText(galho.nome, p.x, p.y - 6);
+    }
+  }
+  pintarRotulos(ctx, q, posicoes, ocupados);
   return posicoes;
 }

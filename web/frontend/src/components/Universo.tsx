@@ -1,7 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { MapaVault, RespostaGrafo } from "../grafo/tipos";
 import { ROTULO_TIPO } from "../grafo/modelo";
+import { geometriaArvore, montarArvore } from "../universo/arvore";
 import {
+  CAMERA_INICIAL,
+  PASSO_ZOOM,
+  ZOOM_MAXIMO,
+  ZOOM_MINIMO,
+  type Camera,
+  aplicarCamera,
+  aproximar,
+  cameraParada,
+  mover,
+  zoomEm,
+} from "../universo/camera";
+import {
+  type Geometria,
   type Projecao,
   buscarEstrelas,
   estrelaEm,
@@ -9,10 +23,12 @@ import {
   maisLigadas,
   montarCena,
 } from "../universo/cena";
-import { pintarFundo, pintarQuadro, pintarQuadroNeural } from "../universo/desenho";
-import { useAjustes } from "../universo/estado";
+import { pintarFundo, pintarQuadro, pintarQuadroArvore, pintarQuadroNeural } from "../universo/desenho";
+import { useAjustes, type Vista } from "../universo/estado";
 import { avancarMolas, type Deslocamento } from "../universo/mola";
 import { gerarCerebro, geometriaNeural, posicoesNeurais } from "../universo/neural";
+import { BotaoCriar, type TipoNovo } from "./BotaoCriar";
+import { ControlesZoom } from "./ControlesZoom";
 import { Icone } from "./Icone";
 import { LeitorNota, type NotaLida } from "./LeitorNota";
 
@@ -21,6 +37,15 @@ const PASSO_PASSEIO_MS = 6000;
 /** Abaixo disto, soltar o mouse conta como clique (seleciona); acima, foi um arrasto. */
 const LIMIAR_ARRASTO_PX = 4;
 const POEIRA_DO_CEREBRO = gerarCerebro();
+/** Quanto da distância até o alvo do zoom se percorre por segundo (amortecimento exponencial). */
+const PRESSA_DO_ZOOM = 12;
+const PASTA_DAS_NOTAS = "prometeu/notas";
+const NOME_DA_VISTA: Record<Vista, string> = { universo: "Céu", neural: "Cérebro", arvore: "Árvore" };
+
+/** Quantas notas ganham nome fixo: de perto cabem mais. */
+function rotulosPara(zoom: number): number {
+  return zoom >= 3 ? 240 : zoom >= 1.7 ? 60 : ROTULOS_FIXOS;
+}
 
 function movimentoReduzido(): boolean {
   return typeof window.matchMedia === "function" &&
@@ -40,6 +65,12 @@ interface Props {
   aoVivo: boolean;
   lerNota?: (id: string) => Promise<NotaLida>;
   obterContexto?: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null;
+  /** O lápis embaixo do busto; sem ele, a tela é só de leitura. */
+  aoCriar?: (tipo: TipoNovo) => void;
+  /** Abre no editor uma nota escrita no Prometeu, pelo caminho. */
+  aoEditar?: (caminho: string) => void;
+  /** Outra folha (o editor) cobre o cosmos: ele para de desenhar e de ouvir o teclado. */
+  coberto?: boolean;
 }
 
 function formatarHora(d: Date): string {
@@ -50,7 +81,16 @@ function plural(n: number, um: string, varios: string): string {
   return `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
 }
 
-export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = contextoPadrao }: Props) {
+export function Universo({
+  dados,
+  mapa,
+  aoVivo,
+  lerNota,
+  obterContexto = contextoPadrao,
+  aoCriar,
+  aoEditar,
+  coberto: cobertoPorFora = false,
+}: Props) {
   const ajustes = useAjustes();
   const [busca, setBusca] = useState("");
   const [hover, setHover] = useState<string | null>(null);
@@ -60,7 +100,19 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
   const [lendo, setLendo] = useState<string | null>(null);
   const [hora, setHora] = useState(() => formatarHora(new Date()));
 
-  const cena = useMemo(() => montarCena(dados, ajustes.agrupamento), [dados, ajustes.agrupamento]);
+  const naArvore = ajustes.vista === "arvore";
+  const agrupamento = naArvore ? "pasta" : ajustes.agrupamento;
+  const cena = useMemo(() => montarCena(dados, agrupamento), [dados, agrupamento]);
+  const arvore = useMemo(() => montarArvore(dados), [dados]);
+  // Zoom: o alvo mora no estado (botões e textos) e o laço de desenho desliza até ele.
+  const [alvoCamera, setAlvoCamera] = useState<Camera>(CAMERA_INICIAL);
+  const [vistaDaCamera, setVistaDaCamera] = useState(ajustes.vista);
+  if (vistaDaCamera !== ajustes.vista) {
+    setVistaDaCamera(ajustes.vista);
+    setAlvoCamera(CAMERA_INICIAL);
+  }
+  const camera = useRef<Camera>(CAMERA_INICIAL);
+  const quantosRotulos = rotulosPara(alvoCamera.zoom);
   const achadas = useMemo(() => buscarEstrelas(cena, busca), [cena, busca]);
   const neurais = useMemo(() => posicoesNeurais(cena), [cena]);
   const ocultas = useMemo(() => {
@@ -68,8 +120,8 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
     return new Set(cena.estrelas.filter((e) => tipos.has(e.tipo)).map((e) => e.id));
   }, [cena, ajustes.tiposOcultos]);
   const rotulos = useMemo(
-    () => new Set(ajustes.nomesEstrelas ? maisLigadas(cena, ROTULOS_FIXOS).map((e) => e.id) : []),
-    [cena, ajustes.nomesEstrelas],
+    () => new Set(ajustes.nomesEstrelas ? maisLigadas(cena, quantosRotulos).map((e) => e.id) : []),
+    [cena, ajustes.nomesEstrelas, quantosRotulos],
   );
   const roteiro = useMemo(() => {
     const doMapa = (mapa?.documentos ?? []).map((d) => d.id).filter((id) => cena.porId.has(id));
@@ -86,12 +138,13 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
   const molas = useRef(new Map<string, Deslocamento>());
   const segurada = useRef<{ id: string; inicioX: number; inicioY: number; base: Projecao; moveu: boolean } | null>(null);
   const destaque = useMemo(() => new Set(achadas.map((e) => e.id)), [achadas]);
-  const coberto = lendo !== null;
-  const quadro = useRef({ ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto });
+  const passeando = useRef<{ x: number; y: number; moveu: boolean } | null>(null);
+  const coberto = lendo !== null || cobertoPorFora;
+  const quadro = useRef({ ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto, alvoCamera });
   // O laço de desenho lê o estado mais recente por ref, sem recriar o requestAnimationFrame.
   useEffect(() => {
-    quadro.current = { ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto };
-  }, [ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto]);
+    quadro.current = { ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto, alvoCamera };
+  }, [ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto, alvoCamera]);
 
   const tocar = useCallback(() => {
     ultimoToque.current = Date.now();
@@ -116,22 +169,55 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
     return () => window.clearInterval(t);
   }, []);
 
-  // "/" leva à busca, Esc limpa o foco.
+  /** Aproxima ou afasta em volta de um ponto da tela; sem ponto, em volta do centro. */
+  const darZoom = useCallback((fator: number, ponto?: { x: number; y: number }) => {
+    const caixa = canvas.current?.getBoundingClientRect();
+    const largura = caixa?.width || 1;
+    const altura = caixa?.height || 1;
+    setAlvoCamera((c) => zoomEm(c, fator, ponto?.x ?? largura / 2, ponto?.y ?? altura / 2, largura, altura));
+  }, []);
+
+  // Roda do mouse: o React registra `wheel` como passivo, e aqui a página não pode rolar junto.
   useEffect(() => {
+    const alvo = canvas.current;
+    if (alvo === null) return;
+    const rodar = (e: WheelEvent) => {
+      e.preventDefault();
+      const caixa = alvo.getBoundingClientRect();
+      const passo = e.deltaMode === 0 ? e.deltaY / 100 : e.deltaY / 3;
+      darZoom(Math.pow(1.2, -Math.max(-2, Math.min(2, passo))), {
+        x: e.clientX - caixa.left,
+        y: e.clientY - caixa.top,
+      });
+    };
+    alvo.addEventListener("wheel", rodar, { passive: false });
+    return () => alvo.removeEventListener("wheel", rodar);
+  }, [darZoom]);
+
+  // "/" leva à busca, Esc limpa o foco, + − e 0 cuidam do zoom.
+  useEffect(() => {
+    if (coberto) return;
     const aoTeclar = (e: globalThis.KeyboardEvent) => {
       const alvo = e.target as HTMLElement | null;
-      const digitando = alvo !== null && /^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName);
+      const digitando = alvo !== null && (/^(INPUT|TEXTAREA|SELECT)$/.test(alvo.tagName) || alvo.isContentEditable);
+      const atalho = !digitando && !e.ctrlKey && !e.metaKey && !e.altKey;
       if (e.key === "/" && !digitando) {
         e.preventDefault();
         busca$.current?.focus();
       } else if (e.key === "Escape") {
         setBusca("");
         selecionar(null);
+      } else if (atalho && (e.key === "+" || e.key === "=")) {
+        darZoom(PASSO_ZOOM);
+      } else if (atalho && (e.key === "-" || e.key === "_")) {
+        darZoom(1 / PASSO_ZOOM);
+      } else if (atalho && e.key === "0") {
+        setAlvoCamera(CAMERA_INICIAL);
       }
     };
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
-  }, [selecionar]);
+  }, [selecionar, darZoom, coberto]);
 
   // Passeio quando ninguém mexe: percorre os documentos centrais do mapa.
   useEffect(() => {
@@ -193,6 +279,9 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
       if (q.ajustes.girar && !reduzido && segurada.current === null) tempo += dt;
       antes = agora;
       avancarMolas(molas.current, segurada.current?.id ?? null, dt);
+      const jaChega = reduzido || passeando.current !== null;
+      camera.current = aproximar(camera.current, q.alvoCamera, jaChega ? 1 : 1 - Math.exp(-dt * PRESSA_DO_ZOOM));
+      const ver = (g: Geometria) => aplicarCamera(g, camera.current, largura, altura);
       const comum = {
         cena,
         tempo,
@@ -203,16 +292,19 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
         nomesOrbitas: q.ajustes.nomesOrbitas,
         deslocamentos: molas.current,
         ocultas: q.ocultas,
+        zoom: camera.current.zoom,
       };
       posicoes.current =
         q.ajustes.vista === "neural"
           ? pintarQuadroNeural(ctx, largura, altura, {
               ...comum,
-              g: geometriaNeural(largura, altura),
+              g: ver(geometriaNeural(largura, altura)),
               poeira: POEIRA_DO_CEREBRO,
               neurais,
             })
-          : pintarQuadro(ctx, fundo, largura, altura, { ...comum, g: geometria(largura, altura) });
+          : q.ajustes.vista === "arvore"
+            ? pintarQuadroArvore(ctx, largura, altura, { ...comum, g: ver(geometriaArvore(largura, altura)), arvore })
+            : pintarQuadro(ctx, fundo, largura, altura, { ...comum, g: ver(geometria(largura, altura)) });
       const p = q.ativo === null ? undefined : posicoes.current.get(q.ativo);
       if (cartao.current !== null) {
         cartao.current.style.transform =
@@ -230,7 +322,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
       cancelAnimationFrame(quadroId);
       observador?.disconnect();
     };
-  }, [cena, neurais, obterContexto]);
+  }, [cena, neurais, arvore, obterContexto]);
 
   const ponto = (e: { clientX: number; clientY: number }) => {
     const caixa = canvas.current?.getBoundingClientRect();
@@ -242,6 +334,14 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
   const sel = selecionado === null ? undefined : cena.porId.get(selecionado);
   const vizinhosSel = selecionado === null ? [] : (cena.vizinhos.get(selecionado) ?? []);
   const vazio = dados.nos.length === 0;
+  const grupos = naArvore
+    ? plural(arvore.galhos.length - 1, "galho", "galhos")
+    : plural(cena.orbitas.length, "órbita", "órbitas");
+  const noInicio = cameraParada(alvoCamera);
+  const caminhoEditavel =
+    sel?.tipo === "documento" && sel.pasta !== null && `${sel.pasta}/`.startsWith(`${PASTA_DAS_NOTAS}/`)
+      ? `${sel.pasta}/${sel.titulo}.md`
+      : null;
 
   const aoTeclarBusca = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === "Enter" && achadas[0] !== undefined) {
@@ -255,13 +355,18 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
         ref={canvas}
         className="universo__ceu"
         role="img"
-        aria-label={`${ajustes.vista === "neural" ? "Cérebro" : "Céu"} de conhecimento: ${plural(dados.nos.length, "estrela", "estrelas")} em ${plural(cena.orbitas.length, "órbita", "órbitas")}. Use a busca ou a lista de órbitas para navegar.`}
+        aria-label={`${NOME_DA_VISTA[ajustes.vista]} de conhecimento: ${naArvore ? plural(dados.nos.length, "folha", "folhas") : plural(dados.nos.length, "estrela", "estrelas")} em ${grupos}. Use a busca ou a lista de ${naArvore ? "galhos" : "órbitas"} para navegar.`}
         style={{ cursor: arrastando ? "grabbing" : hover === null ? "default" : "grab" }}
         onPointerDown={(e) => {
           tocar();
           const id = ponto(e);
           const base = id === null ? undefined : posicoes.current.get(id);
-          if (id === null || base === undefined) return;
+          if (id === null || base === undefined) {
+            // Fundo: arrastar passeia pelo cosmos; soltar no lugar conta como clique.
+            passeando.current = { x: e.clientX, y: e.clientY, moveu: false };
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            return;
+          }
           const atual = molas.current.get(id) ?? { dx: 0, dy: 0, vx: 0, vy: 0 };
           segurada.current = {
             id,
@@ -290,6 +395,17 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
             });
             return;
           }
+          const p = passeando.current;
+          if (p !== null) {
+            const dx = e.clientX - p.x;
+            const dy = e.clientY - p.y;
+            if (!p.moveu && Math.hypot(dx, dy) <= LIMIAR_ARRASTO_PX) return;
+            passeando.current = { x: e.clientX, y: e.clientY, moveu: true };
+            setArrastando(true);
+            const { width, height } = e.currentTarget.getBoundingClientRect();
+            setAlvoCamera((c) => mover(c, dx, dy, width || 1, height || 1));
+            return;
+          }
           const id = ponto(e);
           if (id !== hover) setHover(id);
         }}
@@ -298,6 +414,9 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
           segurada.current = null;
           setArrastando(false);
           e.currentTarget.releasePointerCapture?.(e.pointerId);
+          const passeou = passeando.current?.moveu === true;
+          passeando.current = null;
+          if (passeou) return;
           if (s === null) selecionar(ponto(e));
           else if (!s.moveu) selecionar(s.id);
           // arrastou: ao soltar, a mola leva a nota de volta (avancarMolas, a cada quadro)
@@ -307,15 +426,18 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
 
       {/* O painel da nota abre neste canto: com ele aberto, o busto sai. */}
       {sel === undefined && (
-        <img className="universo__busto" src="./icone-192.png" alt="" width={40} height={40} />
+        <>
+          <img className="universo__busto" src="./icone-192.png" alt="" width={40} height={40} />
+          {aoCriar !== undefined && <BotaoCriar aoCriar={aoCriar} />}
+        </>
       )}
 
-      <div className={`universo__nucleo${ajustes.vista === "neural" ? " universo__nucleo--neural" : ""}`}>
+      <div className={`universo__nucleo${ajustes.vista === "universo" ? "" : " universo__nucleo--neural"}${noInicio ? "" : " universo__nucleo--longe"}`}>
         <h1 id="t-universo">Prometeu</h1>
         <p>
           {vazio
             ? "Nenhuma estrela ainda"
-            : `${plural(dados.total_nos, "nota", "notas")} em ${plural(cena.orbitas.length, "órbita", "órbitas")}`}
+            : `${plural(dados.total_nos, "nota", "notas")} em ${grupos}`}
         </p>
       </div>
 
@@ -365,7 +487,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
             <span>
               {ROTULO_TIPO[emFoco.tipo]}, {plural((cena.vizinhos.get(emFoco.id) ?? []).length, "ligação", "ligações")}
             </span>
-            <span>Órbita: {cena.orbitas[emFoco.orbita]?.nome}</span>
+            <span>{naArvore ? "Pasta" : "Órbita"}: {cena.orbitas[emFoco.orbita]?.nome}</span>
           </>
         )}
       </div>
@@ -381,8 +503,12 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
           <dl>
             <dt>Tipo</dt>
             <dd>{ROTULO_TIPO[sel.tipo]}</dd>
-            <dt>Órbita</dt>
-            <dd>{cena.orbitas[sel.orbita]?.nome}</dd>
+            {!naArvore && (
+              <>
+                <dt>Órbita</dt>
+                <dd>{cena.orbitas[sel.orbita]?.nome}</dd>
+              </>
+            )}
             {sel.pasta !== null && (
               <>
                 <dt>Pasta</dt>
@@ -390,11 +516,18 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
               </>
             )}
           </dl>
-          {lerNota !== undefined && (
-            <button type="button" onClick={() => setLendo(sel.id)}>
-              Ler nota
-            </button>
-          )}
+          <div className="universo__acoes">
+            {lerNota !== undefined && (
+              <button type="button" onClick={() => setLendo(sel.id)}>
+                Ler nota
+              </button>
+            )}
+            {aoEditar !== undefined && caminhoEditavel !== null && (
+              <button type="button" onClick={() => aoEditar(caminhoEditavel)}>
+                <Icone nome="lapis" size={16} /> Editar
+              </button>
+            )}
+          </div>
           {vizinhosSel.length > 0 && (
             <>
               <h3>{plural(vizinhosSel.length, "ligação", "ligações")}</h3>
@@ -420,18 +553,36 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
           ligacoesDe={ligacoesDe}
           aoTrocar={selecionar}
           aoFechar={() => setLendo(null)}
+          aoEditar={
+            aoEditar === undefined
+              ? undefined
+              : (caminho) => {
+                  setLendo(null);
+                  aoEditar(caminho);
+                }
+          }
         />
       )}
 
+      <ControlesZoom
+        zoom={alvoCamera.zoom}
+        noMaximo={alvoCamera.zoom >= ZOOM_MAXIMO}
+        noMinimo={alvoCamera.zoom <= ZOOM_MINIMO}
+        mudou={!noInicio}
+        aoAproximar={() => darZoom(PASSO_ZOOM)}
+        aoAfastar={() => darZoom(1 / PASSO_ZOOM)}
+        aoVoltar={() => setAlvoCamera(CAMERA_INICIAL)}
+      />
+
       <footer className="universo__rodape">
-        <ul className="universo__orbitas" aria-label="Órbitas">
+        <ul className="universo__orbitas" aria-label={naArvore ? "Galhos" : "Órbitas"}>
           {cena.orbitas.map((o) => (
             <li key={o.chave}>
               {o.nome} <span>{o.estrelas.toLocaleString("pt-BR")}</span>
             </li>
           ))}
         </ul>
-        <p className="universo__lema">Cada nota, uma estrela. Cada ligação, um feixe.</p>
+        <p className="universo__lema">{naArvore ? "Cada pasta, um galho. Cada nota, uma folha." : "Cada nota, uma estrela. Cada ligação, um feixe."}</p>
         {dados.truncado && (
           <p role="status" className="universo__parcial">
             <Icone nome="erro" /> Mostrando as {dados.nos.length.toLocaleString("pt-BR")} notas mais ligadas de{" "}

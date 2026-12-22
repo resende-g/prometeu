@@ -6,6 +6,7 @@ export interface ConfigServidor {
   watch: boolean;
   limite_upload_bytes: number;
   versao: string;
+  pode_trocar_vault?: boolean;
 }
 
 interface Props {

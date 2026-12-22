@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GRAFO_EXEMPLO } from "../grafo/exemplo";
@@ -119,5 +119,60 @@ describe("Universo", () => {
   it("resultado parcial é dito, não escondido", () => {
     render(<Universo dados={{ ...GRAFO_EXEMPLO, truncado: true, total_nos: 5000 }} aoVivo={false} />);
     expect(screen.getByText(/Mostrando as 12 notas mais ligadas de/)).toBeInTheDocument();
+  });
+
+  it("+ e − dão zoom nas três vistas, o número volta ao começo e trocar de vista também", async () => {
+    const usuario = userEvent.setup();
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
+    const zoom = screen.getByRole("group", { name: "Zoom" });
+    const valor = () => within(zoom).getByText(/%$/).textContent;
+    await usuario.click(within(zoom).getByRole("button", { name: "Aproximar" }));
+    expect(valor()).toBe("135%");
+    await usuario.click(within(zoom).getByRole("button", { name: /Voltar ao tamanho inicial/ }));
+    expect(valor()).toBe("100%");
+    await usuario.click(within(zoom).getByRole("button", { name: "Afastar" }));
+    expect(valor()).toBe("74%");
+    act(() => mudarAjustes({ vista: "neural" }));
+    expect(valor()).toBe("100%");
+    await usuario.keyboard("++");
+    expect(valor()).toBe("182%");
+    await usuario.keyboard("0");
+    expect(valor()).toBe("100%");
+    for (let i = 0; i < 12; i++) await usuario.keyboard("-");
+    expect(valor()).toBe("50%");
+    expect(within(zoom).getByRole("button", { name: "Afastar" })).toBeDisabled();
+    // Na busca, os sinais são texto.
+    await usuario.type(screen.getByRole("searchbox"), "+");
+    expect(valor()).toBe("50%");
+  });
+
+  it("na árvore, pastas são galhos e notas são folhas", () => {
+    mudarAjustes({ vista: "arvore" });
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
+    expect(screen.getByRole("img", { name: /^Árvore de conhecimento: 12 folhas em \d+ galhos?/ })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Galhos" })).toBeInTheDocument();
+    expect(screen.getByText("Cada pasta, um galho. Cada nota, uma folha.")).toBeInTheDocument();
+  });
+
+  it("o lápis fica embaixo do busto; Editar só aparece em nota escrita no Prometeu", async () => {
+    const usuario = userEvent.setup();
+    const aoCriar = vi.fn();
+    const aoEditar = vi.fn();
+    const [primeiro, ...resto] = GRAFO_EXEMPLO.nos;
+    const dados = {
+      ...GRAFO_EXEMPLO,
+      nos: [{ ...primeiro!, tipo: "documento" as const, titulo: "Minha nota", pasta: "prometeu/notas/Ideias" }, ...resto],
+    };
+    const { container } = render(<Universo dados={dados} aoVivo={false} aoCriar={aoCriar} aoEditar={aoEditar} />);
+    expect(container.querySelector(".universo__busto")!.nextElementSibling).toHaveClass("criar");
+    await usuario.click(screen.getByRole("button", { name: "Criar nota" }));
+    await usuario.click(screen.getByRole("menuitem", { name: /Canvas/ }));
+    expect(aoCriar).toHaveBeenCalledWith("canvas");
+    await usuario.type(screen.getByRole("searchbox"), "Minha nota{Enter}");
+    await usuario.click(screen.getByRole("button", { name: "Editar" }));
+    expect(aoEditar).toHaveBeenCalledWith("prometeu/notas/Ideias/Minha nota.md");
+    await usuario.clear(screen.getByRole("searchbox"));
+    await usuario.type(screen.getByRole("searchbox"), "Código de Processo Civil{Enter}");
+    expect(screen.queryByRole("button", { name: "Editar" })).toBeNull();
   });
 });

@@ -28,6 +28,8 @@ interface Props {
   /** Outra nota foi aberta de dentro do leitor. */
   aoTrocar: (id: string) => void;
   aoFechar: () => void;
+  /** Só as notas escritas no Prometeu (`prometeu/notas/`) se editam aqui. */
+  aoEditar?: (caminho: string) => void;
 }
 
 interface Passo {
@@ -57,7 +59,7 @@ function Sumario({ titulos, ir }: { titulos: TituloDaNota[]; ir: (id: string) =>
 }
 
 /** Leitor em tela cheia: a nota inteira, com sumário, links entre notas e volta. */
-export function LeitorNota({ id, lerNota, ligacoesDe, aoTrocar, aoFechar }: Props) {
+export function LeitorNota({ id, lerNota, ligacoesDe, aoTrocar, aoFechar, aoEditar }: Props) {
   const [trilha, setTrilha] = useState<{ passos: Passo[]; atual: number }>({ passos: [{ id }], atual: 0 });
   const passo = trilha.passos[trilha.atual]!;
   const [lida, setLida] = useState<{ passo: Passo; nota: NotaLida | null } | null>(null);
@@ -204,6 +206,11 @@ export function LeitorNota({ id, lerNota, ligacoesDe, aoTrocar, aoFechar }: Prop
             </Fragment>
           ))}
         </p>
+        {aoEditar !== undefined && nota?.caminho?.startsWith("prometeu/notas/") && (
+          <button type="button" aria-label="Editar esta nota" title="Editar" onClick={() => aoEditar(nota.caminho!)}>
+            <Icone nome="lapis" size={20} />
+          </button>
+        )}
         <button type="button" aria-label="Fechar o leitor" onClick={aoFechar}>
           <Icone nome="fechar" size={20} />
         </button>
@@ -211,7 +218,7 @@ export function LeitorNota({ id, lerNota, ligacoesDe, aoTrocar, aoFechar }: Prop
       <div ref={folha} className="leitor__folha" tabIndex={0} role="document" onClick={aoClicar}>
         {pronta === null && (
           <p role="status" className="leitor__espera">
-            Abrindo a nota…
+            <Icone nome="carregando" size={18} className="girar" /> Abrindo a nota…
           </p>
         )}
         {pronta !== null && nota === null && (

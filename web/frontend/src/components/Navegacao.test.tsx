@@ -53,11 +53,13 @@ describe("Dock e painéis", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("um ícone só alterna universo e cérebro", async () => {
+  it("um ícone só passa por universo, cérebro e árvore", async () => {
     const usuario = userEvent.setup();
     render(<Navegacao atual="inicio" />);
     await usuario.click(screen.getByRole("button", { name: "Ver como cérebro" }));
     expect(obterAjustes().vista).toBe("neural");
+    await usuario.click(screen.getByRole("button", { name: "Ver como árvore" }));
+    expect(obterAjustes().vista).toBe("arvore");
     await usuario.click(screen.getByRole("button", { name: "Ver como universo" }));
     expect(obterAjustes().vista).toBe("universo");
   });

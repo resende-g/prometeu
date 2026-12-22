@@ -31,7 +31,13 @@ export function SecaoEntrada({ entrada }: { entrada: EntradaAutomatica }) {
       {estado?.ligada && (
         <div className="envio">
           <p role="status" className="envio__resumo">
-            {estado.processando ? `Lendo ${estado.processando}…` : "Esperando arquivos novos."}
+            {estado.processando ? (
+              <>
+                <Icone nome="carregando" size={16} className="girar" /> Lendo {estado.processando}…
+              </>
+            ) : (
+              "Esperando arquivos novos."
+            )}
           </p>
           {(estado.recentes.length > 0 || estado.falhas.length > 0) && (
             <ul className="envio__lista" aria-label="Arquivos da pasta de entrada" tabIndex={0}>

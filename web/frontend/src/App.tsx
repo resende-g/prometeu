@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { ErroApi, capturarToken, requisitar } from "./api/cliente";
+import { IndicadorAtividade } from "./components/IndicadorAtividade";
 import { Navegacao } from "./components/Navegacao";
 import type { NotaLida } from "./components/LeitorNota";
 import type { MapaVault, RespostaGrafo } from "./grafo/tipos";
 import { mensagemDeErro, useApi } from "./hooks/useApi";
 import { useEntradaAutomatica } from "./hooks/useEntradaAutomatica";
 import { motivoDaFalha, useFilaEnvio, type ResultadoEnvio } from "./hooks/useFilaEnvio";
+import type { AlvoEditor } from "./editor/FolhaEditor";
+import { Icone } from "./components/Icone";
 import { useRota } from "./hooks/useRota";
 import { ConectarIA } from "./pages/ConectarIA";
 import { Configuracoes, type ConfigServidor } from "./pages/Configuracoes";
@@ -17,6 +20,10 @@ import { Upload } from "./pages/Upload";
 import { navegar } from "./rotas";
 import { EVENTO_ATUALIZAR, avisarNotaNova } from "./universo/estado";
 
+// O editor traz o ProseMirror e o desenho: só é baixado quando o lápis é usado.
+const FolhaEditor = lazy(() => import("./editor/FolhaEditor"));
+/** O índice passa a cada 2 s: o cosmos busca de novo quando a nota já deve estar lá. */
+const ESPERAS_DO_INDICE_MS = [1500, 4500];
 const LIMITE_PADRAO_BYTES = 50 * 1024 * 1024;
 // Um pouco além do prazo do servidor (150 s): se a página desistisse antes, o próximo arquivo da
 // fila encontraria a ingestão ainda ocupada.
@@ -49,13 +56,42 @@ function PaginaInicio({ aoVivo }: { aoVivo: boolean }) {
   }, []);
   const grafo = useApi<RespostaGrafo>("/api/grafo", negar, versao);
   const mapa = useApi<MapaVault>("/api/mapa", negar, versao);
+  const [alvo, setAlvo] = useState<AlvoEditor | null>(null);
+  const salvou = useRef(false);
+  const fechar = useCallback(() => {
+    setAlvo(null);
+    if (!salvou.current) return;
+    salvou.current = false;
+    for (const espera of ESPERAS_DO_INDICE_MS) window.setTimeout(avisarNotaNova, espera);
+  }, []);
+  const anotar = useCallback(() => {
+    salvou.current = true;
+  }, []);
   return (
-    <Inicio
-      estado={grafo}
-      mapa={mapa.tipo === "pronto" ? mapa.dados : null}
-      aoVivo={aoVivo}
-      lerNota={lerNota}
-    />
+    <>
+      <Inicio
+        estado={grafo}
+        mapa={mapa.tipo === "pronto" ? mapa.dados : null}
+        aoVivo={aoVivo}
+        lerNota={lerNota}
+        aoCriar={(formato) => setAlvo({ tipo: "nova", formato })}
+        aoEditar={(caminho) => setAlvo({ tipo: "existente", caminho })}
+        coberto={alvo !== null}
+      />
+      {alvo !== null && (
+        <Suspense
+          fallback={
+            <div className="ed">
+              <p role="status" className="ed-espera">
+                <Icone nome="carregando" size={20} className="girar" /> Abrindo o editor…
+              </p>
+            </div>
+          }
+        >
+          <FolhaEditor alvo={alvo} aoFechar={fechar} aoSalvar={anotar} />
+        </Suspense>
+      )}
+    </>
   );
 }
 
@@ -66,7 +102,7 @@ function PaginaConhecimento() {
 
 async function acompanhar(id: string): Promise<ResultadoEnvio> {
   for (let i = 0; i < PRAZO_INGESTAO_S; i++) {
-    const e = (await requisitar(`/api/ingestoes/${encodeURIComponent(id)}`)) as {
+    const e = (await requisitar(`/api/ingestoes/${encodeURIComponent(id)}`, { silenciosa: true })) as {
       estado: string;
       codigo?: string;
     };
@@ -138,13 +174,24 @@ export default function App() {
     }
   };
 
+  const enviando = fila.itens.find((i) => i.estado.tipo === "enviando")?.nome ?? entrada.estado?.processando;
+
   return (
     <>
+      <IndicadorAtividade tarefa={enviando ? `Lendo ${enviando}…` : null} />
       <Navegacao
         atual={rota}
         fila={fila}
         entrada={entrada}
-        servidor={config.tipo === "pronto" ? { vault: config.dados.vault, versao: config.dados.versao } : null}
+        servidor={
+          config.tipo === "pronto"
+            ? {
+                vault: config.dados.vault,
+                versao: config.dados.versao,
+                podeTrocarVault: config.dados.pode_trocar_vault,
+              }
+            : null
+        }
         reduzirTransparencia={reduzir}
         aoAlternarTransparencia={alternar}
       />
