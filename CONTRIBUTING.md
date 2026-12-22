@@ -12,8 +12,14 @@ O domínio não importa parser/CLI/exporter. Mudanças nos contratos exigem reco
 todos os consumidores; não criar um segundo modelo nem dependência sem análise.
 Contribuições intencionais ao código original seguem Apache-2.0 (LICENSE).
 
-Nenhuma publicação ou push faz parte da execução local atual. A matriz de CI não
-é evidência de execução remota bem-sucedida.
+## Issues e pull requests
+
+Para relatar um erro ou sugerir uma melhoria, abra uma issue com o modelo
+correspondente. Issues e pull requests são públicos: não anexe documentos reais e
+leia [SECURITY.md](SECURITY.md) antes de escrever sobre uma falha de segurança.
+
+Envie a mudança por pull request para a `main`. O CI do GitHub roda em cada PR; só
+o run concluído com sucesso vale como evidência, não a matriz em si.
 
 ## Estado dos gates
 
