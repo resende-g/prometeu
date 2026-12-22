@@ -34,6 +34,16 @@ e sem instalar Python à parte.
 A janela usa o WebView2 (o motor do Edge), que já vem no Windows 10 e 11. Desinstalar pelo
 "Adicionar ou remover programas" remove o aplicativo; a configuração e o vault ficam.
 
+## Atualizar
+
+Em **Configurações → Atualizações**, "Procurar atualizações" consulta o GitHub. Se houver versão
+nova, **Atualizar agora** baixa o instalador, confere o SHA-256, fecha o Prometeu, instala por cima
+e o abre de novo. O vault e a configuração não mudam. Os clientes de IA que estiverem usando o MCP
+do Prometeu perdem a conexão durante a troca: reabra-os depois. O botão existe a partir da 0.3.3.
+
+O arquivo baixado fica em `%LOCALAPPDATA%\Prometeu\atualizacao`, com o log do instalador ao lado, e
+é apagado na atualização seguinte.
+
 ## Como é montado
 
 `montar.ps1` (no Windows, com Python 3.13, Node 22 e Inno Setup 6):
@@ -46,6 +56,9 @@ A janela usa o WebView2 (o motor do Edge), que já vem no Windows 10 e 11. Desin
    wheel;
 5. confere que o Python embutido importa o aplicativo e roda `prometeu --help`;
 6. compila `prometeu.iss` com o Inno Setup.
+
+No CI, `testar_atualizacao.ps1` instala o resultado, atualiza por cima com o aplicativo aberto e
+confere que ele volta sozinho.
 
 O Python é completo (não o "embeddable"), então a leitura de documentos continua isolada num
 processo separado, como na linha de comando. O ícone é `apps/desktop/src-tauri/icons/icon.ico`,

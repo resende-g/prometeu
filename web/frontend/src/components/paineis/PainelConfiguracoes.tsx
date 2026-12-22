@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { requisitar } from "../../api/cliente";
+import { acionar, requisitar } from "../../api/cliente";
 import { mensagemDeErro } from "../../hooks/useApi";
 import { Termos } from "../../pages/Termos";
 import { Icone } from "../Icone";
+import { SecaoAtualizacoes } from "./SecaoAtualizacoes";
+import { Situacao, type Acao } from "./Situacao";
 
 export interface InfoServidor {
   vault: string;
@@ -23,30 +25,6 @@ interface Integracoes {
   skills: { disponiveis: string[]; agentes: { id: string; nome: string }[] };
 }
 
-interface Atualizacao {
-  atual: string;
-  ultima: string | null;
-  ha_nova: boolean;
-  url: string;
-}
-
-type Acao = { tipo: "ocioso" } | { tipo: "trabalhando" } | { tipo: "ok"; texto: string } | { tipo: "erro"; texto: string };
-
-const POST = { metodo: "POST" as const, corpo: "", cabecalhos: { "Content-Type": "text/plain" } };
-
-function Situacao({ acao }: { acao: Acao }) {
-  if (acao.tipo === "trabalhando") return <span role="status">Um instante…</span>;
-  if (acao.tipo === "ok") return <span role="status">{acao.texto}</span>;
-  if (acao.tipo === "erro") {
-    return (
-      <span role="alert" className="aviso-erro">
-        {acao.texto}
-      </span>
-    );
-  }
-  return null;
-}
-
 /** Painel do botão Configurações: IAs em um clique, atualizações, aparência, sobre e termos. */
 export function PainelConfiguracoes({
   servidor,
@@ -60,8 +38,6 @@ export function PainelConfiguracoes({
   const [integracoes, setIntegracoes] = useState<Integracoes | "carregando" | "erro">("carregando");
   const [acoes, setAcoes] = useState<Record<string, Acao>>({});
   const [skills, setSkills] = useState<Acao>({ tipo: "ocioso" });
-  const [atualizacao, setAtualizacao] = useState<Acao>({ tipo: "ocioso" });
-  const [linkNova, setLinkNova] = useState<string | null>(null);
   const termos = useRef<HTMLDialogElement>(null);
 
   const carregar = useCallback(() => {
@@ -73,7 +49,7 @@ export function PainelConfiguracoes({
 
   const conectar = (c: Cliente) => {
     setAcoes((a) => ({ ...a, [c.id]: { tipo: "trabalhando" } }));
-    requisitar(`/api/integracoes/${encodeURIComponent(c.id)}`, POST)
+    acionar(`/api/integracoes/${encodeURIComponent(c.id)}`)
       .then(() => {
         setAcoes((a) => ({ ...a, [c.id]: { tipo: "ok", texto: `${c.nome} conectado. Reabra-o para usar o Prometeu.` } }));
         carregar();
@@ -83,7 +59,7 @@ export function PainelConfiguracoes({
 
   const instalarSkills = () => {
     setSkills({ tipo: "trabalhando" });
-    requisitar("/api/integracoes/skills", POST)
+    acionar("/api/integracoes/skills")
       .then((d) => {
         const lista = (d as { instaladas: { estado: string }[] }).instaladas;
         const novas = lista.filter((i) => i.estado !== "mantida").length;
@@ -93,24 +69,6 @@ export function PainelConfiguracoes({
         });
       })
       .catch((e: unknown) => setSkills({ tipo: "erro", texto: mensagemDeErro(e) }));
-  };
-
-  const procurar = () => {
-    setAtualizacao({ tipo: "trabalhando" });
-    setLinkNova(null);
-    requisitar("/api/atualizacoes", POST)
-      .then((d) => {
-        const a = d as Atualizacao;
-        if (a.ha_nova && a.ultima) {
-          setLinkNova(a.url);
-          setAtualizacao({ tipo: "ok", texto: `Há uma versão nova: ${a.ultima} (você tem a ${a.atual}).` });
-        } else if (a.ultima === null) {
-          setAtualizacao({ tipo: "ok", texto: "Ainda não há versão publicada para baixar." });
-        } else {
-          setAtualizacao({ tipo: "ok", texto: `Você está na versão mais nova (${a.atual}).` });
-        }
-      })
-      .catch((e: unknown) => setAtualizacao({ tipo: "erro", texto: mensagemDeErro(e) }));
   };
 
   const agentes = integracoes !== "carregando" && integracoes !== "erro" ? integracoes.skills.agentes : [];
@@ -172,26 +130,7 @@ export function PainelConfiguracoes({
         )}
       </section>
 
-      <section aria-labelledby="cfg-atualizacoes">
-        <h2 id="cfg-atualizacoes">
-          <Icone nome="atualizar" size={18} /> Atualizações
-        </h2>
-        <p className="painel__dica">
-          Procurar atualizações consulta a lista de versões no GitHub, pela internet. É a única vez que o Prometeu usa a rede, e
-          nenhum dado seu é enviado.
-        </p>
-        <div className="painel__linha">
-          <button type="button" className="painel__acao" onClick={procurar} disabled={atualizacao.tipo === "trabalhando"}>
-            Procurar atualizações
-          </button>
-          <Situacao acao={atualizacao} />
-        </div>
-        {linkNova && (
-          <a href={linkNova} target="_blank" rel="noopener noreferrer">
-            Baixar a versão nova
-          </a>
-        )}
-      </section>
+      <SecaoAtualizacoes />
 
       <section aria-labelledby="cfg-aparencia">
         <h2 id="cfg-aparencia">Aparência</h2>

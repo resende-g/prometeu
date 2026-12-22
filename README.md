@@ -103,7 +103,7 @@ prometeu --help
 
 ### Aplicativo para Windows
 
-O jeito mais simples de usar no Windows é o instalador `Prometeu-Setup-<versão>.exe`, anexado à [release mais recente](https://github.com/resende-g/prometeu/releases) a partir da 0.3.3, com o SHA-256 em `SHA256SUMS.txt`. Ele instala o Prometeu só para o seu usuário, com o ícone no Menu Iniciar, um Python próprio e a interface numa janela, sem terminal. Na primeira vez, pede a pasta do vault. Detalhes em [apps/windows/README.md](apps/windows/README.md).
+O jeito mais simples de usar no Windows é o instalador `Prometeu-Setup-<versão>.exe`, anexado à [release mais recente](https://github.com/resende-g/prometeu/releases) a partir da 0.3.3, com o SHA-256 em `SHA256SUMS.txt`. Ele instala o Prometeu só para o seu usuário, com o ícone no Menu Iniciar, um Python próprio e a interface numa janela, sem terminal. Na primeira vez, pede a pasta do vault. As versões seguintes chegam por **Configurações → Procurar atualizações → Atualizar agora**, sem baixar instalador à mão. Detalhes em [apps/windows/README.md](apps/windows/README.md).
 
 ### Ingerir documentos no vault
 
@@ -245,7 +245,7 @@ prometeu integrar --instalar-skills
 - **Universo**: troca a vista para **Neural**, em que as notas desenham um cérebro de pontos (cada órbita num lobo), e ajusta o céu (agrupamento, nomes, giro, passeio).
 - **Grafo**: escolhe os tipos de nota que aparecem e abre o grafo detalhado.
 - **Enviar** (o ícone em brasa): solte ali um PDF, EPUB ou DOCX; ele vira nota e aparece no cosmos.
-- **Configurações**: **Conectar com IA** em um clique (Claude Code, Claude Desktop, Codex, Hermes), instalar as skills, **Procurar atualizações** (a única consulta à internet, só quando você clica), aparência, sobre e termos.
+- **Configurações**: **Conectar com IA** em um clique (Claude Code, Claude Desktop, Codex, Hermes), instalar as skills, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.
 
 `/` leva à busca; clique numa estrela para ver as ligações e ler a nota; segure uma estrela com o mouse para movê-la e, ao soltar, ela volta. Design em [docs/design/universo.md](docs/design/universo.md).
 

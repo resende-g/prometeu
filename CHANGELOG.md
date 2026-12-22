@@ -8,12 +8,14 @@ A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.
 
 ### Adicionado
 - Envio de vários PDF, EPUB e DOCX de uma vez, no painel e na página de envio, com o andamento de cada arquivo. Os documentos são lidos um por vez; se um falha, os outros continuam. Fechar o painel não interrompe a fila (recarregar a página, sim).
-- Workflow `release`, só à mão e só pela `main`: confere a versão e as notas, roda os testes, monta o instalador do Windows e publica a tag, as notas, o `Prometeu-Setup-<versão>.exe` e o `SHA256SUMS.txt`. Com isso, "Procurar atualizações" passa a levar a uma página com o instalador para baixar.
+- **Atualizar agora** (Configurações → Atualizações), no aplicativo do Windows: com um clique, baixa o instalador da release oficial no GitHub, confere o SHA-256, fecha o Prometeu, instala por cima e o abre de novo. Nada é baixado sem o clique, e o vault e as configurações não mudam. Quem tem a 0.3.1 ainda instala a 0.3.3 à mão; daí em diante, o botão basta. A atualização por cima é testada numa máquina Windows do CI, em toda montagem do instalador.
+- Workflow `release`, só à mão e só pela `main`: confere a versão e as notas, roda os testes, monta o instalador do Windows e publica a tag, as notas, o `Prometeu-Setup-<versão>.exe` e o `SHA256SUMS.txt`. Com isso, "Procurar atualizações" acha o instalador.
 
 ### Alterado
 - Ícone do aplicativo novo, fornecido pelo Gabriel: perfil com cabelo em dreads e fumaça vermelha, sobre fundo preto. Vale para o instalador e a janela do Windows, a interface web e o desktop.
 - A falha de leitura no envio diz o motivo (PDF digitalizado, com senha, EPUB com DRM) ou, nos casos raros, o código; e a página espera a ingestão até depois do prazo do servidor (160 s; antes desistia aos 120 s, com o servidor ainda ocupado).
 - CI: um run por mudança em vez de dois (`push` só na `main`; as branches, pelo PR), e três jobs de macOS por run em vez de cinco (Python 3.11, 3.13 e o desktop). O macOS deixa de testar o Python 3.12; o job `mcp` separado sai do macOS porque o `check` já roda os mesmos testes.
+- O instalador remove os pacotes Python da versão anterior antes de copiar os novos, para não sobrar arquivo antigo.
 - `actions/upload-artifact` fixada por SHA, a mesma versão que já rodava.
 - `README.md`, `STATUS.md`, `ROADMAP.md` e `ARCHITECTURE.md` atualizados com os gates G a J na `main`.
 

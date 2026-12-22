@@ -1,10 +1,11 @@
-"""Procurar atualizações (gate J, J10): a única consulta à internet do Prometeu, e só num clique.
+"""Procurar atualizações (gate J, J10): consulta à internet só num clique.
 
 O núcleo continua sem rede: nada aqui roda sozinho. O botão "Procurar atualizações" das
 Configurações chama ``POST /api/atualizacoes``, que faz **uma** requisição HTTPS para a API
 pública do GitHub (``api.github.com``) e lê as versões publicadas do Prometeu. Não vai nenhum
 dado do vault, do computador ou do usuário: só o pedido da lista de versões, com um
-``User-Agent`` genérico. Resposta com teto de bytes e prazo curto.
+``User-Agent`` genérico. Resposta com teto de bytes e prazo curto. A outra ida à internet é baixar
+a versão nova, também só no clique (``atualizar.py``).
 """
 
 import json
@@ -17,11 +18,20 @@ from typing import Any, Final
 
 import prometeu
 
-__all__ = ["AtualizacaoIndisponivel", "Resultado", "URL_VERSOES", "procurar"]
+__all__ = [
+    "REPOSITORIO",
+    "SOMAS",
+    "URL_VERSOES",
+    "AtualizacaoIndisponivel",
+    "Resultado",
+    "nome_do_instalador",
+    "procurar",
+]
 
 REPOSITORIO: Final = "resende-g/prometeu"
 URL_VERSOES: Final = f"https://api.github.com/repos/{REPOSITORIO}/releases?per_page=20"
 PAGINA_VERSOES: Final = f"https://github.com/{REPOSITORIO}/releases"
+SOMAS: Final = "SHA256SUMS.txt"
 _PRAZO_S: Final = 8.0
 _MAX_BYTES: Final = 1024 * 1024
 _VERSAO: Final = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
@@ -40,6 +50,12 @@ class Resultado:
     ha_nova: bool
     url: str
     publicada_em: str | None
+    instalador: bool = False
+    """A release traz o instalador do Windows e o SHA-256 dele."""
+
+
+def nome_do_instalador(versao: str) -> str:
+    return f"Prometeu-Setup-{versao}.exe"
 
 
 def _numeros(texto: str) -> tuple[int, int, int] | None:
@@ -85,14 +101,22 @@ def procurar(*, atual: str = prometeu.__version__, buscar: Buscar = _buscar_padr
     if not estaveis:
         return Resultado(atual, None, False, PAGINA_VERSOES, None)
     numeros, item = max(estaveis, key=lambda par: par[0])
+    ultima = ".".join(map(str, numeros))
+    anexos = item.get("assets")
+    nomes = {
+        a.get("name")
+        for a in (anexos if isinstance(anexos, list) else [])
+        if isinstance(a, dict) and a.get("state", "uploaded") == "uploaded"
+    }
     url = item.get("html_url")
     publicada = item.get("published_at")
     return Resultado(
         atual=atual,
-        ultima=".".join(map(str, numeros)),
+        ultima=ultima,
         ha_nova=meu is not None and numeros > meu,
         url=url
         if isinstance(url, str) and url.startswith("https://github.com/")
         else PAGINA_VERSOES,
         publicada_em=publicada if isinstance(publicada, str) else None,
+        instalador={nome_do_instalador(ultima), SOMAS} <= nomes,
     )

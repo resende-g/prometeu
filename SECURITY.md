@@ -119,8 +119,19 @@ clique** na interface web local (que já exige token e confere `Host` e `Origin`
   requisição HTTPS à API pública do GitHub (`api.github.com/repos/resende-g/prometeu/releases`),
   com `User-Agent` genérico, prazo de 8 s e teto de 1 MiB. Não envia nada do vault nem do
   computador; o link devolvido só é usado se for de `https://github.com/`.
+- **Atualizar agora** (`POST /api/atualizacoes/instalar`, `application/atualizar.py`): só existe no
+  aplicativo instalado pelo instalador do Windows; em qualquer outro modo a rota responde 409.
+  O pedido não leva versão nem endereço: a versão vem de uma consulta nova à lista de releases e
+  os endereços são montados no código, no repositório do Prometeu. Redirecionamento só em HTTPS e
+  só para `github.com` e `*.githubusercontent.com`; teto de 400 MiB. O instalador só é aberto se o
+  SHA-256 bater com o `SHA256SUMS.txt` da mesma release; senão é apagado. O Prometeu espera a
+  leitura de documento em andamento na interface e então fecha; o instalador encerra os outros
+  processos que usam a instalação (o MCP de um cliente de IA, um comando no terminal).
+  **Limite:** o instalador não tem assinatura digital, e o arquivo e o SHA-256 vêm do mesmo lugar.
+  A conferência pega download corrompido ou trocado no caminho, não uma release publicada por
+  quem controlasse a conta do GitHub do mantenedor (que deve usar verificação em duas etapas).
 
-Fora desses dois cliques, `convert`, `ingest`, `index`, `mcp serve` e `graph serve` continuam
+Fora desses três cliques, `convert`, `ingest`, `index`, `mcp serve` e `graph serve` continuam
 sem rede e sem escrever fora do vault.
 
 ## Ingestão (PDF, EPUB, DOCX) e vault

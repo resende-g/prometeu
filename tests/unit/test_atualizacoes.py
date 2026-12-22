@@ -70,3 +70,18 @@ def test_nenhuma_rede_ao_importar_nem_ao_abrir_o_servidor() -> None:
     import importlib
 
     importlib.reload(at)
+
+
+@pytest.mark.parametrize(
+    "anexos, tem",
+    [
+        (["Prometeu-Setup-0.4.0.exe", "SHA256SUMS.txt"], True),
+        (["Prometeu-Setup-0.4.0.exe"], False),  # sem o SHA-256 não há como conferir
+        (["Prometeu-Setup-0.3.9.exe", "SHA256SUMS.txt"], False),
+        ([], False),
+    ],
+)
+def test_diz_se_a_release_traz_o_instalador_e_o_sha256(anexos: list[str], tem: bool) -> None:
+    release = {"tag_name": "v0.4.0", "assets": [{"name": n} for n in anexos]}
+    assert at.procurar(atual="0.3.3", buscar=_resposta(release)).instalador is tem
+    assert at.procurar(atual="0.3.3", buscar=_resposta({"tag_name": "v0.4.0"})).instalador is False
