@@ -40,7 +40,7 @@
 .universo__nucleo {
   position: absolute;
   left: 50%;
-  top: calc(54% + 5.6vw);
+  top: calc(54% + 7.6vw);
   transform: translateX(-50%);
   text-align: center;
   pointer-events: none;
@@ -363,7 +363,7 @@
     display: none;
   }
   .universo__nucleo {
-    top: calc(54% + 9vw);
+    top: calc(54% + 11vw);
   }
 }
 

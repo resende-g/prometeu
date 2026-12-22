@@ -9,6 +9,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ### Alterado
 - Interface web em vidro escuro, com uma dock de ícones no lugar da barra preta: no topo no computador, embaixo no celular; o nome de cada ícone aparece ao passar o mouse. Um ícone só alterna Universo e Cérebro; o filtro de tipos, os ajustes do céu, o grafo detalhado e Conectar com IA ganham ícone próprio. O céu ocupa a tela inteira.
+- O centro do cosmos vira uma esfera de Dyson de anéis em movimento: a estrela brilha pelos vãos, que mudam enquanto os anéis se abrem e se encaixam de novo. Fica parada com "Girar" desligado ou movimento reduzido.
 - O logotipo e "Conhecimento local" saem do topo da interface web; o ícone do aplicativo fica no instalador e no favicon.
 - O cosmos também se atualiza 6 s depois de uma nota nova, para alcançar o índice da observação do vault; antes, só na hora em que o envio terminava.
 - O envio pela página espera a vez quando já há uma ingestão em andamento, em vez de falhar.

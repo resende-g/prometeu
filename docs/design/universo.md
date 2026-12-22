@@ -36,7 +36,7 @@ Inspirado na referência, sem copiá-la:
 | Referência | Universo |
 |---|---|
 | Nebulosa roxa | Fumaça e brasa na paleta do Prometeu (`--ceu-fumaca`, `--ceu-brasa`) |
-| Globo aramado no centro | Brasa dentro de uma esfera armilar (instrumento de navegação: o mapa) |
+| Globo aramado no centro | Estrela dentro de uma esfera de Dyson de anéis (`universo/dyson.ts`): quinze anéis de placas que giram, abrem e voltam a se encaixar; no começo era uma esfera armilar |
 | Anéis de estrelas | Órbitas por tipo de nota ou por pasta do vault, com poeira decorativa |
 | Linhas brancas ao passar o mouse | Feixes de fogo do nó em foco para cada vizinho |
 | "Every note a node. Every link a line." | "Cada nota, uma estrela. Cada ligação, um feixe." |

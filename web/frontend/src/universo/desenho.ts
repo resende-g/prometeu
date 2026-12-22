@@ -11,6 +11,7 @@ import {
   projetar,
   velocidade,
 } from "./cena";
+import { placasEm } from "./dyson";
 import { type Ponto3, projetarNeural } from "./neural";
 
 // Os mesmos valores de tokens.css (--bg, --bg-elevated, --ceu-*): o canvas não lê variáveis CSS.
@@ -109,39 +110,69 @@ function pintarOrbitas(ctx: CanvasRenderingContext2D, q: Quadro): void {
   }
 }
 
-/** Núcleo: uma brasa dentro de uma esfera armilar (os anéis de navegação do céu). */
+const RAIO_NUCLEO = 0.15;
+
+const misturar = (a: readonly number[], b: readonly number[], t: number) =>
+  a.map((v, i) => Math.round(v + ((b[i] ?? 0) - v) * t)).join(",");
+
+/** Núcleo: a estrela dentro de uma esfera de Dyson de anéis (universo/dyson.ts). */
 function pintarNucleo(ctx: CanvasRenderingContext2D, q: Quadro): void {
-  const { g, tempo } = q;
-  const r = g.raio * 0.105;
-  const brilho = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, r * 2.4);
-  brilho.addColorStop(0, rgba(CENTELHA, 0.95));
-  brilho.addColorStop(0.12, rgba(CENTELHA, 0.55));
-  brilho.addColorStop(0.35, rgba(BRASA, 0.22));
-  brilho.addColorStop(1, rgba(BRASA, 0));
-  ctx.globalCompositeOperation = "lighter";
-  ctx.fillStyle = brilho;
-  ctx.beginPath();
-  ctx.arc(g.cx, g.cy, r * 2.4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalCompositeOperation = "source-over";
-  ctx.lineWidth = 0.9;
-  // Meridianos: três anéis que giram devagar em volta do eixo.
-  for (let k = 0; k < 3; k++) {
-    const fase = tempo * 0.012 + (k * Math.PI) / 3;
-    ctx.strokeStyle = rgba(OSSO, 0.38);
+  const { g } = q;
+  const r = g.raio * RAIO_NUCLEO;
+  const disco = (raio: number, paradas: readonly [number, string][]) => {
+    const luz = ctx.createRadialGradient(g.cx, g.cy, 0, g.cx, g.cy, raio);
+    for (const [onde, cor] of paradas) luz.addColorStop(onde, cor);
+    ctx.fillStyle = luz;
     ctx.beginPath();
-    ctx.ellipse(g.cx, g.cy, r * Math.abs(Math.cos(fase)) + 0.5, r, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.arc(g.cx, g.cy, raio, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  const placas = placasEm(q.tempo, g.inclinacao);
+  const contorno = (cantos: (typeof placas)[number]["cantos"]) => {
+    ctx.beginPath();
+    for (const c of cantos) ctx.lineTo(g.cx + r * c.x, g.cy + r * c.y);
+    ctx.closePath();
+  };
+
+  ctx.globalCompositeOperation = "lighter";
+  disco(r * 1.7, [
+    [0, rgba(CENTELHA, 0.2)],
+    [0.5, rgba(BRASA, 0.09)],
+    [1, rgba(BRASA, 0)],
+  ]);
+  ctx.globalCompositeOperation = "source-over";
+
+  // Atrás da estrela vê-se a face de dentro, acesa; perto da borda da esfera a luz pega de raspão.
+  for (const p of placas) {
+    if (p.z >= 0) continue;
+    contorno(p.cantos);
+    const luz = -p.z;
+    ctx.fillStyle = `rgba(${misturar(CENTELHA, OSSO, 0.45 + 0.5 * luz)},${(0.2 + 0.8 * luz) * (0.78 + 0.22 * p.tom)})`;
+    ctx.fill();
   }
-  // Equador e eclíptica: o plano das órbitas e um anel inclinado sobre ele.
-  ctx.strokeStyle = rgba(OSSO, 0.6);
-  ctx.beginPath();
-  ctx.ellipse(g.cx, g.cy, r, r * g.inclinacao, 0, 0, Math.PI * 2);
-  ctx.stroke();
-  ctx.strokeStyle = rgba(CENTELHA, 0.55);
-  ctx.beginPath();
-  ctx.ellipse(g.cx, g.cy, r * 1.16, r * 0.3, -0.4, 0, Math.PI * 2);
-  ctx.stroke();
+
+  ctx.globalCompositeOperation = "lighter";
+  disco(r * 0.9, [
+    [0, rgba(OSSO, 0.85)],
+    [0.16, rgba(CENTELHA, 0.42)],
+    [0.4, rgba(CENTELHA, 0.1)],
+    [0.7, rgba(CENTELHA, 0.025)],
+    [1, rgba(CENTELHA, 0)],
+  ]);
+  ctx.globalCompositeOperation = "source-over";
+  disco(r * 0.17, [
+    [0, "#ffffff"],
+    [0.55, "#ffffff"],
+    [1, rgba(OSSO, 0)],
+  ]);
+
+  // Na frente vê-se a face de fora: silhueta contra a luz, só com um resto de brilho na borda.
+  for (const p of placas) {
+    if (p.z < 0) continue;
+    contorno(p.cantos);
+    ctx.fillStyle = `rgb(${misturar(GRAFITE, CENTELHA, 0.02 + 0.05 * p.tom + 0.14 * (1 - p.z) ** 2)})`;
+    ctx.fill();
+  }
 }
 
 function pintarEstrela(
@@ -210,6 +241,7 @@ function pintarRotulos(
   q: Quadro,
   posicoes: ReadonlyMap<string, Projecao>,
 ): void {
+  ctx.lineJoin = "round";
   ctx.font = "11px system-ui, -apple-system, 'Segoe UI', sans-serif";
   ctx.textAlign = "left";
   // Vizinhos do foco: só os mais ligados ganham nome, para o feixe não virar um borrão de texto.
@@ -237,6 +269,10 @@ function pintarRotulos(
     );
     if (colide) continue;
     ocupados.push(caixa);
+    // Contorno escuro: o nome continua legível quando passa na frente dos anéis acesos.
+    ctx.strokeStyle = rgba(GRAFITE, 0.8);
+    ctx.lineWidth = 3;
+    ctx.strokeText(texto, p.x + 7, p.y + 3.5);
     ctx.fillStyle = rgba(OSSO, q.destaque.has(id) ? 0.95 : 0.66);
     ctx.fillText(texto, p.x + 7, p.y + 3.5);
   }
@@ -264,16 +300,13 @@ export function pintarQuadro(
     if (q.ocultas?.has(e.id)) continue;
     posicoes.set(e.id, deslocar(q, e.id, projetar(e, q.tempo, q.g)));
   }
+  // Um anel pode passar na frente de uma nota: a que estiver sobre a esfera é pintada por cima.
+  const naFrente = (p: Projecao) =>
+    p.z >= 0 || Math.hypot(p.x - q.g.cx, p.y - q.g.cy) < q.g.raio * RAIO_NUCLEO;
   const ordem = [...posicoes].sort((a, b) => a[1].z - b[1].z);
-  let nucleo = false;
-  for (const [id, p] of ordem) {
-    if (!nucleo && p.z >= 0) {
-      pintarNucleo(ctx, q);
-      nucleo = true;
-    }
-    pintarEstrela(ctx, q, id, p);
-  }
-  if (!nucleo) pintarNucleo(ctx, q);
+  for (const [id, p] of ordem) if (!naFrente(p)) pintarEstrela(ctx, q, id, p);
+  pintarNucleo(ctx, q);
+  for (const [id, p] of ordem) if (naFrente(p)) pintarEstrela(ctx, q, id, p);
   pintarFeixes(ctx, q, posicoes);
   pintarRotulos(ctx, q, posicoes);
   return posicoes;
