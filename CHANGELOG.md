@@ -11,6 +11,7 @@ A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.
 - Workflow `release`, só à mão e só pela `main`: confere a versão e as notas, roda os testes, monta o instalador do Windows e publica a tag, as notas, o `Prometeu-Setup-<versão>.exe` e o `SHA256SUMS.txt`. Com isso, "Procurar atualizações" passa a levar a uma página com o instalador para baixar.
 
 ### Alterado
+- Ícone do aplicativo novo, fornecido pelo Gabriel: perfil com cabelo em dreads e fumaça vermelha, sobre fundo preto. Vale para o instalador e a janela do Windows, a interface web e o desktop.
 - A falha de leitura no envio diz o motivo (PDF digitalizado, com senha, EPUB com DRM) ou, nos casos raros, o código; e a página espera a ingestão até depois do prazo do servidor (160 s; antes desistia aos 120 s, com o servidor ainda ocupado).
 - CI: um run por mudança em vez de dois (`push` só na `main`; as branches, pelo PR), e três jobs de macOS por run em vez de cinco (Python 3.11, 3.13 e o desktop). O macOS deixa de testar o Python 3.12; o job `mcp` separado sai do macOS porque o `check` já roda os mesmos testes.
 - `actions/upload-artifact` fixada por SHA, a mesma versão que já rodava.

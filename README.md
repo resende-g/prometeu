@@ -314,7 +314,7 @@ A identidade visual parte de uma arte-mestra fornecida pelo mantenedor ([`docs/b
 
 Os ativos são gerados por dois scripts, de forma determinística e sem rede: [`gerar_ativos_raster.py`](docs/brand/gerar_ativos_raster.py) recorta da arte a capa, o retrato, o logotipo e o ícone do desktop (Pillow, que já vem com o pdfplumber), e [`gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py) desenha o diagrama da arquitetura e a marca (só biblioteca padrão). As animações param com `prefers-reduced-motion`. Para gerar de novo, na raiz:
 
-O ícone do aplicativo é um recorte da mesma arte, fornecido pelo autor ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)); os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
+O ícone do aplicativo é outra imagem fornecida pelo autor, um perfil de cabelo em dreads com fumaça vermelha sobre fundo preto ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)); os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
 
 
 ```sh

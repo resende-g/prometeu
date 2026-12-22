@@ -18,14 +18,20 @@ RAIZ = Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "docs" / "brand" / "assets" / "icone-fonte.webp"
 WEB = RAIZ / "web" / "frontend" / "public"
 DESKTOP = RAIZ / "apps" / "desktop" / "src-tauri" / "icons"
+FUNDO = (0, 0, 0, 255)  # tinta, #000000
+TOPO = 68  # px da fonte acima da cabeça que ficam de fora
 
 
 def quadrado(imagem: Image.Image) -> Image.Image:
-    """Recorte quadrado do lado menor, centrado na horizontal e colado no topo (as chamas)."""
-    largura, altura = imagem.size
-    lado = min(largura, altura)
-    esquerda = (largura - lado) // 2
-    return imagem.crop((esquerda, 0, esquerda + lado, lado)).convert("RGBA")
+    """Quadrado da largura inteira (nenhuma ponta do cabelo cortada), sobre fundo preto.
+
+    A fonte é transparente e escura: sem fundo, ela some na barra de tarefas escura.
+    """
+    lado = imagem.width
+    recorte = imagem.convert("RGBA").crop((0, TOPO, lado, TOPO + lado))
+    base = Image.new("RGBA", recorte.size, FUNDO)
+    base.alpha_composite(recorte)
+    return base
 
 
 def salvar(base: Image.Image, destino: Path, lado: int) -> None:
