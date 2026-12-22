@@ -240,13 +240,16 @@ prometeu integrar --instalar-skills
 
 ### Universo: o céu do seu conhecimento
 
-`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. Os botões do cabeçalho abrem painéis por cima do cosmos, sem trocar de tela:
+`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. A dock, no topo no computador e embaixo no celular, tem só ícones; passe o mouse para ver o nome:
 
-- **Universo**: troca a vista para **Neural**, em que as notas desenham um cérebro de pontos (cada órbita num lobo), e ajusta o céu (agrupamento, nomes, giro, passeio).
-- **Grafo**: escolhe os tipos de nota que aparecem e abre o grafo detalhado.
+- **Ver como cérebro / Ver como universo**: alterna as duas vistas do cosmos. No cérebro, cada órbita ocupa um lobo.
+- **Ajustes do céu**: agrupamento, nomes, giro e passeio.
+- **Filtrar notas**: os tipos de nota que aparecem no cosmos.
+- **Grafo detalhado**: abre o grafo em outra tela.
 - **Enviar** (o ícone em brasa): solte ali um ou vários PDF, EPUB ou DOCX; cada um vira nota e aparece no cosmos.
 - **Pasta de entrada** (em Configurações, desligada por padrão): com a opção ligada e o Prometeu aberto, todo documento novo que você puser em `prometeu/_entrada/` vira nota sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
-- **Configurações**: **Conectar com IA** em um clique (Claude Code, Claude Desktop, Codex, Hermes), instalar as skills, **Procurar atualizações** (a única consulta à internet, só quando você clica), aparência, sobre e termos.
+- **Conectar com IA**: um clique registra o Prometeu no Claude Code, Claude Desktop, Codex ou Hermes; instala também as skills.
+- **Configurações**: pasta de entrada, **Procurar atualizações** (a única consulta à internet, só quando você clica), aparência, sobre e termos.
 
 `/` leva à busca; clique numa estrela para ver as ligações e ler a nota; segure uma estrela com o mouse para movê-la e, ao soltar, ela volta. Design em [docs/design/universo.md](docs/design/universo.md).
 

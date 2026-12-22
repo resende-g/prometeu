@@ -10,7 +10,6 @@ import type { ItemEnvio } from "../hooks/useFilaEnvio";
 import { Upload } from "./Upload";
 import { Navegacao } from "../components/Navegacao";
 import { GRAFO_EXEMPLO } from "../grafo/exemplo";
-import { ROTAS } from "../rotas";
 
 const html = (el: React.ReactElement): string => renderToStaticMarkup(el);
 const CONFIG = {
@@ -21,12 +20,16 @@ const CONFIG = {
 };
 
 describe("Navegação", () => {
-  it("logotipo leva ao início e os botões abrem painéis (sem trocar de tela)", () => {
+  it("a dock só tem ícones com nome, sem logotipo nem barra", () => {
     const m = html(<Navegacao atual="inicio" fila={{ itens: [], limiteBytes: 1024, adicionar: () => {} }} />);
-    expect(m).toContain(`href="${ROTAS.inicio.caminho}"`);
+    expect(m).not.toContain("<img");
+    expect(m).not.toContain("Conhecimento local");
     expect(m).toContain('aria-expanded="false"');
     expect(m).toContain('aria-label="Enviar documentos"');
-    expect(m).toContain('aria-current="page"');
+    expect(m).not.toContain("aria-current");
+    expect(html(<Navegacao atual="conhecimento" fila={{ itens: [], limiteBytes: 1024, adicionar: () => {} }} />)).toContain(
+      'aria-current="page"',
+    );
   });
 });
 

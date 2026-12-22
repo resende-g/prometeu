@@ -1,5 +1,6 @@
 import { createElement, type SVGProps } from "react";
 import { ICONES_KIT, type NomeIconeKit } from "./iconesKit";
+import { ICONES_PROPRIOS } from "./iconesProprios";
 
 // Ícones da folha fornecida pelo Gabriel (docs/brand/fonte/icones.svg), traço de 1,5 px em
 // currentColor. Os nomes de uso abaixo são os da interface; cada um aponta para um desenho.
@@ -26,7 +27,10 @@ export const ICONES = {
   atualizar: "atualizar",
 } satisfies Record<string, NomeIconeKit>;
 
-export type NomeIcone = keyof typeof ICONES;
+type NomeProprio = keyof typeof ICONES_PROPRIOS;
+export type NomeIcone = keyof typeof ICONES | NomeProprio;
+
+const proprio = (nome: NomeIcone): nome is NomeProprio => nome in ICONES_PROPRIOS;
 
 export interface IconeProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
   nome: NomeIcone;
@@ -35,7 +39,7 @@ export interface IconeProps extends Omit<SVGProps<SVGSVGElement>, "ref"> {
 
 // Decorativo por padrão: o texto ao lado (ou o aria-label do botão) é que dá o nome à ação.
 export function Icone({ nome, size = 24, ...resto }: IconeProps) {
-  const desenho = ICONES_KIT[ICONES[nome]];
+  const desenho = proprio(nome) ? ICONES_PROPRIOS[nome] : ICONES_KIT[ICONES[nome]];
   return (
     <svg
       width={size}

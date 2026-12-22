@@ -8,9 +8,14 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - Leitura automática da pasta de entrada, desligada por padrão (Configurações, "Pasta de entrada"): com a opção ligada e o Prometeu aberto, todo PDF, EPUB ou DOCX novo em `prometeu/_entrada/` vira nota sozinho. Só lê um arquivo depois que ele para de mudar, um por vez, na mesma vaga do envio pela página. O que já estava na pasta ao ligar não é lido; o arquivo original não é movido nem apagado; a falha aparece com o motivo e só se repete se o arquivo mudar ou em "Tentar de novo". Rotas `GET /api/entrada-automatica` e `POST /api/entrada-automatica/ligar`, `/desligar` e `/tentar`; a escolha fica no vault, em `.prometeu/entrada-automatica.json`.
 
 ### Alterado
+- Interface web em vidro escuro, com uma dock de ícones no lugar da barra preta: no topo no computador, embaixo no celular; o nome de cada ícone aparece ao passar o mouse. Um ícone só alterna Universo e Cérebro; o filtro de tipos, os ajustes do céu, o grafo detalhado e Conectar com IA ganham ícone próprio. O céu ocupa a tela inteira.
+- O logotipo e "Conhecimento local" saem do topo da interface web; o ícone do aplicativo fica no instalador e no favicon.
 - O cosmos também se atualiza 6 s depois de uma nota nova, para alcançar o índice da observação do vault; antes, só na hora em que o envio terminava.
 - O envio pela página espera a vez quando já há uma ingestão em andamento, em vez de falhar.
 - Formato não reconhecido e nome de arquivo recusado ganham uma frase no lugar do código.
+
+### Corrigido
+- O desfoque atrás dos painéis não aparecia no Chrome nem no aplicativo do Windows: o minificador apagava o `backdrop-filter`.
 
 ## [0.3.3] — 2026-12-22 — Envio de vários documentos e release com instalador
 

@@ -69,3 +69,8 @@ export async function requisitar(caminho: string, opcoes: OpcoesRequisicao = {})
   }
   return corpo;
 }
+
+/** POST sem corpo: as ações de um clique (conectar, instalar, ligar, procurar). */
+export function acionar(caminho: string): Promise<unknown> {
+  return requisitar(caminho, { metodo: "POST", corpo: "", cabecalhos: { "Content-Type": "text/plain" } });
+}

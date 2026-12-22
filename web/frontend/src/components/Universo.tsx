@@ -316,7 +316,7 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
       </div>
 
       <div className="universo__topo">
-        <label className="universo__busca">
+        <label className="universo__busca chapa">
           <Icone nome="buscar" />
           <span className="visually-hidden">Buscar notas no céu</span>
           <input

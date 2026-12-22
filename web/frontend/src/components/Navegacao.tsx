@@ -1,13 +1,14 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import logotipo from "../assets/prometeu-logotipo.png";
 import type { EntradaAutomatica } from "../hooks/useEntradaAutomatica";
 import type { FilaEnvio } from "../hooks/useFilaEnvio";
 import { ROTAS, navegar, type IdRota } from "../rotas";
-import { Icone } from "./Icone";
+import { mudarAjustes, useAjustes } from "../universo/estado";
+import { Icone, type NomeIcone } from "./Icone";
+import { PainelAjustes } from "./paineis/PainelAjustes";
 import { PainelConfiguracoes, type InfoServidor } from "./paineis/PainelConfiguracoes";
 import { PainelEnvio } from "./paineis/PainelEnvio";
-import { PainelGrafo } from "./paineis/PainelGrafo";
-import { PainelUniverso } from "./paineis/PainelUniverso";
+import { PainelFiltro } from "./paineis/PainelFiltro";
+import { PainelIA } from "./paineis/PainelIA";
 
 interface LinkProps {
   para: IdRota;
@@ -29,10 +30,18 @@ export function LinkSpa({ para, children, className }: LinkProps) {
   );
 }
 
-type Painel = "universo" | "grafo" | "envio" | "configuracoes";
+type Painel = "ajustes" | "filtro" | "envio" | "ia" | "configuracoes";
+
+const TITULO: Record<Painel, string> = {
+  ajustes: "Ajustes do céu",
+  filtro: "Filtrar notas",
+  envio: "Enviar documentos",
+  ia: "Conectar com IA",
+  configuracoes: "Configurações",
+};
 
 export const DESCRICAO_ENVIO =
-  "Enviar documentos: PDF, EPUB ou DOCX, um ou vários. Cada documento vira uma nota no seu vault, na pasta do assunto.";
+  "PDF, EPUB ou DOCX, um ou vários. Cada documento vira uma nota no seu vault, na pasta do assunto.";
 
 interface Props {
   atual: IdRota;
@@ -44,9 +53,10 @@ interface Props {
 }
 
 /**
- * Cabeçalho: o logotipo e os botões. Cada botão abre um painel por cima do cosmos, sem trocar de
- * tela (um painel por vez; fecha ao clicar fora ou com Esc). Só "Abrir o grafo detalhado", dentro
- * do painel Grafo, leva a outra tela.
+ * Dock: ícones soltos sobre o cosmos, sem barra; o nome de cada um aparece ao passar o
+ * mouse ou com o foco do teclado. No computador a dock fica no topo; no celular, embaixo. O
+ * primeiro ícone alterna Universo e Cérebro; os outros abrem um painel de vidro (um por vez; fecha
+ * ao clicar fora ou com Esc), menos o do grafo detalhado, que leva a outra tela.
  */
 export function Navegacao({
   atual,
@@ -57,9 +67,10 @@ export function Navegacao({
   aoAlternarTransparencia = () => undefined,
 }: Props) {
   const [aberto, setAberto] = useState<Painel | null>(null);
+  const { vista, tiposOcultos } = useAjustes();
   const cabecalho = useRef<HTMLElement>(null);
   const base = useId();
-  const idPainel = (p: Painel) => `${base}-${p}`;
+  const idPainel = `${base}-painel`;
 
   useEffect(() => {
     if (aberto === null) return;
@@ -78,94 +89,100 @@ export function Navegacao({
   }, [aberto]);
 
   const alternar = (p: Painel) => {
-    // Os painéis do céu mexem no cosmos: fora da tela inicial, voltam a ele primeiro.
-    if ((p === "universo" || p === "grafo") && atual !== "inicio") navegar("inicio");
+    // Ajustes e filtro mexem no cosmos: fora da tela inicial, voltam a ele primeiro.
+    if ((p === "ajustes" || p === "filtro") && atual !== "inicio") navegar("inicio");
     setAberto((a) => (a === p ? null : p));
   };
 
-  const botao = (p: Painel, rotulo: string) => (
-    <button
-      type="button"
-      className="aco cabecalho__botao"
-      aria-expanded={aberto === p}
-      aria-controls={idPainel(p)}
-      aria-current={(p === "universo" && atual === "inicio") || (p === "grafo" && atual === "conhecimento") ? "page" : undefined}
-      onClick={() => alternar(p)}
-    >
-      {rotulo}
-      <Icone nome="chevron-baixo" size={16} />
-    </button>
+  // No cosmos o ícone mostra a vista para onde ele leva; em outra tela, a vista a que ele volta.
+  const neural = vista === "neural";
+  const noCosmos = atual === "inicio";
+  const paraCerebro = noCosmos ? !neural : neural;
+  const rotuloVista = `${noCosmos ? "Ver como" : "Voltar ao"} ${paraCerebro ? "cérebro" : "universo"}`;
+  const trocarVista = () => {
+    setAberto(null);
+    if (noCosmos) mudarAjustes({ vista: neural ? "universo" : "neural" });
+    else navegar("inicio");
+  };
+
+  const botao = (p: Painel, icone: NomeIcone, rotulo = TITULO[p]) => (
+    <li>
+      <button
+        type="button"
+        className={`dock__item${p === "envio" ? " dock__item--envio" : ""}`}
+        aria-label={rotulo}
+        aria-describedby={p === "envio" ? `${base}-dica` : undefined}
+        aria-expanded={aberto === p}
+        aria-controls={aberto === p ? idPainel : undefined}
+        onClick={() => alternar(p)}
+      >
+        <Icone nome={icone} size={22} />
+        {p === "filtro" && tiposOcultos.length > 0 && <span className="dock__marca" aria-hidden="true" />}
+      </button>
+      <span className="dock__dica" role={p === "envio" ? "tooltip" : undefined} aria-hidden={p !== "envio"}>
+        {rotulo}
+        {p === "envio" && <small id={`${base}-dica`}>{DESCRICAO_ENVIO}</small>}
+      </span>
+    </li>
   );
 
   return (
     <header className="cabecalho" ref={cabecalho}>
-      <LinkSpa para="inicio" className="cabecalho__marca">
-        <img src={logotipo} alt="Prometeu" width={47} height={88} />
-        <span className="cabecalho__assinatura">Conhecimento local</span>
-      </LinkSpa>
-      <nav className="navegacao" aria-label="Principal">
+      <nav className="dock" aria-label="Principal">
         <ul>
-          <li>{botao("universo", "Universo")}</li>
-          <li>{botao("grafo", "Grafo")}</li>
-          <li className="cabecalho__envio-item">
-            <button
-              type="button"
-              className="cabecalho__envio"
-              aria-label="Enviar documentos"
-              aria-describedby={`${base}-dica`}
-              aria-expanded={aberto === "envio"}
-              aria-controls={idPainel("envio")}
-              onClick={() => alternar("envio")}
-            >
-              <Icone nome="upload" size={26} />
+          <li>
+            <button type="button" className="dock__item" aria-label={rotuloVista} onClick={trocarVista}>
+              <Icone key={rotuloVista} className="dock__vista" nome={paraCerebro ? "cerebro" : "universo"} size={22} />
             </button>
-            <span role="tooltip" id={`${base}-dica`} className="cabecalho__dica">
-              {DESCRICAO_ENVIO}
+            <span className="dock__dica" aria-hidden="true">
+              {rotuloVista}
             </span>
           </li>
+          {botao("ajustes", "ajustes")}
+          {botao(
+            "filtro",
+            "filtrar",
+            tiposOcultos.length > 0
+              ? `Filtrar notas (${tiposOcultos.length} ${tiposOcultos.length === 1 ? "tipo oculto" : "tipos ocultos"})`
+              : undefined,
+          )}
           <li>
             <button
               type="button"
-              className="aco cabecalho__botao"
-              aria-expanded={aberto === "configuracoes"}
-              aria-controls={idPainel("configuracoes")}
-              onClick={() => alternar("configuracoes")}
+              className="dock__item"
+              aria-label="Grafo detalhado"
+              aria-current={atual === "conhecimento" ? "page" : undefined}
+              onClick={() => {
+                setAberto(null);
+                navegar("conhecimento");
+              }}
             >
-              <Icone nome="configuracoes" size={18} />
-              Configurações
+              <Icone nome="conhecimento" size={22} />
             </button>
+            <span className="dock__dica" aria-hidden="true">
+              Grafo detalhado
+            </span>
           </li>
+          {botao("envio", "upload")}
+          {botao("ia", "conectar-ia")}
+          {botao("configuracoes", "configuracoes")}
         </ul>
       </nav>
 
-      {aberto === "universo" && (
-        <div id={idPainel("universo")} role="dialog" aria-label="Universo" className="chapa cabecalho__painel">
-          <PainelUniverso />
-        </div>
-      )}
-      {aberto === "grafo" && (
-        <div id={idPainel("grafo")} role="dialog" aria-label="Grafo" className="chapa cabecalho__painel">
-          <PainelGrafo aoAbrirGrafo={() => setAberto(null)} />
-        </div>
-      )}
-      {aberto === "envio" && (
-        <div id={idPainel("envio")} role="dialog" aria-label="Enviar documentos" className="chapa cabecalho__painel">
-          <PainelEnvio fila={fila} />
-        </div>
-      )}
-      {aberto === "configuracoes" && (
-        <div
-          id={idPainel("configuracoes")}
-          role="dialog"
-          aria-label="Configurações"
-          className="chapa cabecalho__painel cabecalho__painel--largo"
-        >
-          <PainelConfiguracoes
-            servidor={servidor}
-            entrada={entrada}
-            reduzirTransparencia={reduzirTransparencia}
-            aoAlternarTransparencia={aoAlternarTransparencia}
-          />
+      {aberto !== null && (
+        <div id={idPainel} key={aberto} role="dialog" aria-label={TITULO[aberto]} className="chapa cabecalho__painel">
+          {aberto === "ajustes" && <PainelAjustes />}
+          {aberto === "filtro" && <PainelFiltro />}
+          {aberto === "envio" && <PainelEnvio fila={fila} />}
+          {aberto === "ia" && <PainelIA />}
+          {aberto === "configuracoes" && (
+            <PainelConfiguracoes
+              servidor={servidor}
+              entrada={entrada}
+              reduzirTransparencia={reduzirTransparencia}
+              aoAlternarTransparencia={aoAlternarTransparencia}
+            />
+          )}
         </div>
       )}
     </header>

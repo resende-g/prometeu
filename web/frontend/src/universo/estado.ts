@@ -1,4 +1,4 @@
-// Ajustes do céu compartilhados entre o cosmos e os painéis do cabeçalho (gate J).
+// Ajustes do céu compartilhados entre o cosmos e os painéis da dock (gate J).
 // Um armazém mínimo para useSyncExternalStore, salvo no localStorage do navegador.
 
 import { useSyncExternalStore } from "react";
@@ -15,7 +15,7 @@ export interface AjustesCeu {
   nomesEstrelas: boolean;
   girar: boolean;
   passeio: Passeio;
-  /** Tipos de nota escondidos no cosmos (painel Grafo). */
+  /** Tipos de nota escondidos no cosmos (painel Filtrar). */
   tiposOcultos: readonly TipoNo[];
 }
 

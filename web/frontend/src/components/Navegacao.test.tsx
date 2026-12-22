@@ -10,11 +10,12 @@ import { DESCRICAO_ENVIO, Navegacao as Cabecalho } from "./Navegacao";
 afterEach(() => {
   window.localStorage.clear();
   reiniciarAjustes();
+  window.history.pushState({}, "", "/");
 });
 
 type PropsCabecalho = Omit<Parameters<typeof Cabecalho>[0], "fila"> & { enviar?: Enviar; limiteBytes?: number };
 
-/** O cabeçalho com a fila de verdade, como no App. */
+/** A dock com a fila de verdade, como no App. */
 function Navegacao({ enviar = () => Promise.resolve({ tipo: "concluida" }), limiteBytes = 1024, ...resto }: PropsCabecalho) {
   return <Cabecalho {...resto} fila={useFilaEnvio(enviar, limiteBytes)} />;
 }
@@ -29,32 +30,47 @@ const CLIENTES = {
   skills: { disponiveis: ["prometeu"], agentes: [{ id: "claude-code", nome: "Claude Code" }] },
 };
 
-describe("Cabeçalho com painéis", () => {
-  it("botões no lugar de links; envio é só um ícone com a descrição na dica", () => {
+describe("Dock e painéis", () => {
+  it("dock só de ícones: cada um tem nome e a dica escrita", () => {
     render(<Navegacao atual="inicio" />);
-    expect(screen.getByRole("button", { name: /Universo/ })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("button", { name: /Grafo/ })).toBeInTheDocument();
+    const dock = screen.getByRole("navigation", { name: "Principal" });
+    expect(within(dock).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Ver como cérebro",
+      "Ajustes do céu",
+      "Filtrar notas",
+      "Grafo detalhado",
+      "Enviar documentos",
+      "Conectar com IA",
+      "Configurações",
+    ]);
+    for (const botao of within(dock).getAllByRole("button")) {
+      expect(botao).toHaveTextContent("");
+      expect(botao.nextElementSibling).toHaveTextContent(botao.getAttribute("aria-label")!);
+    }
     const envio = screen.getByRole("button", { name: "Enviar documentos" });
-    expect(envio).toHaveTextContent("");
     expect(envio).toHaveAccessibleDescription(DESCRICAO_ENVIO);
-    expect(screen.getByRole("tooltip")).toHaveTextContent("PDF, EPUB ou DOCX");
-    expect(screen.queryByRole("link", { name: /Termos|Conectar/ })).toBeNull();
+    expect(DESCRICAO_ENVIO).toContain("PDF, EPUB ou DOCX");
+    expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("Universo abre um painel por cima e troca a vista para Neural; Esc fecha", async () => {
+  it("um ícone só alterna universo e cérebro", async () => {
     const usuario = userEvent.setup();
     render(<Navegacao atual="inicio" />);
-    const botao = screen.getByRole("button", { name: /Universo/ });
-    await usuario.click(botao);
-    expect(botao).toHaveAttribute("aria-expanded", "true");
-    const painel = screen.getByRole("dialog", { name: "Universo" });
-    await usuario.click(within(painel).getByRole("radio", { name: /Neural/ }));
+    await usuario.click(screen.getByRole("button", { name: "Ver como cérebro" }));
     expect(obterAjustes().vista).toBe("neural");
-    await usuario.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await usuario.click(screen.getByRole("button", { name: "Ver como universo" }));
+    expect(obterAjustes().vista).toBe("universo");
   });
 
-  it("um painel por vez; clicar fora fecha", async () => {
+  it("fora do cosmos, o mesmo ícone volta a ele sem trocar a vista", async () => {
+    window.history.pushState({}, "", "/conhecimento");
+    render(<Navegacao atual="conhecimento" />);
+    await userEvent.click(screen.getByRole("button", { name: "Voltar ao universo" }));
+    expect(window.location.pathname).toBe("/");
+    expect(obterAjustes().vista).toBe("universo");
+  });
+
+  it("um painel por vez; clicar fora ou Esc fecha", async () => {
     const usuario = userEvent.setup();
     render(
       <>
@@ -62,22 +78,34 @@ describe("Cabeçalho com painéis", () => {
         <p>fora</p>
       </>,
     );
-    await usuario.click(screen.getByRole("button", { name: /Grafo/ }));
-    await usuario.click(screen.getByRole("button", { name: /Universo/ }));
+    await usuario.click(screen.getByRole("button", { name: "Filtrar notas" }));
+    const ajustes = screen.getByRole("button", { name: "Ajustes do céu" });
+    await usuario.click(ajustes);
+    expect(ajustes).toHaveAttribute("aria-expanded", "true");
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    expect(screen.getByRole("dialog", { name: "Universo" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Ajustes do céu" })).toBeInTheDocument();
     await usuario.click(screen.getByText("fora"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await usuario.click(ajustes);
+    await usuario.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("Grafo esconde tipos de nota no cosmos", async () => {
+  it("Filtrar esconde tipos de nota no cosmos e o ícone avisa", async () => {
     const usuario = userEvent.setup();
     render(<Navegacao atual="inicio" />);
-    await usuario.click(screen.getByRole("button", { name: /Grafo/ }));
+    await usuario.click(screen.getByRole("button", { name: "Filtrar notas" }));
     await usuario.click(screen.getByRole("checkbox", { name: "Norma" }));
     expect(obterAjustes().tiposOcultos).toEqual(["norma"]);
+    expect(screen.getByRole("button", { name: "Filtrar notas (1 tipo oculto)" })).toBeInTheDocument();
     await usuario.click(screen.getByRole("button", { name: "Mostrar todos os tipos" }));
     expect(obterAjustes().tiposOcultos).toEqual([]);
+  });
+
+  it("Grafo detalhado leva à outra tela", async () => {
+    render(<Navegacao atual="inicio" />);
+    await userEvent.click(screen.getByRole("button", { name: "Grafo detalhado" }));
+    expect(window.location.pathname).toBe("/conhecimento");
   });
 
   it("envia vários arquivos, um por vez, e uma falha não para a fila", async () => {
@@ -125,7 +153,7 @@ describe("Cabeçalho com painéis", () => {
     expect(screen.queryByText("um.pdf")).toBeNull();
   });
 
-  it("Configurações: conectar IA com um clique, termos e procurar atualizações", async () => {
+  it("conectar IA com um clique; Configurações tem termos e procurar atualizações", async () => {
     const usuario = userEvent.setup();
     const conectadas: string[] = [];
     servidor.use(
@@ -139,15 +167,16 @@ describe("Cabeçalho com painéis", () => {
       ),
     );
     render(<Navegacao atual="inicio" servidor={{ vault: "C:\\brain", versao: "0.3.1" }} />);
-    await usuario.click(screen.getByRole("button", { name: /Configurações/ }));
-    const painel = screen.getByRole("dialog", { name: "Configurações" });
-
-    const linha = (await within(painel).findByText("Claude Code")).closest("li")!;
+    await usuario.click(screen.getByRole("button", { name: "Conectar com IA" }));
+    const ia = screen.getByRole("dialog", { name: "Conectar com IA" });
+    const linha = (await within(ia).findByText("Claude Code")).closest("li")!;
     await usuario.click(within(linha).getByRole("button", { name: /Conectar/ }));
     expect(conectadas).toEqual(["claude-code"]);
     expect(await within(linha).findByText(/conectado\. Reabra/)).toBeInTheDocument();
-    expect(within(painel).getByText("Codex").closest("li")!.querySelector("button")).toBeNull();
+    expect(within(ia).getByText("Codex").closest("li")!.querySelector("button")).toBeNull();
 
+    await usuario.click(screen.getByRole("button", { name: "Configurações" }));
+    const painel = screen.getByRole("dialog", { name: "Configurações" });
     expect(within(painel).getByText(/nenhum dado seu é enviado/)).toBeInTheDocument();
     await usuario.click(within(painel).getByRole("button", { name: "Procurar atualizações" }));
     expect(await within(painel).findByText(/versão nova: 0\.4\.0/)).toBeInTheDocument();
@@ -166,7 +195,7 @@ describe("Cabeçalho com painéis", () => {
       ),
     );
     render(<Navegacao atual="inicio" />);
-    await usuario.click(screen.getByRole("button", { name: /Configurações/ }));
+    await usuario.click(screen.getByRole("button", { name: "Conectar com IA" }));
     const linha = (await screen.findByText("Hermes Agent")).closest("li")!;
     await usuario.click(within(linha).getByRole("button", { name: /Reconectar/ }));
     await waitFor(() => expect(within(linha).getByRole("alert")).toHaveTextContent("Hermes não aceitou."));

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { requisitar } from "../api/cliente";
+import { acionar, requisitar } from "../api/cliente";
 import { avisarNotaNova } from "../universo/estado";
 import { mensagemDeErro } from "./useApi";
 
@@ -62,7 +62,7 @@ export function useEntradaAutomatica(): EntradaAutomatica {
   const agir = useCallback(
     (acao: AcaoEntrada) => {
       setOcupada(true);
-      requisitar(`${ROTA}/${acao}`, { metodo: "POST", corpo: "", cabecalhos: { "Content-Type": "text/plain" } })
+      acionar(`${ROTA}/${acao}`)
         .then(receber)
         .catch((e: unknown) => setErro(mensagemDeErro(e)))
         .finally(() => setOcupada(false));
