@@ -1,4 +1,4 @@
-"""Gera os ícones do Prometeu a partir de ``assets/icone-fonte.webp`` (imagem do Gabriel).
+"""Gera os ícones do Prometeu a partir de ``assets/icone-fonte.webp`` (o busto).
 
 Uso, na raiz: ``python docs/brand/gerar_icones.py``. Usa o Pillow, que já vem com o
 ``pdfplumber`` (dependência do projeto). Determinístico: mesma fonte, mesmos arquivos.
@@ -9,41 +9,49 @@ Saídas:
 - ``apps/desktop/src-tauri/icons/``: ``32x32.png``, ``128x128.png``, ``128x128@2x.png``,
   ``icon.png`` (512) e ``icon.ico``.
 
-O fundo é transparente: nenhum quadrado atrás do busto. Até ``FIO_ATE`` px, a silhueta ganha um
-fio claro, porque o busto é escuro e sumiria na barra de tarefas escura do Windows. Só o
-``apple-touch-icon`` tem fundo (osso): o iOS pinta de preto o que for transparente.
+O fundo é transparente: nenhum quadrado atrás do busto. Até ``FIO_ATE`` px, o rosto clareia, os
+olhos crescem e a silhueta ganha um fio cinza: sem ele, o cabelo branco some em fundo branco e o
+queixo preto some na barra de tarefas escura do Windows. Só o ``apple-touch-icon`` tem fundo
+(preto): o iOS não aceita transparência.
 """
 
 from pathlib import Path
 
-from PIL import Image, ImageFilter
+from PIL import Image, ImageChops, ImageFilter
 
 RAIZ = Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "docs" / "brand" / "assets" / "icone-fonte.webp"
 WEB = RAIZ / "web" / "frontend" / "public"
 DESKTOP = RAIZ / "apps" / "desktop" / "src-tauri" / "icons"
-OSSO = (235, 213, 179)  # #ebd5b3, cor principal da marca
-TOPO = 68  # px da fonte acima da cabeça que ficam de fora
+BRASA = (236, 32, 36)  # #ec2024, o vermelho da marca
+FIO = (120, 120, 122)  # cinza que aparece tanto no branco quanto no preto
 FIO_ATE = 48  # px; acima disso o desenho se sustenta sozinho
 _AMPLIACAO = 4  # o fio é desenhado maior e reduzido no fim, para ficar liso
 
 
-def quadrado(imagem: Image.Image) -> Image.Image:
-    """Quadrado da largura inteira (nenhuma ponta do cabelo cortada), com o fundo da fonte."""
-    lado = imagem.width
-    return imagem.convert("RGBA").crop((0, TOPO, lado, TOPO + lado))
+def reforcar(base: Image.Image) -> Image.Image:
+    """Versão para tamanho pequeno: rosto mais claro e olhos maiores, para não sumirem na redução."""
+    vermelho, verde, _ = base.convert("RGB").split()
+    olhos = ImageChops.subtract(vermelho, verde).point(lambda v: 255 if v > 60 else 0)
+    olhos = olhos.filter(ImageFilter.GaussianBlur(9)).point(lambda v: min(255, v * 4))
+    # O verde é o canal neutro da pedra: usá-lo como cinza apaga o vermelho original dos olhos.
+    cinza = verde.point(lambda v: round(255 * (v / 255) ** 0.78))
+    clara = Image.merge("RGB", (cinza, cinza, cinza))
+    clara.paste(BRASA, (0, 0), olhos)
+    clara.putalpha(base.getchannel("A"))
+    return clara
 
 
 def com_fio(base: Image.Image, lado: int) -> Image.Image:
-    """A silhueta com um fio de osso em volta, encostada embaixo e à direita, como na fonte."""
+    """O busto reforçado, com um fio cinza em volta da silhueta."""
     grande = lado * _AMPLIACAO
-    fio = max(2, round(grande * 0.03))
+    fio = max(2, round(grande * 0.02))
     menor = grande - 2 * fio
     tela = Image.new("RGBA", (grande, grande))
-    tela.paste(base.resize((menor, menor), Image.Resampling.LANCZOS), (2 * fio, 2 * fio))
-    contorno = tela.getchannel("A").filter(ImageFilter.MaxFilter(fio | 1))
-    contorno = contorno.filter(ImageFilter.GaussianBlur(fio / 3)).point(lambda v: v * 7 // 10)
-    saida = Image.new("RGBA", tela.size, (*OSSO, 0))
+    tela.paste(reforcar(base).resize((menor, menor), Image.Resampling.LANCZOS), (fio, fio))
+    contorno = tela.getchannel("A").filter(ImageFilter.MaxFilter(2 * fio + 1))
+    contorno = contorno.filter(ImageFilter.GaussianBlur(fio / 3))
+    saida = Image.new("RGBA", tela.size, (*FIO, 0))
     saida.putalpha(contorno)
     saida.alpha_composite(tela)
     return saida.resize((lado, lado), Image.Resampling.LANCZOS)
@@ -66,10 +74,10 @@ def salvar_ico(base: Image.Image, destino: Path, lados: tuple[int, ...]) -> None
 
 
 def main() -> None:
-    base = quadrado(Image.open(FONTE))
+    base = Image.open(FONTE).convert("RGBA")
     for lado in (192, 512):
         salvar(icone(base, lado), WEB / f"icone-{lado}.png")
-    ios = Image.new("RGBA", (180, 180), (*OSSO, 255))
+    ios = Image.new("RGBA", (180, 180), (0, 0, 0, 255))
     ios.alpha_composite(icone(base, 180))
     salvar(ios.convert("RGB"), WEB / "apple-touch-icon.png")
     salvar_ico(base, WEB / "favicon.ico", (16, 32, 48))

@@ -19,7 +19,7 @@ Desde 2026-12-21 a identidade parte de uma **arte-mestra** fornecida pelo manten
 |---|---|
 | [`fonte/prometeu-arte.png`](fonte/prometeu-arte.png) | Arte-mestra, 1536 × 1024, sem perdas. Fornecida pelo mantenedor em 2026-12-21. É a fonte da verdade: não edite as saídas, mude a arte ou os scripts. |
 | [`fonte/prometeu-nome.png`](fonte/prometeu-nome.png) | O nome da capa, em serifada itálica cor de osso, como no centro do Universo. Desenhado com a Liberation Serif Italic (licença SIL OFL) e guardado em bitmap; na interface, a letra varia com as fontes de cada sistema. |
-| [`gerar_ativos_raster.py`](gerar_ativos_raster.py) | Monta a capa (a imagem do ícone sobre o nome) e recorta da arte o retrato e o logotipo (cor de osso sobre transparente); copia versões menores para o front web e o desktop. Usa Pillow, que já vem como dependência do pdfplumber. |
+| [`gerar_ativos_raster.py`](gerar_ativos_raster.py) | Monta a capa (o busto do ícone em cima do nome) e recorta da arte o retrato e o logotipo (cor de osso sobre transparente); copia versões menores para o front web e o desktop. Usa Pillow, que já vem como dependência do pdfplumber. |
 | [`gerar_svgs_readme.py`](gerar_svgs_readme.py) | Desenha por código o diagrama da arquitetura e a marca (a chama sobre a chapa de aço). Só biblioteca padrão. |
 
 Para gerar tudo de novo, na raiz do repositório:
@@ -35,14 +35,15 @@ Os dois scripts são determinísticos (rodar duas vezes dá os mesmos bytes), n�
 
 | Arquivo | O que é | Origem | Estado |
 |---|---|---|---|
-| [`assets/prometeu-capa.jpg`](assets/prometeu-capa.jpg) | A imagem do ícone em cima do nome, sobre preto, 1600 × 840 | `gerar_ativos_raster.py`, 2026-12-22, por decisão do mantenedor | em uso no README e na prévia de link do site |
+| [`assets/prometeu-capa.jpg`](assets/prometeu-capa.jpg) | O busto do ícone em cima do nome, sobre preto, 1600 × 840 | `gerar_ativos_raster.py`, 2026-12-22, por decisão do mantenedor | em uso no README e na prévia de link do site |
+| [`assets/prometeu-social.jpg`](assets/prometeu-social.jpg) | A capa em 1280 × 640 | `gerar_ativos_raster.py`, 2026-12-22 | para o social preview do repositório, enviado à mão em Settings → General |
 | [`assets/prometeu-retrato.jpg`](assets/prometeu-retrato.jpg) | Só o retrato na chapa de aço | `gerar_ativos_raster.py`, 2026-12-21 | em uso (desktop) |
 | [`assets/prometeu-logotipo.png`](assets/prometeu-logotipo.png) | Logotipo PRO/ME/TEU, osso sobre transparente | `gerar_ativos_raster.py`, 2026-12-21 | em uso (desktop) |
 | [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg) | A chama vermelha sobre a chapa de aço, marca em tamanhos pequenos | `gerar_svgs_readme.py`, 2026-12-21 | disponível; o favicon passou a ser o ícone do aplicativo |
 | [`assets/readme-arquitetura.svg`](assets/readme-arquitetura.svg) | Diagrama da arquitetura com o estado de cada parte | `gerar_svgs_readme.py`, 2026-12-21 | em uso no README |
-| [`assets/icone-fonte.webp`](assets/icone-fonte.webp) | Ícone do aplicativo: perfil com cabelo em dreads e fumaça vermelha, fundo transparente, fornecido pelo Gabriel | Imagem do Gabriel, 2026-12-22 | em uso: favicon, ícones da web, do desktop e do instalador do Windows |
+| [`assets/icone-fonte.webp`](assets/icone-fonte.webp) | Ícone do aplicativo: busto de um homem negro em pedra preta, com black power branco e olhos vermelhos, fundo transparente. Pessoa fictícia | Imagem gerada por IA em 2026-12-22 (Figma, modelo de imagem `gpt-image-2.5-flare`), sob direção do mantenedor; depois espelhada, recortada, levada a preto e branco e com os olhos pintados de brasa | em uso: favicon, ícones da web, do desktop e do instalador do Windows, e capa |
 
-Os tamanhos do ícone (`web/frontend/public/` e `apps/desktop/src-tauri/icons/`, inclusive `icon.ico`) saem de [`gerar_icones.py`](gerar_icones.py), que recorta `assets/icone-fonte.webp` e redimensiona, com o fundo transparente. Até 48 px, a silhueta ganha um fio claro, para o busto escuro não sumir na barra de tarefas escura do Windows. O `apple-touch-icon.png` é o único com fundo (osso), porque o iOS pinta de preto o que é transparente. Para trocar o ícone, substitua essa imagem, ajuste `TOPO` no script e rode `python docs/brand/gerar_icones.py`.
+Os tamanhos do ícone (`web/frontend/public/` e `apps/desktop/src-tauri/icons/`, inclusive `icon.ico`) saem de [`gerar_icones.py`](gerar_icones.py), que redimensiona `assets/icone-fonte.webp` com o fundo transparente. Até 48 px, o rosto clareia, os olhos crescem e a silhueta ganha um fio cinza, para o busto não sumir nem em fundo branco nem na barra de tarefas escura do Windows. O `apple-touch-icon.png` é a exceção: tem fundo preto, porque o iOS não aceita transparência. Para trocar o ícone, substitua essa imagem (quadrada, fundo transparente) e rode `gerar_icones.py` e `gerar_ativos_raster.py`, que monta a capa com ela.
 
 O logotipo é um recorte em bitmap da arte, não um vetor. Para tamanhos muito grandes (impressão, banner), gere um recorte maior da arte-mestra em vez de ampliar o PNG.
 

@@ -38,7 +38,7 @@ Não é mascote, não fala e não representa uma IA. Não carrega símbolo polí
 |---|---|---|
 | Arte inteira | `fonte/prometeu-arte.png` | apresentações e esta documentação |
 | Retrato | `assets/prometeu-retrato.jpg` | página inicial da interface web, tela inicial do desktop |
-| Perfil com cabelo em dreads e fumaça vermelha, fundo transparente | `docs/brand/assets/icone-fonte.webp` | ícone do app e capa do README (imagem própria, não é recorte da arte) |
+| Busto em pedra preta, black power branco e olhos vermelhos, fundo transparente | `docs/brand/assets/icone-fonte.webp` | ícone do app e capa do README (imagem própria, não é recorte da arte) |
 | Logotipo | `assets/prometeu-logotipo.png` | barra lateral do desktop |
 
 Todos saem de `gerar_ativos_raster.py`. Um recorte novo entra lá, com a região medida na arte-mestra, não num editor de imagem.

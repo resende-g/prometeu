@@ -67,7 +67,7 @@ Tema escuro só. Um tema claro exigiria um segundo conjunto de tokens e não est
 
 ## 5. Desktop (`apps/desktop`)
 
-O desktop alpha usa os mesmos tokens em `apps/desktop/src/styles.css`: barra lateral em carvão com o logotipo, item ativo em placa de aço, botão primário em osso que vira brasa no hover, retrato na tela inicial e o ícone da cabeça em chamas (`src-tauri/icons/icon.png`).
+O desktop alpha usa os mesmos tokens em `apps/desktop/src/styles.css`: barra lateral em carvão com o logotipo, item ativo em placa de aço, botão primário em osso que vira brasa no hover, retrato na tela inicial e o ícone do busto (`src-tauri/icons/icon.png`).
 
 ## 6. Critérios de revisão
 

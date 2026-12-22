@@ -66,10 +66,9 @@ Normativa em [DESIGN_TOKENS.md](DESIGN_TOKENS.md): tinta, carvão, aço (três t
 
 ## 6. Aplicações
 
-- README e prévia de link do site: a capa (`prometeu-capa.jpg`), com a imagem do ícone em cima do nome em serifada itálica, tudo centralizado sobre preto. Sem o logotipo em grafite.
+- README e prévia de link do site: a capa (`prometeu-capa.jpg`), com o busto do ícone em cima do nome em serifada itálica, tudo centralizado sobre preto. Sem o logotipo em grafite.
 - Documentação: o diagrama da arquitetura.
-- Favicon e ícone do aplicativo: `assets/icone-fonte.webp`, com fundo transparente.
-- Ícone do desktop: a cabeça em chamas.
+- Favicon e ícone do aplicativo (web, desktop e Windows): o busto, `assets/icone-fonte.webp`, com fundo transparente. Preto e branco; a brasa fica só nos olhos.
 - Interface web e desktop: [UI_GUIDELINES.md](UI_GUIDELINES.md).
 - CLI: sem cor por padrão; ver [UI_GUIDELINES.md](UI_GUIDELINES.md).
 

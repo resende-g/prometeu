@@ -25,7 +25,7 @@
 | Atualizar agora (aplicativo do Windows) | Testado no CI e com o download da `v0.3.3`; falta o percurso completo | O `app-windows` instala, atualiza por cima com o aplicativo aberto e confere que ele volta (run [50969329837](https://github.com/resende-g/prometeu/actions/runs/50969329837)). O código do botão baixou o instalador da `v0.3.3` e conferiu o SHA-256 (no Linux, em 2026-12-22). O clique completo, do download à reabertura, só se confirma na versão seguinte |
 | Desktop (`apps/desktop`) | Alpha experimental | Tauri + React; testado em macOS arm64; só o caminho `convert` ([apps/desktop/README.md](apps/desktop/README.md)) |
 | CI hospedado | Verde na `main` em `97f5768` | Run [51028755330](https://github.com/resende-g/prometeu/actions/runs/51028755330). Jobs de macOS ainda podem ser cancelados por falta de máquina no GitHub, como no PR #29 (`macos-latest / 3.11`) |
-| Identidade visual | Aplicada | [`docs/brand/`](docs/brand/README.md); arte-mestra e folha de ícones fornecidas pelo mantenedor |
+| Identidade visual | Aplicada | [`docs/brand/`](docs/brand/README.md); arte-mestra fornecida pelo mantenedor; ícone (busto) gerado por IA sob direção dele |
 | Licença | Definida | Apache-2.0; nome, logotipo, marca e herói fora da concessão (§6) |
 | Site (`site/`) | Montado e testado; publicação pendente | Workflow `site`; conferido no Chromium em 1360, 768, 390 e 320 px. Vai ao ar em <https://resende-g.github.io/prometeu/> depois do merge, com o GitHub Pages ativado nas configurações do repositório |
 

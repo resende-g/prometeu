@@ -11,8 +11,9 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - Workflow `site`: monta e testa a página nos PRs e a publica no GitHub Pages pela `main`, se a release mais recente tiver o instalador do Windows.
 
 ### Alterado
-- Capa do README e da prévia de link do site: a imagem do ícone em cima do nome em serifada itálica, como no centro do Universo, no lugar do retrato com o cabelo em chamas e do logotipo em grafite.
-- Ícone do aplicativo com fundo transparente, sem o quadrado preto, no favicon, no instalador e na janela do Windows e no desktop. Nos tamanhos pequenos (até 48 px) a silhueta tem um fio claro, para aparecer na barra de tarefas escura. No iPhone e no iPad, que não aceitam transparência, o fundo é osso.
+- Ícone do aplicativo novo: busto esculpido de um homem negro, em pedra preta, com black power branco em mechas de chama e olhos vermelhos. Vale para a interface web, o site, o desktop, o instalador e a janela do Windows, e substitui o perfil com dreads.
+- Capa do README e da prévia de link do site: o busto em cima do nome em serifada itálica, como no centro do Universo, no lugar do retrato com o cabelo em chamas e do logotipo em grafite.
+- Ícone do aplicativo com fundo transparente, sem o quadrado preto, no favicon, no instalador e na janela do Windows e no desktop. Nos tamanhos pequenos (até 48 px) a silhueta tem um fio cinza, para aparecer tanto em fundo claro quanto na barra de tarefas escura. No iPhone e no iPad, que não aceitam transparência, o fundo é preto.
 
 ### Corrigido
 - Com uma nota aberta no Universo e a janela entre 721 e cerca de 1160 px de largura, a dock ficava por cima do painel e cobria o botão "Fechar". Agora o painel começa abaixo dela.
