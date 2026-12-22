@@ -4,7 +4,7 @@ Esta pasta reúne a documentação normativa da identidade visual do Prometeu: a
 
 Desde 2026-12-21 a identidade parte de uma **arte-mestra** fornecida pelo mantenedor: um homem negro em gravura sobre uma chapa de aço escovado, com o cabelo em chamas cor de osso rompendo a moldura e uma chama vermelha; ao lado, o logotipo **PRO / ME / TEU** em grafite cor de osso, com a tinta escorrendo, tudo sobre preto. Ela substitui a direção de 2026-12-15 (herói caminhando com a balança em chamas, logotipo em blocos, paleta compartilhada com o d-BMO).
 
-<p align="center"><img src="assets/prometeu-capa.jpg" alt="A arte-mestra do Prometeu: retrato em gravura sobre chapa de aço, cabelo em chamas cor de osso, chama vermelha e o logotipo PRO ME TEU em grafite escorrido" width="100%"></p>
+<p align="center"><img src="fonte/prometeu-arte.png" alt="A arte-mestra do Prometeu: retrato em gravura sobre chapa de aço, cabelo em chamas cor de osso, chama vermelha e o logotipo PRO ME TEU em grafite escorrido" width="100%"></p>
 
 ## Documentos
 
@@ -18,7 +18,8 @@ Desde 2026-12-21 a identidade parte de uma **arte-mestra** fornecida pelo manten
 | Arquivo | O que é |
 |---|---|
 | [`fonte/prometeu-arte.png`](fonte/prometeu-arte.png) | Arte-mestra, 1536 × 1024, sem perdas. Fornecida pelo mantenedor em 2026-12-21. É a fonte da verdade: não edite as saídas, mude a arte ou os scripts. |
-| [`gerar_ativos_raster.py`](gerar_ativos_raster.py) | Recorta da arte a capa, o retrato, o logotipo (cor de osso sobre transparente) e o ícone do desktop; copia versões menores para o front web e o desktop. Usa Pillow, que já vem como dependência do pdfplumber. |
+| [`fonte/prometeu-nome.png`](fonte/prometeu-nome.png) | O nome da capa, em serifada itálica cor de osso, como no centro do Universo. Desenhado com a Liberation Serif Italic (licença SIL OFL) e guardado em bitmap; na interface, a letra varia com as fontes de cada sistema. |
+| [`gerar_ativos_raster.py`](gerar_ativos_raster.py) | Monta a capa (a imagem do ícone sobre o nome) e recorta da arte o retrato e o logotipo (cor de osso sobre transparente); copia versões menores para o front web e o desktop. Usa Pillow, que já vem como dependência do pdfplumber. |
 | [`gerar_svgs_readme.py`](gerar_svgs_readme.py) | Desenha por código o diagrama da arquitetura e a marca (a chama sobre a chapa de aço). Só biblioteca padrão. |
 
 Para gerar tudo de novo, na raiz do repositório:
@@ -34,7 +35,7 @@ Os dois scripts são determinísticos (rodar duas vezes dá os mesmos bytes), n�
 
 | Arquivo | O que é | Origem | Estado |
 |---|---|---|---|
-| [`assets/prometeu-capa.jpg`](assets/prometeu-capa.jpg) | A arte inteira, para o topo do README | `gerar_ativos_raster.py`, 2026-12-21 | em uso no README |
+| [`assets/prometeu-capa.jpg`](assets/prometeu-capa.jpg) | A imagem do ícone em cima do nome, sobre preto, 1600 × 840 | `gerar_ativos_raster.py`, 2026-12-22, por decisão do mantenedor | em uso no README e na prévia de link do site |
 | [`assets/prometeu-retrato.jpg`](assets/prometeu-retrato.jpg) | Só o retrato na chapa de aço | `gerar_ativos_raster.py`, 2026-12-21 | em uso (desktop) |
 | [`assets/prometeu-logotipo.png`](assets/prometeu-logotipo.png) | Logotipo PRO/ME/TEU, osso sobre transparente | `gerar_ativos_raster.py`, 2026-12-21 | em uso (desktop) |
 | [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg) | A chama vermelha sobre a chapa de aço, marca em tamanhos pequenos | `gerar_svgs_readme.py`, 2026-12-21 | disponível; o favicon passou a ser o ícone do aplicativo |

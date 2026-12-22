@@ -8,7 +8,8 @@ Uso, na raiz do repositório (Pillow já vem como dependência do pdfplumber):
     python docs/brand/gerar_ativos_raster.py
 
 Saída:
-- docs/brand/assets/prometeu-capa.jpg: a arte inteira, para o topo do README;
+- docs/brand/assets/prometeu-capa.jpg: a imagem do ícone sobre o nome, para o topo do README e a
+  prévia de link do site; é a única que não sai da arte-mestra;
 - docs/brand/assets/prometeu-retrato.jpg: só o retrato na chapa de aço;
 - docs/brand/assets/prometeu-logotipo.png: o logotipo cor de osso sobre fundo transparente;
 - versões menores do retrato e do logotipo para o desktop (a interface web não os usa);
@@ -20,11 +21,20 @@ from __future__ import annotations
 
 import pathlib
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "docs/brand/fonte/prometeu-arte.png"
 SAIDA = RAIZ / "docs/brand/assets"
+
+# Capa: a imagem do ícone e o nome como no centro do Universo (serifada itálica). O nome é um
+# bitmap pronto para a capa não depender das fontes de cada máquina.
+PERFIL = SAIDA / "icone-fonte.webp"
+NOME = RAIZ / "docs/brand/fonte/prometeu-nome.png"
+CAPA = (1600, 840)
+PERFIL_TOPO = 68  # px da fonte acima da cabeça, como em gerar_icones.py
+PERFIL_LADO, PERFIL_Y = 590, 34
+NOME_LARGURA, NOME_Y = 562, 679
 COPIAS = [RAIZ / "apps/desktop/src/assets"]
 
 # Osso (DESIGN_TOKENS.md §1): a cor do logotipo na arte.
@@ -56,6 +66,36 @@ def logotipo(arte: Image.Image) -> Image.Image:
     return saida.crop(caixa) if caixa else saida
 
 
+def capa() -> Image.Image:
+    """O perfil em cima do nome, no preto. O ombro some aos poucos: a imagem termina nele."""
+    perfil = Image.open(PERFIL).convert("RGBA")
+    lado = perfil.width
+    perfil = perfil.crop((0, PERFIL_TOPO, lado, PERFIL_TOPO + lado))
+    perfil = perfil.resize((PERFIL_LADO, PERFIL_LADO), Image.LANCZOS)
+
+    def queda(inicio: float, fim: float) -> list[int]:
+        partes = (((i + 0.5) / PERFIL_LADO - inicio) / (fim - inicio) for i in range(PERFIL_LADO))
+        return [round(255 * (1 - min(1.0, max(0.0, p)))) for p in partes]
+
+    para_baixo = Image.new("L", (1, PERFIL_LADO))
+    para_baixo.putdata(queda(0.74, 0.99))
+    para_direita = Image.new("L", (PERFIL_LADO, 1))
+    para_direita.putdata(queda(0.86, 1.0))
+    alfa = perfil.getchannel("A")
+    for mascara in (para_baixo, para_direita):
+        alfa = ImageChops.multiply(alfa, mascara.resize(perfil.size))
+    perfil.putalpha(alfa)
+
+    nome = Image.open(NOME).convert("RGBA")
+    altura = round(NOME_LARGURA * nome.height / nome.width)
+    nome = nome.resize((NOME_LARGURA, altura), Image.LANCZOS)
+
+    tela = Image.new("RGBA", CAPA, (0, 0, 0, 255))
+    tela.alpha_composite(perfil, ((CAPA[0] - PERFIL_LADO) // 2, PERFIL_Y))
+    tela.alpha_composite(nome, ((CAPA[0] - NOME_LARGURA) // 2, NOME_Y))
+    return tela
+
+
 def icone(arte: Image.Image, lado: int = 512) -> Image.Image:
     """A cabeça em chamas num quadrado de cantos arredondados (RGBA, como o Tauri exige)."""
     img = arte.crop(ICONE).resize((lado, lado), Image.LANCZOS).convert("RGBA")
@@ -70,7 +110,7 @@ def main() -> None:
     arte = Image.open(FONTE).convert("RGB")
     SAIDA.mkdir(parents=True, exist_ok=True)
 
-    jpeg(arte, SAIDA / "prometeu-capa.jpg", 86)
+    jpeg(capa(), SAIDA / "prometeu-capa.jpg", 90)
 
     retrato = arte.crop(RETRATO)
     retrato = retrato.resize((640, round(640 * retrato.height / retrato.width)), Image.LANCZOS)

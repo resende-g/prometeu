@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/assets/prometeu-capa.jpg" alt="Prometeu: retrato de um homem negro em gravura sobre uma chapa de aço escovado, com o cabelo em chamas cor de osso rompendo a moldura e uma chama vermelha subindo do cigarro; ao lado, o logotipo PRO ME TEU em grafite cor de osso, com a tinta escorrendo" width="100%">
+  <img src="docs/brand/assets/prometeu-capa.jpg" alt="Prometeu: perfil de um homem de cabelo em dreads, com a cabeça baixa e um cigarro de que sobe uma fumaça vermelha, sobre fundo preto; embaixo, o nome PROMETEU em letra serifada itálica cor de osso" width="100%">
 </p>
 
 <p align="center">
@@ -363,7 +363,7 @@ Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Não h�
 
 A identidade visual parte de uma arte-mestra fornecida pelo mantenedor ([`docs/brand/fonte/prometeu-arte.png`](docs/brand/fonte/prometeu-arte.png)): um homem negro em gravura sobre uma chapa de aço escovado, com o cabelo em chamas cor de osso, uma chama vermelha e o logotipo **PRO / ME / TEU** em grafite escorrido. A paleta sai dela: preto, aço, osso e brasa. Regras em [docs/brand/README.md](docs/brand/README.md); o herói está em [docs/brand/CHARACTER_SPECIFICATION.md](docs/brand/CHARACTER_SPECIFICATION.md).
 
-A capa, a marca e o diagrama são gerados por dois scripts, de forma determinística e sem rede: [`gerar_ativos_raster.py`](docs/brand/gerar_ativos_raster.py) recorta da arte a capa, o retrato, o logotipo e o ícone do desktop (Pillow, que já vem com o pdfplumber), e [`gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py) desenha o diagrama da arquitetura e a marca (só biblioteca padrão). As animações param com `prefers-reduced-motion`.
+A capa, a marca e o diagrama são gerados por dois scripts, de forma determinística e sem rede: [`gerar_ativos_raster.py`](docs/brand/gerar_ativos_raster.py) monta a capa com a imagem do ícone e o nome, e recorta da arte o retrato e o logotipo (Pillow, que já vem com o pdfplumber), e [`gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py) desenha o diagrama da arquitetura e a marca (só biblioteca padrão). As animações param com `prefers-reduced-motion`.
 
 O ícone do aplicativo é outra imagem fornecida pelo autor, um perfil de cabelo em dreads com fumaça vermelha, de fundo transparente ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)); os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
 
