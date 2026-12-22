@@ -22,7 +22,7 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 </p>
 
 > [!NOTE]
-> **Estado atual (2026-12-22):** a versão mais nova é a [**0.3.3**](https://github.com/resende-g/prometeu/releases/tag/v0.3.3), com instalador para Windows. O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
+> **Estado atual (2026-12-22):** este repositório está na versão **0.3.4**. O instalador para Windows está na [release mais recente](https://github.com/resende-g/prometeu/releases/latest). O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
 
 ## Começar
 

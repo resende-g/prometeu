@@ -2,7 +2,7 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
-## [Não lançado]
+## [0.3.4] — 2026-12-22 — Ícone novo, leitor de notas em tela cheia e site
 
 ### Adicionado
 - Leitor de notas em tela cheia. Clicar numa estrela continua abrindo o painel lateral; **Ler nota** agora abre a nota inteira, formatada a partir do arquivo: títulos, listas aninhadas, tarefas, tabelas (também as mescladas), avisos, realce, código, notas de rodapé e as imagens extraídas do documento. Tem sumário, tags, propriedades e ligações; os links entre notas abrem no próprio leitor, com voltar e avançar. Antes, a nota aparecia no painel lateral, sem formatação e só com os primeiros 4.000 caracteres.
@@ -16,7 +16,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - Universo: o busto aparece pequeno no canto superior esquerdo da tela inicial e sai quando o painel da nota abre ali.
 - Protótipo Tauri (`apps/desktop`): a tela inicial mostra o busto no lugar do retrato na chapa de aço.
 - Capa do README e da prévia de link do site: o busto em cima do nome em serifada itálica, como no centro do Universo, no lugar do retrato com o cabelo em chamas e do logotipo em grafite.
-- Ícone do aplicativo com fundo transparente, sem o quadrado preto, no favicon, no instalador e na janela do Windows e no desktop. Nos tamanhos pequenos (até 48 px) a silhueta tem um fio cinza, para aparecer tanto em fundo claro quanto na barra de tarefas escura. No iPhone e no iPad, que não aceitam transparência, o fundo é preto.
+- O ícone passa a ter fundo transparente, sem o quadrado preto. Nos tamanhos pequenos (até 48 px) a silhueta tem um fio cinza, para aparecer tanto em fundo claro quanto na barra de tarefas escura. No iPhone e no iPad, que não aceitam transparência, o fundo é preto.
 
 ### Corrigido
 - Com uma nota aberta no Universo e a janela entre 721 e cerca de 1160 px de largura, a dock ficava por cima do painel e cobria o botão "Fechar". Agora o painel começa abaixo dela.
