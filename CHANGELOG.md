@@ -8,6 +8,10 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - Site do projeto em <https://resende-g.github.io/prometeu/>, na pasta `site/`: uma página com o Universo desenhado pelo código do próprio aplicativo, capturas da interface com dados fictícios, instalação, privacidade e limites. Sem rastreamento, cookies nem pedido a outro domínio.
 - Workflow `site`: monta e testa a página nos PRs e a publica no GitHub Pages pela `main`, se a release mais recente tiver o instalador do Windows.
 
+### Corrigido
+- Com uma nota aberta no Universo e a janela entre 721 e cerca de 1160 px de largura, a dock ficava por cima do painel e cobria o botão "Fechar". Agora o painel começa abaixo dela.
+- "Ler nota" não mostrava o texto em telas baixas (no celular e em janelas pequenas) quando a nota tinha várias ligações: a lista ocupava o painel inteiro. O texto agora mantém a altura dele, e o painel rola até as ligações.
+
 ## [0.3.3] — 2026-12-22 — Interface em vidro, vários documentos e atualização num clique
 
 A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.0 e inclui tudo da 0.3.1, que não chegou a ser publicada (ver a seção 0.3.1 do `CHANGELOG.md`).
