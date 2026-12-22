@@ -60,7 +60,7 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] J7 `prometeu assuntos sugerir`: áreas tiradas das tags, pastas e normas do vault
 - [x] J8 aplicativo do Windows instalável, conferido pelo mantenedor numa máquina Windows (informado em 2026-12-22)
 - [x] J9 Conectar com IA em um clique (Claude Code, Claude Desktop, Codex, Hermes) e skills em um clique
-- [x] J10 Procurar atualizações (única consulta à internet, só no clique)
+- [x] J10 Procurar atualizações (consulta à internet só no clique)
 - [x] J11 cabeçalho com painéis sobre o cosmos; envio em ícone com dica
 - [x] J12 vista Neural (cérebro de pontos) e arrastar com mola; versão 0.3.1
 
@@ -69,10 +69,12 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] Release publicada por workflow, com o instalador do Windows e o SHA-256
 - [x] CI sem run duplicado e com menos jobs de macOS
 - [x] Envio de vários arquivos, com o andamento de cada um
+- [x] Atualizar agora: o aplicativo do Windows baixa, confere e instala a versão nova num clique
+- [x] Interface em vidro com dock de ícones e esfera de Dyson de anéis no centro do cosmos
+- [x] Ingestão automática do que cair em `prometeu/_entrada/`, desligada por padrão
 
 ## Depois da 0.3.3
 
-- [x] Ingestão automática do que cair em `prometeu/_entrada/`, desligada por padrão
 - [ ] (proposta) `.canvas` e `.base` do Obsidian gerados a partir do mapa
 - [ ] (proposta) OCR local e opcional para PDF digitalizado
 

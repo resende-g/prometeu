@@ -343,6 +343,15 @@
   align-items: center;
   gap: 0.5rem;
 }
+.painel__progresso {
+  display: grid;
+  gap: 0.35rem;
+}
+.painel__progresso progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--brasa);
+}
 .painel__clientes {
   display: grid;
   gap: 0.5rem;

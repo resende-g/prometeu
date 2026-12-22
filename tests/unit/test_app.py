@@ -24,6 +24,10 @@ class _Janela:
         self.titulos: list[str] = []
         self.dialogos = 0
         self.native = None
+        self.fechada = 0
+
+    def destroy(self) -> None:
+        self.fechada += 1
 
     def load_html(self, conteudo: str) -> None:
         self.htmls.append(conteudo)
@@ -125,3 +129,22 @@ def test_sem_pywebview_explica_e_sai_com_1(
     monkeypatch.setattr(builtins, "__import__", sem_webview)
     assert app.main([]) == 1
     assert "pywebview" in capsys.readouterr().err
+
+
+def test_so_o_aplicativo_instalado_recebe_o_atualizar_agora(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from prometeu.application import atualizar
+
+    vault = _vault(tmp_path)
+    for instalado in (None, tmp_path):
+        monkeypatch.setattr(atualizar, "pasta_da_instalacao", lambda pasta=instalado: pasta)
+        janela, sessao = _Janela(None), app._Sessao()
+        try:
+            sessao.iniciar(janela, _Webview, app.Configuracao(vault), tmp_path / "config")
+            assert (sessao.servidor.atualizador is None) is (instalado is None)
+            if instalado is not None:
+                sessao.servidor.atualizador._fechar()
+                assert janela.fechada == 1
+        finally:
+            sessao.parar()

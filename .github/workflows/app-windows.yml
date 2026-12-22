@@ -36,6 +36,10 @@ jobs:
       - name: Montar o instalador
         shell: pwsh
         run: ./apps/windows/montar.ps1
+      - name: Testar a atualização por cima
+        shell: pwsh
+        timeout-minutes: 15
+        run: ./apps/windows/testar_atualizacao.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Prometeu-Setup-Windows

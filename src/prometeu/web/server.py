@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+from prometeu.application.atualizar import Atualizador
 from prometeu.document.contracts import InputError
 from prometeu.graph.limites import PRAZO_CONSULTA_WEB_S, TETO_RESPOSTA_WEB_BYTES
 from prometeu.web import integracoes
@@ -51,6 +52,7 @@ _PREFIXO_NO = "/api/no/"
 _PREFIXO_INGESTAO = "/api/ingestoes/"
 _ROTA_UPLOAD = "/api/upload"
 _ROTA_INTEGRACOES = "/api/integracoes"
+_ROTA_ATUALIZAR = "/api/atualizacoes/instalar"
 _ROTA_ENTRADA = "/api/entrada-automatica"
 _ACOES_ENTRADA = {
     _ROTA_ENTRADA + "/ligar": EntradaAutomatica.ligar,
@@ -384,10 +386,21 @@ class _Tratador(BaseHTTPRequestHandler):
         elif caminho == "/api/atualizacoes":
             if self.command != "POST":
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
-            corpo_json = integracoes.procurar_atualizacoes()
+            corpo_json = integracoes.procurar_atualizacoes(web.atualizador)
             self._enviar(
                 200,
                 json.dumps(corpo_json, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+                "application/json",
+            )
+        elif caminho == _ROTA_ATUALIZAR:
+            if self.command not in ("GET", "HEAD", "POST"):
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            andamento = integracoes.atualizar(
+                web.atualizador, web.upload.ingestoes, iniciar=self.command == "POST"
+            )
+            self._enviar(
+                200,
+                json.dumps(andamento, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
                 "application/json",
             )
         elif caminho == _ROTA_INTEGRACOES or caminho.startswith(_ROTA_INTEGRACOES + "/"):
@@ -471,6 +484,7 @@ class ServidorWeb:
         prazo_consulta_s: float = PRAZO_CONSULTA_WEB_S,
         teto_resposta_bytes: int = TETO_RESPOSTA_WEB_BYTES,
         ingestor: Ingestor | None = None,
+        atualizador: Atualizador | None = None,
         intervalo_entrada_s: float = INTERVALO_S,
     ) -> None:
         self.estaticos = _montar_estaticos(_PASTA_ESTATICA)
@@ -484,6 +498,7 @@ class ServidorWeb:
         self.watch = watch
         self.leitura = LeituraGrafo(vault, prazo_s=prazo_consulta_s, teto_bytes=teto_resposta_bytes)
         self.upload = ServicoUpload(vault, ingestor=ingestor)
+        self.atualizador = atualizador
         self.entrada = EntradaAutomatica(
             vault, self.upload.ingestoes, ingestor=ingestor, intervalo_s=intervalo_entrada_s
         )

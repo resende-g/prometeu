@@ -2,12 +2,23 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
-## [Não lançado]
+## [0.3.3] — 2026-12-22 — Interface em vidro, vários documentos e atualização num clique
+
+A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.0 e inclui tudo da 0.3.1, que não chegou a ser publicada (ver a seção 0.3.1 do `CHANGELOG.md`).
 
 ### Adicionado
+- Envio de vários PDF, EPUB e DOCX de uma vez, no painel e na página de envio, com o andamento de cada arquivo. Os documentos são lidos um por vez; se um falha, os outros continuam. Fechar o painel não interrompe a fila (recarregar a página, sim).
+- **Atualizar agora** (Configurações → Atualizações), no aplicativo do Windows: com um clique, baixa o instalador da release oficial no GitHub, confere o SHA-256, fecha o Prometeu, instala por cima e o abre de novo. Nada é baixado sem o clique, e o vault e as configurações não mudam. Quem tem a 0.3.1 ainda instala a 0.3.3 à mão; daí em diante, o botão basta. A atualização por cima é testada numa máquina Windows do CI, em toda montagem do instalador.
+- Workflow `release`, só à mão e só pela `main`: confere a versão e as notas, roda os testes, monta o instalador do Windows e publica a tag, as notas, o `Prometeu-Setup-<versão>.exe` e o `SHA256SUMS.txt`. Com isso, "Procurar atualizações" acha o instalador.
 - Leitura automática da pasta de entrada, desligada por padrão (Configurações, "Pasta de entrada"): com a opção ligada e o Prometeu aberto, todo PDF, EPUB ou DOCX novo em `prometeu/_entrada/` vira nota sozinho. Só lê um arquivo depois que ele para de mudar, um por vez, na mesma vaga do envio pela página. O que já estava na pasta ao ligar não é lido; o arquivo original não é movido nem apagado; a falha aparece com o motivo e só se repete se o arquivo mudar ou em "Tentar de novo". Rotas `GET /api/entrada-automatica` e `POST /api/entrada-automatica/ligar`, `/desligar` e `/tentar`; a escolha fica no vault, em `.prometeu/entrada-automatica.json`.
 
 ### Alterado
+- Ícone do aplicativo novo, fornecido pelo Gabriel: perfil com cabelo em dreads e fumaça vermelha, sobre fundo preto. Vale para o instalador e a janela do Windows, a interface web e o desktop.
+- A falha de leitura no envio diz o motivo (PDF digitalizado, com senha, EPUB com DRM) ou, nos casos raros, o código; e a página espera a ingestão até depois do prazo do servidor (160 s; antes desistia aos 120 s, com o servidor ainda ocupado).
+- CI: um run por mudança em vez de dois (`push` só na `main`; as branches, pelo PR), e três jobs de macOS por run em vez de cinco (Python 3.11, 3.13 e o desktop). O macOS deixa de testar o Python 3.12; o job `mcp` separado sai do macOS porque o `check` já roda os mesmos testes.
+- O instalador remove os pacotes Python da versão anterior antes de copiar os novos, para não sobrar arquivo antigo.
+- `actions/upload-artifact` fixada por SHA, a mesma versão que já rodava.
+- `README.md`, `STATUS.md`, `ROADMAP.md` e `ARCHITECTURE.md` atualizados com os gates G a J na `main`.
 - Interface web em vidro escuro, com uma dock de ícones no lugar da barra preta: no topo no computador, embaixo no celular; o nome de cada ícone aparece ao passar o mouse. Um ícone só alterna Universo e Cérebro; o filtro de tipos, os ajustes do céu, o grafo detalhado e Conectar com IA ganham ícone próprio. O céu ocupa a tela inteira.
 - O centro do cosmos vira uma pequena esfera de Dyson de anéis em movimento: a estrela brilha pelos vãos, que mudam enquanto os anéis se abrem e se encaixam de novo. Fica parada com "Girar" desligado ou movimento reduzido.
 - O logotipo e "Conhecimento local" saem do topo da interface web; o ícone do aplicativo fica no instalador e no favicon.
@@ -17,21 +28,6 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ### Corrigido
 - O desfoque atrás dos painéis não aparecia no Chrome nem no aplicativo do Windows: o minificador apagava o `backdrop-filter`.
-
-## [0.3.3] — 2026-12-22 — Envio de vários documentos e release com instalador
-
-A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.0 e inclui tudo da 0.3.1, que não chegou a ser publicada (ver a seção 0.3.1 do `CHANGELOG.md`).
-
-### Adicionado
-- Envio de vários PDF, EPUB e DOCX de uma vez, no painel e na página de envio, com o andamento de cada arquivo. Os documentos são lidos um por vez; se um falha, os outros continuam. Fechar o painel não interrompe a fila (recarregar a página, sim).
-- Workflow `release`, só à mão e só pela `main`: confere a versão e as notas, roda os testes, monta o instalador do Windows e publica a tag, as notas, o `Prometeu-Setup-<versão>.exe` e o `SHA256SUMS.txt`. Com isso, "Procurar atualizações" passa a levar a uma página com o instalador para baixar.
-
-### Alterado
-- Ícone do aplicativo novo, fornecido pelo Gabriel: perfil com cabelo em dreads e fumaça vermelha, sobre fundo preto. Vale para o instalador e a janela do Windows, a interface web e o desktop.
-- A falha de leitura no envio diz o motivo (PDF digitalizado, com senha, EPUB com DRM) ou, nos casos raros, o código; e a página espera a ingestão até depois do prazo do servidor (160 s; antes desistia aos 120 s, com o servidor ainda ocupado).
-- CI: um run por mudança em vez de dois (`push` só na `main`; as branches, pelo PR), e três jobs de macOS por run em vez de cinco (Python 3.11, 3.13 e o desktop). O macOS deixa de testar o Python 3.12; o job `mcp` separado sai do macOS porque o `check` já roda os mesmos testes.
-- `actions/upload-artifact` fixada por SHA, a mesma versão que já rodava.
-- `README.md`, `STATUS.md`, `ROADMAP.md` e `ARCHITECTURE.md` atualizados com os gates G a J na `main`.
 
 ## [0.3.1] — 2026-12-21 — Gate J: Universo, mapa para agentes, integração e nova identidade
 

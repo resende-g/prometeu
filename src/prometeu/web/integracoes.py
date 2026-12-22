@@ -10,10 +10,12 @@ from pathlib import Path
 from typing import Any
 
 from prometeu.application import atualizacoes, conectar_ia
+from prometeu.application.atualizar import Atualizador, Liberar
 from prometeu.application.integracao import detectar, instalar_skills, skills_empacotadas
 from prometeu.web.middleware import ErroWeb
+from prometeu.web.upload import IngestaoManager
 
-__all__ = ["executar", "listar", "procurar_atualizacoes"]
+__all__ = ["atualizar", "executar", "listar", "procurar_atualizacoes"]
 
 
 def listar(vault: Path) -> dict[str, Any]:
@@ -45,9 +47,32 @@ def executar(vault: Path, alvo: str) -> dict[str, Any]:
     return {"cliente": asdict(estado)}
 
 
-def procurar_atualizacoes() -> dict[str, Any]:
-    """``POST /api/atualizacoes``: a única consulta à internet, feita só neste clique."""
+def procurar_atualizacoes(atualizador: Atualizador | None = None) -> dict[str, Any]:
+    """``POST /api/atualizacoes``: consulta a lista de versões, só neste clique."""
     try:
-        return asdict(atualizacoes.procurar())
+        achado = atualizacoes.procurar()
     except atualizacoes.AtualizacaoIndisponivel as erro:
         raise ErroWeb(503, "UPDATE_CHECK_UNAVAILABLE", str(erro)) from None
+    pode = atualizador is not None and achado.ha_nova and achado.instalador
+    return {**asdict(achado), "pode_instalar": pode}
+
+
+def atualizar(
+    atualizador: Atualizador | None, ingestoes: IngestaoManager, *, iniciar: bool
+) -> dict[str, Any]:
+    """``GET`` ou ``POST /api/atualizacoes/instalar``; nenhum dado da requisição é usado."""
+    if atualizador is None:
+        raise ErroWeb(
+            409, "UPDATE_NOT_SUPPORTED", "Só o aplicativo instalado no Windows se atualiza sozinho."
+        )
+
+    def reservar() -> Liberar | None:
+        try:
+            vaga = ingestoes.iniciar("")
+        except ErroWeb:
+            return None
+        return lambda: ingestoes.finalizar(vaga)
+
+    if iniciar:
+        atualizador.iniciar(reservar)
+    return atualizador.estado()

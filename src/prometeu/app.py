@@ -10,7 +10,8 @@
 
 O pywebview é dependência só do aplicativo (``apps/windows/requirements-app.lock``), não do
 núcleo: sem ele, o módulo explica o que falta e sai com código 1. Ao fechar a janela, o servidor
-e a observação param. Nada sai da máquina.
+e a observação param. Nada sai da máquina; a internet só entra nos cliques em "Procurar
+atualizações" e "Atualizar agora" (este, só no aplicativo instalado pelo instalador do Windows).
 """
 
 import argparse
@@ -146,6 +147,7 @@ class _Sessao:
         self.observador: threading.Thread | None = None
 
     def iniciar(self, janela: Any, webview: Any, config: Configuracao, pasta: Path) -> None:
+        from prometeu.application.atualizar import Atualizador
         from prometeu.document.contracts import PrometeuError
         from prometeu.graph.watch import observar
         from prometeu.web.server import ServidorWeb
@@ -182,7 +184,11 @@ class _Sessao:
             janela.load_html(tela("Não foi possível indexar o vault.", falha[0]))
             return
         try:
-            self.servidor = ServidorWeb(vault=vault, watch=True)
+            self.servidor = ServidorWeb(
+                vault=vault,
+                watch=True,
+                atualizador=Atualizador.da_instalacao(fechar=janela.destroy),
+            )
             self.servidor.iniciar()
         except PrometeuError as erro:
             janela.load_html(tela("Não foi possível abrir a interface.", f"{erro.code}: {erro}"))

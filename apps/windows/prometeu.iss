@@ -41,6 +41,10 @@ Name: "desktopicon"; Description: "Criar um atalho na Área de Trabalho"; GroupD
 [Files]
 Source: "{#Fonte}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+[InstallDelete]
+; Atualização por cima: sem isto, arquivos que saíram da versão nova ficariam para trás.
+Type: filesandordirs; Name: "{app}\python\Lib\site-packages"
+
 [Icons]
 Name: "{autoprograms}\Prometeu"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app"; WorkingDir: "{app}"; IconFilename: "{app}\prometeu.ico"; AppUserModelID: "Resende.Prometeu"; Comment: "O universo do seu conhecimento"
 Name: "{autoprograms}\Prometeu (trocar o vault)"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app --escolher-vault"; WorkingDir: "{app}"; IconFilename: "{app}\prometeu.ico"; AppUserModelID: "Resende.Prometeu"
@@ -48,7 +52,15 @@ Name: "{autodesktop}\Prometeu"; Filename: "{app}\python\pythonw.exe"; Parameters
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app"; WorkingDir: "{app}"; Description: "Abrir o Prometeu"; Flags: nowait postinstall skipifsilent
+; "Atualizar agora" (src/prometeu/application/atualizar.py) instala com /SILENT /REABRIR=1.
+Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app"; WorkingDir: "{app}"; Flags: nowait skipifnotsilent; Check: PediuParaReabrir
 
 [UninstallDelete]
 ; caches .pyc criados ao rodar; a configuração (%APPDATA%\Prometeu) e o vault não são tocados
 Type: filesandordirs; Name: "{app}\python"
+
+[Code]
+function PediuParaReabrir: Boolean;
+begin
+  Result := ExpandConstant('{param:REABRIR|0}') = '1';
+end;
