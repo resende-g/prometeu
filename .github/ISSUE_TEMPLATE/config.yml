@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Falha de segurança
+    url: https://github.com/resende-g/prometeu/blob/main/SECURITY.md
+    about: Leia a política antes de escrever. Não publique os detalhes da falha numa issue.
+  - name: Instalação e uso
+    url: https://github.com/resende-g/prometeu#readme
+    about: O README explica como instalar, usar e conectar com a sua IA.
