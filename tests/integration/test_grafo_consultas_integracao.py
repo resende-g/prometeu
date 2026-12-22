@@ -417,7 +417,12 @@ def test_subgrafo_global_e_com_foco_no_indice_real(tmp_path: Path) -> None:
     parcial = consultas.subgrafo(FiltroGrafo(), limite_nos=3)
     foco = consultas.subgrafo(FiltroGrafo(foco=D1, saltos=1), limite_nos=100)
 
-    esperados = _sql(db, "SELECT COUNT(*) FROM nos WHERE tipo NOT IN ('secao', 'trecho')")[0][0]
+    # a nota gerada de uma entidade não é um nó à parte: a estrela é a da entidade
+    esperados = _sql(
+        db,
+        "SELECT COUNT(*) FROM nos AS n LEFT JOIN arquivos AS a ON a.id = n.arquivo_id "
+        "WHERE n.tipo NOT IN ('secao', 'trecho') AND COALESCE(a.origem, '') <> 'entidade'",
+    )[0][0]
     assert len(global_.nos) == global_.total_nos == esperados and not global_.parcial
     assert not any(n.tipo in (TipoNo.SECAO, TipoNo.TRECHO) for n in global_.nos)
     assert (

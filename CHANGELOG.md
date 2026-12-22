@@ -11,6 +11,10 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 ### Alterado
 - Ícone do aplicativo com fundo transparente, sem o quadrado preto, no favicon, no instalador e na janela do Windows e no desktop. Nos tamanhos pequenos (até 48 px) a silhueta tem um fio claro, para aparecer na barra de tarefas escura. No iPhone e no iPad, que não aceitam transparência, o fundo é osso.
 
+### Corrigido
+- As notas que o Prometeu gera para leis, julgados, órgãos, obras e pessoas (`prometeu/normas/` etc.) apareciam duas vezes no Universo e no grafo, como documento e como a própria entidade, e entravam na conta de documentos: um vault com 38 notas que citam 40 normas mostrava "Documentos 78". Agora cada uma é uma estrela só, a da entidade, com as ligações e a pasta da nota gerada, e a conta é a dos documentos de verdade. Vale também para o `mapa` e para a busca, que não repete o título da lei e continua achando o que você anotou na nota dela. O índice não muda, e não é preciso reindexar.
+- Ao abrir uma lei (ou julgado, órgão, obra, pessoa), o leitor de notas mostra também as tags que você pôs na nota dela. A ferramenta MCP `ler_nota`, que devolvia a lei sem texto, passa a trazer o que você anotou nela, com o `caminho` e as tags.
+
 ## [0.3.3] — 2026-12-22 — Interface em vidro, vários documentos e atualização num clique
 
 A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.0 e inclui tudo da 0.3.1, que não chegou a ser publicada (ver a seção 0.3.1 do `CHANGELOG.md`).
