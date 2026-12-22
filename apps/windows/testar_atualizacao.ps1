@@ -23,6 +23,7 @@ function Conferir([bool]$certo, [string]$oque) {
     Write-Host "ok: $oque"
 }
 function Aplicativos {
+    # Quem chama usa @(Aplicativos): sem nenhum processo, o PowerShell devolve $null.
     @(Get-CimInstance Win32_Process -Filter "Name='pythonw.exe'" |
         Where-Object { $_.ExecutablePath -eq $pythonw -and $_.CommandLine -like "*prometeu.app*" })
 }
@@ -32,7 +33,7 @@ $p = Start-Process $instalador "/VERYSILENT /SUPPRESSMSGBOXES /SP- /NORESTART" -
 Conferir ($p.ExitCode -eq 0) "primeira instalação"
 Conferir (Test-Path $python) "Python embutido no lugar"
 Start-Sleep -Seconds 2
-Conferir ((Aplicativos).Count -eq 0) "instalação silenciosa comum não abre o aplicativo"
+Conferir (@(Aplicativos).Count -eq 0) "instalação silenciosa comum não abre o aplicativo"
 
 $vault = Join-Path $temp "vault"
 New-Item -ItemType Directory -Force $vault | Out-Null
