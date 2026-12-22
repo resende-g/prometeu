@@ -2,6 +2,11 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [Não lançado]
+
+### Alterado
+- `README.md` e `SECURITY.md` indicam o canal privado do GitHub (**Security → Report a vulnerability**) para relatar falhas de segurança, no lugar do aviso de que não havia canal.
+
 ## [0.3.4] — 2026-12-22 — Ícone novo, leitor de notas em tela cheia e site
 
 ### Adicionado

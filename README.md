@@ -357,7 +357,7 @@ Não há conta, serviço remoto nem telemetria. A internet só é usada quando v
 
 Um cliente de IA que você ligar ao servidor MCP decide, por conta própria, o que envia ao provedor dele; o Prometeu não envia nada.
 
-Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Não há canal privado de reporte configurado: combine um canal com o mantenedor antes de divulgar uma vulnerabilidade.
+Leia [SECURITY.md](SECURITY.md) antes de usar com documentos sensíveis. Para relatar uma falha de segurança em particular, use [**Security → Report a vulnerability**](https://github.com/resende-g/prometeu/security/advisories/new) no repositório; não publique os detalhes numa issue.
 
 ## Identidade e autoria
 
