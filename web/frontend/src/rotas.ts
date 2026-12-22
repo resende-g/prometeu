@@ -17,7 +17,7 @@ export interface Rota {
 export const ROTAS: Record<IdRota, Rota> = {
   inicio: { caminho: "/", rotulo: "Universo", menu: true },
   conhecimento: { caminho: "/conhecimento", rotulo: "Grafo", menu: true },
-  upload: { caminho: "/upload", rotulo: "Enviar documento", menu: true },
+  upload: { caminho: "/upload", rotulo: "Enviar documentos", menu: true },
   "conectar-ia": { caminho: "/conectar-ia", rotulo: "Conectar com IA", menu: true },
   configuracoes: { caminho: "/configuracoes", rotulo: "Configurações", menu: true },
   termos: { caminho: "/termos", rotulo: "Termos", menu: true },

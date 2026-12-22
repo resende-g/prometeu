@@ -1,8 +1,10 @@
 name: app-windows
 # Monta o instalador do Prometeu para Windows (apps/windows/montar.ps1) e o publica como
-# artefato do run. Roda à mão (workflow_dispatch) e quando o app, a interface ou o núcleo mudam.
+# artefato do run. Roda à mão (workflow_dispatch), quando o app, a interface ou o núcleo mudam, e
+# dentro do workflow release (workflow_call).
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     paths:
       - 'apps/windows/**'
@@ -34,8 +36,7 @@ jobs:
       - name: Montar o instalador
         shell: pwsh
         run: ./apps/windows/montar.ps1
-      # Fixar por SHA quando o mantenedor conferir a versão (as demais actions são fixadas).
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Prometeu-Setup-Windows
           path: build/windows/Prometeu-Setup-*.exe

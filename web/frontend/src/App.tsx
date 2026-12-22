@@ -4,6 +4,7 @@ import { Navegacao } from "./components/Navegacao";
 import type { NotaLida } from "./components/Universo";
 import type { MapaVault, RespostaGrafo } from "./grafo/tipos";
 import { mensagemDeErro, useApi } from "./hooks/useApi";
+import { motivoDaFalha, useFilaEnvio, type ResultadoEnvio } from "./hooks/useFilaEnvio";
 import { useRota } from "./hooks/useRota";
 import { ConectarIA } from "./pages/ConectarIA";
 import { Configuracoes, type ConfigServidor } from "./pages/Configuracoes";
@@ -11,10 +12,14 @@ import { Conhecimento } from "./pages/Conhecimento";
 import { ErroAuth } from "./pages/ErroAuth";
 import { Inicio } from "./pages/Inicio";
 import { Termos } from "./pages/Termos";
-import { Upload, type EstadoUpload } from "./pages/Upload";
+import { Upload } from "./pages/Upload";
 import { navegar } from "./rotas";
 import { EVENTO_ATUALIZAR, avisarAtualizacao } from "./universo/estado";
 
+const LIMITE_PADRAO_BYTES = 50 * 1024 * 1024;
+// Um pouco além do prazo do servidor (150 s): se a página desistisse antes, o próximo arquivo da
+// fila encontraria a ingestão ainda ocupada.
+const PRAZO_INGESTAO_S = 160;
 const CHAVE_TRANSPARENCIA = "prometeu.reduzirTransparencia";
 
 function lerTransparencia(): boolean {
@@ -62,20 +67,23 @@ function PaginaConhecimento() {
   return <Conhecimento estado={useApi<RespostaGrafo>("/api/grafo", negar)} />;
 }
 
-async function acompanhar(id: string): Promise<EstadoUpload> {
-  for (let i = 0; i < 120; i++) {
+async function acompanhar(id: string): Promise<ResultadoEnvio> {
+  for (let i = 0; i < PRAZO_INGESTAO_S; i++) {
     const e = (await requisitar(`/api/ingestoes/${encodeURIComponent(id)}`)) as {
       estado: string;
+      codigo?: string;
     };
     if (e.estado === "concluida") return { tipo: "concluida" };
-    if (e.estado === "falhou") return { tipo: "erro", mensagem: "A ingestão falhou." };
+    if (e.estado === "falhou") {
+      return { tipo: "erro", mensagem: motivoDaFalha(e.codigo) };
+    }
     await new Promise((r) => setTimeout(r, 1000));
   }
   return { tipo: "erro", mensagem: "A ingestão demorou demais." };
 }
 
 /** Envia o arquivo, acompanha a ingestão e, se der certo, avisa o cosmos para se atualizar. */
-async function enviarArquivo(arquivo: File): Promise<EstadoUpload> {
+async function enviarArquivo(arquivo: File): Promise<ResultadoEnvio> {
   try {
     const { id } = (await requisitar("/api/upload", {
       metodo: "POST",
@@ -93,21 +101,14 @@ async function enviarArquivo(arquivo: File): Promise<EstadoUpload> {
   }
 }
 
-function PaginaUpload() {
-  const config = useApi<ConfigServidor>("/api/config");
-  const [estado, setEstado] = useState<EstadoUpload>({ tipo: "ocioso" });
-  const limite = config.tipo === "pronto" ? config.dados.limite_upload_bytes : 50 * 1024 * 1024;
-  const enviar = (arquivo: File) => {
-    setEstado({ tipo: "enviando" });
-    void enviarArquivo(arquivo).then(setEstado);
-  };
-  return <Upload limiteBytes={limite} estado={estado} aoEscolher={enviar} />;
-}
-
 export default function App() {
   const rota = useRota();
   const [reduzir, setReduzir] = useState(lerTransparencia);
   const config = useApi<ConfigServidor>("/api/config");
+  const fila = useFilaEnvio(
+    enviarArquivo,
+    config.tipo === "pronto" ? config.dados.limite_upload_bytes : LIMITE_PADRAO_BYTES,
+  );
 
   useEffect(() => {
     document.documentElement.dataset.reduzirTransparencia = String(reduzir);
@@ -130,8 +131,7 @@ export default function App() {
     <>
       <Navegacao
         atual={rota}
-        enviar={enviarArquivo}
-        limiteBytes={config.tipo === "pronto" ? config.dados.limite_upload_bytes : undefined}
+        fila={fila}
         servidor={config.tipo === "pronto" ? { vault: config.dados.vault, versao: config.dados.versao } : null}
         reduzirTransparencia={reduzir}
         aoAlternarTransparencia={alternar}
@@ -141,7 +141,7 @@ export default function App() {
           <PaginaInicio aoVivo={config.tipo === "pronto" && config.dados.watch} />
         )}
         {rota === "conhecimento" && <PaginaConhecimento />}
-        {rota === "upload" && <PaginaUpload />}
+        {rota === "upload" && <Upload fila={fila} />}
         {rota === "conectar-ia" && <ConectarIA />}
         {rota === "configuracoes" && (
           <Configuracoes estado={config} reduzirTransparencia={reduzir} aoAlternar={alternar} />

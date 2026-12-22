@@ -5,8 +5,11 @@ e sem instalar Python à parte.
 
 ## Instalar
 
-1. Baixe `Prometeu-Setup-<versão>.exe` do artefato `Prometeu-Setup-Windows` do workflow
-   **app-windows** (aba Actions do repositório, run mais recente da branch).
+1. Baixe `Prometeu-Setup-<versão>.exe` da
+   [release mais recente](https://github.com/resende-g/prometeu/releases) (a partir da 0.3.3).
+   Para testar uma branch, use o artefato `Prometeu-Setup-Windows` do workflow **app-windows**.
+   Para conferir o arquivo, compare `Get-FileHash .\Prometeu-Setup-<versão>.exe` com o
+   `SHA256SUMS.txt` da release.
 2. Abra o instalador. Ele não é assinado digitalmente: se o Windows mostrar "O Windows
    protegeu o computador", clique em **Mais informações** e depois em **Executar assim mesmo**.
 3. O Prometeu é instalado só para o seu usuário, sem pedir administrador, em
@@ -47,3 +50,12 @@ A janela usa o WebView2 (o motor do Edge), que já vem no Windows 10 e 11. Desin
 O Python é completo (não o "embeddable"), então a leitura de documentos continua isolada num
 processo separado, como na linha de comando. O ícone é `apps/desktop/src-tauri/icons/icon.ico`,
 gerado por `docs/brand/gerar_icones.py`.
+
+## Publicar uma versão
+
+1. No PR, suba a versão em `pyproject.toml` e `src/prometeu/__init__.py` e escreva a seção
+   `## [<versão>]` do `CHANGELOG.md`, que vira o texto da release.
+2. Depois do merge na `main`: aba Actions → **release** → **Run workflow**, na `main`.
+
+O workflow recusa outra branch, versão sem notas e tag que já existe; roda os testes, monta o
+instalador e só então cria a tag `v<versão>` e a release com o `.exe` e o `SHA256SUMS.txt`.

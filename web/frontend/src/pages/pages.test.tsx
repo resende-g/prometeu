@@ -6,6 +6,7 @@ import { Configuracoes } from "./Configuracoes";
 import { ErroAuth } from "./ErroAuth";
 import { Inicio } from "./Inicio";
 import { Termos } from "./Termos";
+import type { ItemEnvio } from "../hooks/useFilaEnvio";
 import { Upload } from "./Upload";
 import { Navegacao } from "../components/Navegacao";
 import { GRAFO_EXEMPLO } from "../grafo/exemplo";
@@ -21,10 +22,10 @@ const CONFIG = {
 
 describe("Navegação", () => {
   it("logotipo leva ao início e os botões abrem painéis (sem trocar de tela)", () => {
-    const m = html(<Navegacao atual="inicio" />);
+    const m = html(<Navegacao atual="inicio" fila={{ itens: [], limiteBytes: 1024, adicionar: () => {} }} />);
     expect(m).toContain(`href="${ROTAS.inicio.caminho}"`);
     expect(m).toContain('aria-expanded="false"');
-    expect(m).toContain('aria-label="Enviar documento"');
+    expect(m).toContain('aria-label="Enviar documentos"');
     expect(m).toContain('aria-current="page"');
   });
 });
@@ -72,19 +73,31 @@ describe("Conhecimento", () => {
 });
 
 describe("Upload", () => {
-  it("estado inicial indica o limite e formatos", () => {
-    const m = html(<Upload limiteBytes={52428800} estado={{ tipo: "ocioso" }} aoEscolher={() => {}} />);
+  const fila = (itens: ItemEnvio[]) => ({ itens, limiteBytes: 52428800, adicionar: () => {} });
+  it("estado inicial indica o limite e formatos, e aceita vários arquivos", () => {
+    const m = html(<Upload fila={fila([])} />);
     expect(m).toContain("50 MiB");
     expect(m).toContain("PDF");
     expect(m).toContain('type="file"');
+    expect(m).toContain("multiple");
+    expect(m).not.toContain('role="status"');
   });
-  it("enviando, concluída e erro", () => {
-    const base = { limiteBytes: 1024, aoEscolher: () => {} };
-    expect(html(<Upload {...base} estado={{ tipo: "enviando" }} />)).toContain("Enviando");
-    expect(html(<Upload {...base} estado={{ tipo: "concluida" }} />)).toContain("concluída");
-    const e = html(<Upload {...base} estado={{ tipo: "erro", mensagem: "Formato não reconhecido." }} />);
-    expect(e).toContain("Formato não reconhecido.");
-    expect(e).toContain('role="alert"');
+  it("mostra o andamento de cada arquivo e o resumo", () => {
+    const m = html(
+      <Upload
+        fila={fila([
+          { id: 1, nome: "a.pdf", estado: { tipo: "concluida" } },
+          { id: 2, nome: "b.epub", estado: { tipo: "erro", mensagem: "Formato não reconhecido." } },
+          { id: 3, nome: "c.docx", estado: { tipo: "enviando" } },
+          { id: 4, nome: "d.pdf", estado: { tipo: "na-fila" } },
+        ])}
+      />,
+    );
+    expect(m).toContain("1 de 4 prontos, 1 com erro");
+    for (const t of ["a.pdf", "virou nota", "Formato não reconhecido.", "Enviando", "Na fila"]) {
+      expect(m).toContain(t);
+    }
+    expect(m).toContain('role="alert"');
   });
 });
 

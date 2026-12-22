@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import logotipo from "../assets/prometeu-logotipo.png";
+import type { FilaEnvio } from "../hooks/useFilaEnvio";
 import { ROTAS, navegar, type IdRota } from "../rotas";
 import { Icone } from "./Icone";
 import { PainelConfiguracoes, type InfoServidor } from "./paineis/PainelConfiguracoes";
-import { PainelEnvio, type Enviar } from "./paineis/PainelEnvio";
+import { PainelEnvio } from "./paineis/PainelEnvio";
 import { PainelGrafo } from "./paineis/PainelGrafo";
 import { PainelUniverso } from "./paineis/PainelUniverso";
 
@@ -30,12 +31,11 @@ export function LinkSpa({ para, children, className }: LinkProps) {
 type Painel = "universo" | "grafo" | "envio" | "configuracoes";
 
 export const DESCRICAO_ENVIO =
-  "Enviar documento: PDF, EPUB ou DOCX. Cada documento vira uma nota no seu vault, na pasta do assunto.";
+  "Enviar documentos: PDF, EPUB ou DOCX, um ou vários. Cada documento vira uma nota no seu vault, na pasta do assunto.";
 
 interface Props {
   atual: IdRota;
-  enviar?: Enviar;
-  limiteBytes?: number;
+  fila: FilaEnvio;
   servidor?: InfoServidor | null;
   reduzirTransparencia?: boolean;
   aoAlternarTransparencia?: (valor: boolean) => void;
@@ -48,8 +48,7 @@ interface Props {
  */
 export function Navegacao({
   atual,
-  enviar,
-  limiteBytes = 50 * 1024 * 1024,
+  fila,
   servidor = null,
   reduzirTransparencia = false,
   aoAlternarTransparencia = () => undefined,
@@ -109,7 +108,7 @@ export function Navegacao({
             <button
               type="button"
               className="cabecalho__envio"
-              aria-label="Enviar documento"
+              aria-label="Enviar documentos"
               aria-describedby={`${base}-dica`}
               aria-expanded={aberto === "envio"}
               aria-controls={idPainel("envio")}
@@ -147,8 +146,8 @@ export function Navegacao({
         </div>
       )}
       {aberto === "envio" && (
-        <div id={idPainel("envio")} role="dialog" aria-label="Enviar documento" className="chapa cabecalho__painel">
-          <PainelEnvio enviar={enviar} limiteBytes={limiteBytes} />
+        <div id={idPainel("envio")} role="dialog" aria-label="Enviar documentos" className="chapa cabecalho__painel">
+          <PainelEnvio fila={fila} />
         </div>
       )}
       {aberto === "configuracoes" && (

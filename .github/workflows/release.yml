@@ -1,0 +1,72 @@
+name: release
+# Publica a versão do pyproject.toml. Só à mão, a partir da main: aba Actions → release →
+# Run workflow. Confere e testa, monta o instalador do Windows, cria a tag v<versão> e a release
+# com as notas do CHANGELOG, o instalador e o SHA256SUMS.txt.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release
+jobs:
+  conferir:
+    runs-on: ubuntu-latest
+    outputs:
+      versao: ${{ steps.versao.outputs.versao }}
+    steps:
+      - name: Só a partir da main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Rode este workflow a partir da main."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+      - name: Versão nova e com notas
+        id: versao
+        run: |
+          versao="$(python .github/scripts/notas_da_versao.py versao)"
+          python .github/scripts/notas_da_versao.py notas > /dev/null
+          tags="$(git ls-remote --tags origin "refs/tags/v$versao")"
+          if [ -n "$tags" ]; then
+            echo "::error::A tag v$versao já existe; suba a versão antes de publicar."
+            exit 1
+          fi
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+      - run: python -m pip install --require-hashes -r requirements-dev.lock
+      - run: python -m pip install --require-hashes -r requirements-mcp.lock
+      - run: python -m pip install --no-deps -e '.[dev,mcp]'
+      - run: python -m ruff check .
+      - run: python -m mypy src/prometeu
+      - run: python -m pytest
+
+  instalador:
+    needs: conferir
+    uses: ./.github/workflows/app-windows.yml
+
+  publicar:
+    needs: [conferir, instalador]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSAO: ${{ needs.conferir.outputs.versao }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.13'
+      - name: Instalador deste run e SHA-256
+        run: |
+          gh run download "$GITHUB_RUN_ID" --name Prometeu-Setup-Windows --dir saida
+          cd saida
+          sha256sum "Prometeu-Setup-$VERSAO.exe" > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - name: Tag e release
+        run: |
+          python .github/scripts/notas_da_versao.py notas > notas.md
+          gh release create "v$VERSAO" --target "$GITHUB_SHA" --title "Prometeu v$VERSAO" \
+            --notes-file notas.md "saida/Prometeu-Setup-$VERSAO.exe" saida/SHA256SUMS.txt

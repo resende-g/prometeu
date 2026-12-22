@@ -1,15 +1,23 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { servidor } from "../test/servidor";
 import { obterAjustes, reiniciarAjustes } from "../universo/estado";
-import { DESCRICAO_ENVIO, Navegacao } from "./Navegacao";
+import { useFilaEnvio, type Enviar, type ResultadoEnvio } from "../hooks/useFilaEnvio";
+import { DESCRICAO_ENVIO, Navegacao as Cabecalho } from "./Navegacao";
 
 afterEach(() => {
   window.localStorage.clear();
   reiniciarAjustes();
 });
+
+type PropsCabecalho = Omit<Parameters<typeof Cabecalho>[0], "fila"> & { enviar?: Enviar; limiteBytes?: number };
+
+/** O cabeçalho com a fila de verdade, como no App. */
+function Navegacao({ enviar = () => Promise.resolve({ tipo: "concluida" }), limiteBytes = 1024, ...resto }: PropsCabecalho) {
+  return <Cabecalho {...resto} fila={useFilaEnvio(enviar, limiteBytes)} />;
+}
 
 const CLIENTES = {
   clientes: [
@@ -26,7 +34,7 @@ describe("Cabeçalho com painéis", () => {
     render(<Navegacao atual="inicio" />);
     expect(screen.getByRole("button", { name: /Universo/ })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: /Grafo/ })).toBeInTheDocument();
-    const envio = screen.getByRole("button", { name: "Enviar documento" });
+    const envio = screen.getByRole("button", { name: "Enviar documentos" });
     expect(envio).toHaveTextContent("");
     expect(envio).toHaveAccessibleDescription(DESCRICAO_ENVIO);
     expect(screen.getByRole("tooltip")).toHaveTextContent("PDF, EPUB ou DOCX");
@@ -72,18 +80,49 @@ describe("Cabeçalho com painéis", () => {
     expect(obterAjustes().tiposOcultos).toEqual([]);
   });
 
-  it("envio no próprio painel: escolher o arquivo e ver o resultado", async () => {
+  it("envia vários arquivos, um por vez, e uma falha não para a fila", async () => {
     const usuario = userEvent.setup();
-    const enviar = vi.fn().mockResolvedValue({ tipo: "concluida" });
+    const fins: ((r: ResultadoEnvio) => void)[] = [];
+    const enviar = vi.fn<Enviar>(() => new Promise((r) => fins.push(r)));
     render(<Navegacao atual="inicio" enviar={enviar} limiteBytes={1024} />);
-    await usuario.click(screen.getByRole("button", { name: "Enviar documento" }));
-    const arquivo = new File(["%PDF"], "lei.pdf", { type: "application/pdf" });
-    await usuario.upload(screen.getByLabelText("Escolher arquivo para enviar"), arquivo);
-    expect(enviar).toHaveBeenCalledWith(arquivo);
+    await usuario.click(screen.getByRole("button", { name: "Enviar documentos" }));
+    await usuario.upload(screen.getByLabelText("Escolher arquivos para enviar"), [
+      new File(["%PDF"], "lei.pdf"),
+      new File([new Uint8Array(2048)], "grande.pdf"),
+      new File(["PK"], "livro.epub"),
+      new File(["PK"], "parecer.docx"),
+    ]);
+    const linha = (nome: string) => screen.getByText(nome).closest("li")!;
+    expect(linha("grande.pdf")).toHaveTextContent("passa de");
+    expect(linha("lei.pdf")).toHaveTextContent("Enviando");
+    expect(linha("livro.epub")).toHaveTextContent("Na fila");
+    expect(enviar).toHaveBeenCalledTimes(1);
+
+    await act(async () => fins[0]!({ tipo: "erro", mensagem: "Não foi possível ler (PDF_ENCRYPTED)." }));
+    expect(linha("lei.pdf")).toHaveTextContent("PDF_ENCRYPTED");
+    expect(linha("livro.epub")).toHaveTextContent("Enviando");
+    expect(enviar).toHaveBeenCalledTimes(2);
+
+    // fechar o painel não perde a fila
+    await usuario.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    await act(async () => fins[1]!({ tipo: "concluida" }));
+    await act(async () => fins[2]!({ tipo: "concluida" }));
+    await usuario.click(screen.getByRole("button", { name: "Enviar documentos" }));
+    expect(screen.getByRole("status")).toHaveTextContent("2 de 4 prontos, 2 com erro");
+    expect(enviar.mock.calls.map(([f]) => f.name)).toEqual(["lei.pdf", "livro.epub", "parecer.docx"]);
+  });
+
+  it("lote novo substitui o que já terminou; soltar arquivos no painel também envia", async () => {
+    const usuario = userEvent.setup();
+    render(<Navegacao atual="inicio" />);
+    await usuario.click(screen.getByRole("button", { name: "Enviar documentos" }));
+    await usuario.upload(screen.getByLabelText("Escolher arquivos para enviar"), new File(["%PDF"], "um.pdf"));
     expect(await screen.findByText(/virou nota/)).toBeInTheDocument();
-    const grande = new File([new Uint8Array(2048)], "grande.pdf");
-    await usuario.upload(screen.getByLabelText("Escolher arquivo para enviar"), grande);
-    expect(screen.getByRole("alert")).toHaveTextContent("passa de");
+    const area = screen.getByText(/Solte aqui/).parentElement!;
+    fireEvent.drop(area, { dataTransfer: { files: [new File(["a"], "dois.pdf"), new File(["b"], "tres.pdf")] } });
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("2 de 2 prontos"));
+    expect(screen.queryByText("um.pdf")).toBeNull();
   });
 
   it("Configurações: conectar IA com um clique, termos e procurar atualizações", async () => {

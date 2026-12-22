@@ -38,7 +38,7 @@ Não é mascote, não fala e não representa uma IA. Não carrega símbolo polí
 |---|---|---|
 | Arte inteira | `assets/prometeu-capa.jpg` | README, apresentações, capa |
 | Retrato | `assets/prometeu-retrato.jpg` | página inicial da interface web, tela inicial do desktop |
-| Cabeça em chamas, quadrada | `apps/desktop/src-tauri/icons/icon.png` | ícone do app |
+| Perfil com cabelo em dreads e fumaça vermelha, sobre preto | `docs/brand/assets/icone-fonte.webp` | ícone do app (imagem própria, não é recorte da arte) |
 | Logotipo | `assets/prometeu-logotipo.png` | cabeçalhos e barra lateral |
 
 Todos saem de `gerar_ativos_raster.py`. Um recorte novo entra lá, com a região medida na arte-mestra, não num editor de imagem.
