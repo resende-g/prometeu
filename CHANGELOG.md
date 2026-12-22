@@ -2,6 +2,12 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## Não lançado
+
+### Corrigido
+- As notas que o Prometeu gera para leis, julgados, órgãos, obras e pessoas (`prometeu/normas/` etc.) apareciam duas vezes no Universo e no grafo, como documento e como a própria entidade, e entravam na conta de documentos: um vault com 38 notas que citam 40 normas mostrava "Documentos 78". Agora cada uma é uma estrela só, a da entidade, com as ligações e a pasta da nota gerada, e a conta é a dos documentos de verdade. Vale também para o `mapa` e para a busca, que não repete o título da lei e continua achando o que você anotou na nota dela. O índice não muda, e não é preciso reindexar.
+- "Ler nota" numa lei (ou julgado, órgão, obra, pessoa) abria vazio, porque o texto estava na estrela repetida: agora mostra o que você anotou na nota dela. A ferramenta MCP `ler_nota` passa a trazer também o `caminho` e as tags dessa nota.
+
 ## [0.3.3] — 2026-12-22 — Interface em vidro, vários documentos e atualização num clique
 
 A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.0 e inclui tudo da 0.3.1, que não chegou a ser publicada (ver a seção 0.3.1 do `CHANGELOG.md`).
