@@ -1,31 +1,26 @@
-/* Chapa: painel em carvão com riscos de aço escovado quase invisíveis e um fio de luz
-   no topo, como a borda da chapa na arte. */
+/* Vidro: a chapa em carvão ficou translúcida. Desfoca o cosmos por trás, com um fio de luz no
+   topo e um brilho que desce em diagonal. */
 .chapa {
-  background:
-    repeating-linear-gradient(180deg, rgba(181, 174, 166, 0.025) 0 1px, transparent 1px 3px),
-    var(--chapa-bg);
-  backdrop-filter: var(--chapa-blur);
+  background: var(--vidro-brilho), var(--chapa-bg);
   -webkit-backdrop-filter: var(--chapa-blur);
-  border: 1px solid var(--chapa-borda);
+  backdrop-filter: var(--chapa-blur);
+  border: 1px solid var(--vidro-fio);
   box-shadow: var(--chapa-sombra);
-  border-radius: var(--radius);
+  border-radius: var(--raio-vidro);
 }
 
-/* Aço: a chapa escovada da arte, em tom claro. O texto sobre ela é sempre tinta preta. */
-.aco {
-  color: var(--tinta);
-  background:
-    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.07) 0 1px, transparent 1px 2px),
-    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 5px),
-    linear-gradient(135deg, var(--aco-claro), var(--aco));
-  border: 1px solid var(--aco-escuro);
-}
-
+/* Sólido: pedido do sistema aqui; pela opção em Configurações, logo abaixo. */
 @media (prefers-reduced-transparency: reduce) {
   .chapa {
     background: var(--bg-elevated);
-    backdrop-filter: none;
     -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     border-color: var(--text-muted);
   }
+}
+:root[data-reduzir-transparencia="true"] .chapa {
+  background: var(--bg-elevated);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: var(--text-muted);
 }

@@ -59,7 +59,7 @@ const t = (nome: string): Rgba => {
 const OBRIGATORIOS = [
   "--bg", "--bg-elevated",
   "--aco-claro", "--aco", "--aco-escuro",
-  "--chapa-bg", "--chapa-borda", "--chapa-sombra",
+  "--chapa-bg", "--chapa-borda", "--chapa-sombra", "--vidro-fio", "--vidro-brilho",
   "--text", "--text-muted", "--tinta", "--accent", "--accent-hover", "--accent-on",
   "--primary", "--primary-on", "--brasa", "--focus-ring",
   "--danger", "--warning", "--success", "--info",
@@ -73,7 +73,7 @@ describe("tokens obrigatórios", () => {
   });
 
   it("--chapa-blur existe", () => {
-    expect(tokens.get("--chapa-blur")).toMatch(/^blur\(\d+px\)$/);
+    expect(tokens.get("--chapa-blur")).toMatch(/^blur\(\d+px\) saturate\(\d+%\) brightness\(0?\.\d+\)$/);
   });
 
   it("usa as cores medidas na arte-mestra (DESIGN_TOKENS.md §1)", () => {
@@ -113,7 +113,7 @@ describe("contraste WCAG AA — texto ≥ 4,5:1", () => {
     expect(contraste(t("--accent-on"), t("--brasa"))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("tinta sobre o aço (placas da navegação), do tom claro ao médio", () => {
+  it("tinta sobre o aço, do tom claro ao médio", () => {
     expect(contraste(t("--tinta"), t("--aco-claro"))).toBeGreaterThanOrEqual(4.5);
     expect(contraste(t("--tinta"), t("--aco"))).toBeGreaterThanOrEqual(4.5);
   });
@@ -148,26 +148,37 @@ describe("cores do grafo em sincronia com os tokens", () => {
   });
 });
 
-describe("chapa de aço", () => {
+describe("vidro", () => {
   const chapa = ler("chapa.css");
 
-  it("chapa é carvão translúcido", () => {
+  it("é carvão translúcido", () => {
     const [r, g, b, a] = t("--chapa-bg");
     expect(Math.max(r, g, b)).toBeLessThan(32);
-    expect(a).toBeGreaterThan(0.5);
-    expect(a).toBeLessThan(1);
+    expect(a).toBeGreaterThan(0.3);
+    expect(a).toBeLessThan(0.6);
   });
 
   it(".chapa usa fundo, desfoque, borda e sombra dos tokens", () => {
     expect(chapa).toMatch(/\.chapa\s*{[^}]*background:[^;]*var\(--chapa-bg\)/);
     expect(chapa).toMatch(/\.chapa\s*{[^}]*backdrop-filter:\s*var\(--chapa-blur\)/);
-    expect(chapa).toMatch(/\.chapa\s*{[^}]*border:[^;]*var\(--chapa-borda\)/);
+    expect(chapa).toMatch(/\.chapa\s*{[^}]*border:[^;]*var\(--vidro-fio\)/);
     expect(chapa).toMatch(/\.chapa\s*{[^}]*box-shadow:\s*var\(--chapa-sombra\)/);
   });
 
-  it(".aco põe tinta preta sobre o aço", () => {
-    expect(chapa).toMatch(/\.aco\s*{[^}]*color:\s*var\(--tinta\)/);
-    expect(chapa).toMatch(/\.aco\s*{[^}]*var\(--aco-claro\)/);
+  it("o texto continua legível sobre o núcleo aceso, o ponto mais claro atrás do vidro", () => {
+    const escurecer = Number(/brightness\(([\d.]+)\)/.exec(tokens.get("--chapa-blur") ?? "")?.[1]);
+    const [r, g, b] = t("--ceu-centelha");
+    const atras: Rgba = [r * escurecer, g * escurecer, b * escurecer, 1];
+    const vidro = compor(t("--chapa-bg"), atras);
+    for (const nome of ["--text", "--text-muted"]) {
+      expect(contraste(t(nome), vidro), nome).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  // O minificador junta as duas e fica só com a última: com a -webkit- por último, o Chrome e o
+  // WebView2 ficam sem desfoque nenhum.
+  it.each(["chapa.css", "cabecalho.css", "universo.css"])("%s: backdrop-filter vem depois da versão -webkit-", (arq) => {
+    expect(ler(arq)).not.toMatch(/[^-]backdrop-filter:[^;]*;\s*-webkit-backdrop-filter/);
   });
 
   it("prefers-reduced-transparency → painéis sólidos", () => {
@@ -183,7 +194,7 @@ describe("chapa de aço", () => {
 });
 
 describe("sem rede em tempo de execução", () => {
-  it.each(["tokens.css", "chapa.css", "reset.css", "paginas.css", "grafo.css"])("%s sem url externa nem @import", (arq) => {
+  it.each(["tokens.css", "chapa.css", "reset.css", "paginas.css", "grafo.css", "universo.css", "cabecalho.css"])("%s sem url externa nem @import", (arq) => {
     const css = ler(arq);
     expect(css).not.toMatch(/https?:\/\//);
     expect(css).not.toMatch(/@import/);

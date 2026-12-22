@@ -281,6 +281,7 @@ também — siga o padrão (`seg_apoio.py` é importado como módulo de topo: a 
 - `test_seg_mcp_stdout.py`
 - `test_seg_web_estaticos.py` (T22)
 - `test_seg_web_conexoes.py` (T23)
+- `test_seg_web_entrada_automatica.py` (leitura automática de `_entrada/`: token, origem e links; T2 e T10)
 - `seg_apoio.py` (helpers, sem testes)
 
 ## Fixtures compartilhadas

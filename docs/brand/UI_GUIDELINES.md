@@ -33,7 +33,7 @@ Se um dia houver um snippet CSS opcional com a paleta do Prometeu, ele será um 
 
 ## 4. Interface web (gate I, aplicada em 2026-12-21)
 
-A interface web segue a identidade da arte-mestra. Isto substitui o tema claro, o verde e o vidro branco de [`docs/design/ui-ux.md`](../design/ui-ux.md) §8; telas, fluxos, segurança e acessibilidade daquele documento continuam valendo.
+A interface web segue a identidade da arte-mestra. Desde 2026-12-22 a interface é de vidro escuro com uma dock de ícones, a pedido do mantenedor. Isto substitui o tema claro, o verde e o vidro branco de [`docs/design/ui-ux.md`](../design/ui-ux.md) §8; telas, fluxos, segurança e acessibilidade daquele documento continuam valendo.
 
 Tokens em `web/frontend/src/styles/tokens.css`, conferidos por `tokens.test.ts` (existência, contraste AA e sincronia com as cores do grafo):
 
@@ -41,12 +41,14 @@ Tokens em `web/frontend/src/styles/tokens.css`, conferidos por `tokens.test.ts` 
 |---|---|---|
 | `--bg` | `#000000` | tinta: o fundo da arte |
 | `--bg-elevated` | `#121110` | carvão |
-| `--chapa-bg` | `rgba(18,17,16,0.9)` | painel; levemente translúcido sobre o grafo |
+| `--chapa-bg` | `rgba(20,18,17,0.36)` | vidro: carvão translúcido sobre o cosmos |
+| `--chapa-blur` | `blur(18px) saturate(170%) brightness(0.55)` | o que passa por trás; o `brightness` mantém o texto legível (≥ 4,5:1) até sobre o núcleo aceso |
+| `--vidro-fio` / `--vidro-brilho` | osso a 20% / gradiente de osso | contorno e reflexo do vidro |
 | `--chapa-borda` | `#5F5A54` | aço escuro |
 | `--text` | `#EBD5B3` | osso, 14,70:1 sobre o fundo |
 | `--text-muted` | `#B5AEA6` | aço claro, 8,60:1 sobre o carvão |
 | `--primary` / `--primary-on` | `#EBD5B3` / `#000000` | botão: tinta osso, letra preta |
-| `--brasa` | `#EC2024` | item ativo da navegação, traço sob o título, foco |
+| `--brasa` | `#EC2024` | enviar (na dock), traço sob o título, foco |
 | `--accent` | `#F23A3A` | brasa de texto (4,89:1 sobre o carvão) |
 | `--focus-ring` | `#EC2024` | gráfico: 4,31:1 sobre o carvão; sobre o aço, o anel é tinta preta |
 | `--danger` | `#FF5A55` + ícone e texto | nunca só a cor |
@@ -55,13 +57,11 @@ Tokens em `web/frontend/src/styles/tokens.css`, conferidos por `tokens.test.ts` 
 
 Componentes:
 
-- **Cabeçalho:** o logotipo (recorte da arte) e `CONHECIMENTO LOCAL` à esquerda, sobre preto.
-- **Navegação:** placas de aço escovado (`.aco`) com texto em tinta preta, em maiúsculas condensadas; o item atual vira brasa.
-- **Painéis:** `.chapa`, carvão com riscos de aço quase invisíveis, borda em aço escuro, cantos de 6 px.
+- **Dock:** só ícones, numa placa de vidro solta sobre o cosmos; no topo no computador e embaixo no celular (até 720 px). O nome aparece no hover e no foco do teclado e está sempre no `aria-label`. Enviar é o único em brasa. Sem barra e sem logotipo: o ícone do aplicativo fica no instalador e no favicon.
+- **Painéis, busca e cartões:** `.chapa`, vidro escuro com fio de luz no topo, cantos de 16 px. No CSS, `-webkit-backdrop-filter` vem **antes** de `backdrop-filter`: na ordem inversa o minificador apaga a segunda e o desfoque some.
 - **Títulos:** maiúsculas condensadas em osso, com um traço de brasa embaixo.
-- **Início:** o retrato na chapa ao lado do texto, como na arte.
 - **Grafo:** fundo preto, rótulos em osso, arestas em aço apagado; o filtro mostra a amostra de cor ao lado do nome de cada tipo.
-- **Reduzir transparência** (`prefers-reduced-transparency` ou a opção em Configurações): painéis em carvão sólido.
+- **Reduzir transparência** (`prefers-reduced-transparency` ou a opção em Configurações): dock e painéis em carvão sólido.
 
 Tema escuro só. Um tema claro exigiria um segundo conjunto de tokens e não está previsto.
 

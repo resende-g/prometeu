@@ -1,120 +1,236 @@
-/* Cabeçalho com painéis (gate J): os botões abrem painéis por cima do cosmos. */
+/* Dock solta sobre o cosmos, sem barra nem logotipo; os painéis de vidro abrem junto da dock.
+   No computador a dock fica no topo; no celular, embaixo, ao alcance do polegar. */
 
 .cabecalho {
-  position: relative;
+  --dock-item: 44px;
+  position: fixed;
+  inset: 0 0 auto;
   z-index: 10;
+  height: 0; /* só ancora os filhos: não cobre o cosmos nem recebe cliques */
 }
-
-.navegacao ul {
-  align-items: center;
+.dock {
+  position: fixed;
+  top: 0.9rem;
+  left: 50%;
+  transform: translateX(-50%);
 }
-
-/* Botões em placa de aço, com o mesmo desenho dos links de navegação da identidade. */
-.cabecalho__botao {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
-  border-radius: 3px;
-  font-family: var(--font-titulo);
-  font-size: 1.05rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  cursor: pointer;
+/* O vidro fica num pseudo-elemento: um backdrop-filter na própria dock impediria as dicas,
+   que são filhas dela, de desfocar o que está atrás. */
+.dock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--vidro-fio);
+  border-radius: 20px;
+  background: var(--vidro-brilho), var(--chapa-bg);
+  -webkit-backdrop-filter: var(--chapa-blur);
+  backdrop-filter: var(--chapa-blur);
+  box-shadow: var(--chapa-sombra);
 }
-.cabecalho__botao:hover {
-  outline: 2px solid var(--tinta);
-  outline-offset: -4px;
-}
-.cabecalho__botao[aria-current="page"] {
-  background: var(--brasa);
-  border-color: var(--brasa);
-  color: var(--accent-on);
-}
-.cabecalho__botao[aria-expanded="true"] {
-  box-shadow: 0 0 0 2px var(--brasa);
-}
-.cabecalho__botao:focus-visible {
-  outline: 3px solid var(--tinta);
-  outline-offset: -5px;
-}
-.cabecalho__botao svg[data-icone="chevron-baixo"] {
-  transition: transform 0.15s ease;
-}
-.cabecalho__botao[aria-expanded="true"] svg[data-icone="chevron-baixo"] {
-  transform: rotate(180deg);
-}
-
-/* Envio: separado das placas, redondo, em brasa. Só o ícone; a dica diz o que enviar. */
-.cabecalho__envio-item {
+.dock ul {
   position: relative;
-  margin: 0 var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0.4rem;
+  list-style: none;
 }
-.cabecalho__envio {
+.dock li {
+  position: relative;
+}
+.dock__item {
+  position: relative;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: var(--dock-item);
+  height: var(--dock-item);
   padding: 0;
-  border: 2px solid var(--brasa);
-  border-radius: 50%;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--text);
+  transform-origin: 50% 0;
+  transition: transform 0.16s ease-out, background-color 0.16s ease-out;
+}
+.dock__item:hover {
+  background: rgba(235, 213, 179, 0.14);
+  color: var(--text);
+}
+.dock__item[aria-expanded="true"],
+.dock__item[aria-current="page"] {
+  background: rgba(235, 213, 179, 0.18);
+  box-shadow: inset 0 0 0 1px var(--vidro-fio);
+}
+.dock__item:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+}
+/* Enviar é a ação da dock: a única em brasa. */
+.dock__item--envio,
+.dock__item--envio:hover,
+.dock__item--envio[aria-expanded="true"] {
   background: var(--brasa);
   color: var(--tinta);
-  box-shadow: 0 0 18px rgba(236, 32, 36, 0.45);
-  cursor: pointer;
 }
-.cabecalho__envio:hover,
-.cabecalho__envio[aria-expanded="true"] {
+.dock__item--envio:hover {
   background: var(--accent-hover);
-  box-shadow: 0 0 26px rgba(236, 32, 36, 0.7);
 }
-.cabecalho__envio:focus-visible {
-  outline: 3px solid var(--text);
-  outline-offset: 3px;
-}
-.cabecalho__dica {
+/* Há tipos de nota escondidos no cosmos. */
+.dock__marca {
   position: absolute;
-  top: calc(100% + 10px);
+  top: 8px;
+  right: 8px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brasa);
+}
+.dock__vista {
+  animation: trocar-vista 0.28s ease-out;
+}
+@keyframes trocar-vista {
+  from {
+    opacity: 0;
+    transform: rotate(-70deg) scale(0.6);
+  }
+}
+
+.dock__dica {
+  position: absolute;
+  top: calc(100% + 1.1rem);
   left: 50%;
   z-index: 30;
+  display: grid;
+  gap: 0.15rem;
   width: max-content;
-  max-width: 17rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--chapa-borda);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
+  max-width: 15rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--vidro-fio);
+  border-radius: 10px;
+  background: rgba(20, 18, 17, 0.72);
+  -webkit-backdrop-filter: var(--chapa-blur);
+  backdrop-filter: var(--chapa-blur);
   color: var(--text);
   font-size: 0.85rem;
   line-height: 1.35;
-  text-align: left;
+  text-align: center;
   pointer-events: none;
+  visibility: hidden;
   opacity: 0;
   transform: translate(-50%, -4px);
-  transition: opacity 0.12s ease, transform 0.12s ease;
+  transition: opacity 0.12s ease-out, transform 0.12s ease-out;
 }
-.cabecalho__envio-item:hover .cabecalho__dica,
-.cabecalho__envio:focus-visible + .cabecalho__dica {
+.dock__dica small {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+.dock__item:focus-visible + .dock__dica {
+  visibility: visible;
   opacity: 1;
   transform: translate(-50%, 0);
 }
-.cabecalho__envio[aria-expanded="true"] + .cabecalho__dica {
-  opacity: 0;
+/* Só com mouse: no toque, o hover ficaria preso depois do dedo. */
+@media (hover: hover) {
+  .dock li:hover .dock__dica {
+    visibility: visible;
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .dock__item:hover {
+    transform: scale(1.18);
+  }
+  .dock li:hover + li .dock__item,
+  .dock li:has(+ li:hover) .dock__item {
+    transform: scale(1.07);
+  }
+}
+/* Com o painel aberto, a dica ficaria por cima dele. */
+.dock li .dock__item[aria-expanded="true"] + .dock__dica {
+  visibility: hidden;
 }
 
-/* Painel aberto: por cima do cosmos, colado ao cabeçalho, à direita. */
 .cabecalho__painel {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: var(--space-4);
+  position: fixed;
+  top: 5.2rem;
+  left: 50%;
   z-index: 20;
-  width: min(21rem, calc(100vw - 2rem));
-  max-height: calc(100vh - 150px);
+  width: min(26rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 6.5rem);
+  max-height: calc(100dvh - 6.5rem);
   overflow: auto;
-  padding: var(--space-3);
+  padding: 1.1rem 1.25rem;
   color: var(--text);
+  transform: translateX(-50%);
+  animation: abrir-painel 0.18s ease-out;
 }
-.cabecalho__painel--largo {
-  width: min(28rem, calc(100vw - 2rem));
+@keyframes abrir-painel {
+  from {
+    transform: translate(-50%, -10px) scale(0.98);
+  }
+}
+
+@media (max-width: 720px) {
+  .cabecalho {
+    /* sete ícones cabem até em telas de 320 px */
+    --dock-item: min(46px, calc((100vw - 3.2rem) / 7));
+  }
+  .dock {
+    top: auto;
+    bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
+  .dock ul {
+    gap: 0.2rem;
+  }
+  .dock__item {
+    transform-origin: 50% 100%;
+  }
+  .dock__dica {
+    top: auto;
+    bottom: calc(100% + 1.1rem);
+  }
+  .cabecalho__painel {
+    top: auto;
+    bottom: calc(5.4rem + env(safe-area-inset-bottom));
+    max-height: calc(100vh - 9.6rem);
+    max-height: calc(100dvh - 9.6rem - env(safe-area-inset-bottom));
+  }
+  @keyframes abrir-painel {
+    from {
+      transform: translate(-50%, 10px) scale(0.98);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock__item,
+  .dock__dica {
+    transition: none;
+  }
+  .dock li .dock__item {
+    transform: none;
+  }
+  .dock__vista,
+  .cabecalho__painel {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dock::before,
+  .dock__dica {
+    background: var(--bg-elevated);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--text-muted);
+  }
+}
+:root[data-reduzir-transparencia="true"] .dock::before,
+:root[data-reduzir-transparencia="true"] .dock__dica {
+  background: var(--bg-elevated);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-color: var(--text-muted);
 }
 
 .painel {
@@ -158,35 +274,12 @@
   display: grid;
   gap: 0.5rem;
   padding-top: var(--space-3);
-  border-top: 1px solid var(--chapa-borda);
+  border-top: 1px solid var(--vidro-fio);
 }
 .painel section:first-child {
   padding-top: 0;
   border-top: 0;
 }
-.painel__vistas {
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2) !important;
-}
-.painel__vistas legend {
-  grid-column: 1 / -1;
-}
-.painel__vista {
-  align-items: flex-start !important;
-  padding: 0.55rem 0.6rem;
-  border: 1px solid var(--chapa-borda);
-  border-radius: var(--radius);
-  cursor: pointer;
-}
-.painel__vista:has(input:checked) {
-  border-color: var(--brasa);
-  box-shadow: inset 0 0 0 1px var(--brasa);
-}
-.painel__vista span {
-  display: grid;
-  gap: 0.15rem;
-}
-.painel__vista small,
 .painel__dica,
 .painel__cliente small {
   color: var(--text-muted);
@@ -213,15 +306,17 @@
   justify-content: center;
   gap: 0.4rem;
   padding: 0.4rem 0.8rem;
-  border: 1px solid var(--text);
-  border-radius: 3px;
-  background: transparent;
+  border: 1px solid var(--vidro-fio);
+  border-radius: 10px;
+  background: rgba(235, 213, 179, 0.1);
   color: var(--text);
   font: inherit;
   cursor: pointer;
 }
 .painel__acao:hover:not(:disabled) {
-  background: rgba(235, 213, 179, 0.1);
+  border-color: var(--text);
+  background: rgba(235, 213, 179, 0.18);
+  color: var(--text);
 }
 .painel__acao:disabled {
   opacity: 0.55;
@@ -350,19 +445,4 @@
   background: none;
   border: 0;
   box-shadow: none;
-}
-
-@media (max-width: 720px) {
-  .cabecalho__painel {
-    right: var(--space-2);
-    left: var(--space-2);
-    width: auto;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cabecalho__dica,
-  .cabecalho__botao svg[data-icone="chevron-baixo"] {
-    transition: none;
-  }
 }

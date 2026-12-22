@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { capturarToken, requisitar } from "./api/cliente";
+import { ErroApi, capturarToken, requisitar } from "./api/cliente";
 import { Navegacao } from "./components/Navegacao";
 import type { NotaLida } from "./components/Universo";
 import type { MapaVault, RespostaGrafo } from "./grafo/tipos";
 import { mensagemDeErro, useApi } from "./hooks/useApi";
+import { useEntradaAutomatica } from "./hooks/useEntradaAutomatica";
 import { motivoDaFalha, useFilaEnvio, type ResultadoEnvio } from "./hooks/useFilaEnvio";
 import { useRota } from "./hooks/useRota";
 import { ConectarIA } from "./pages/ConectarIA";
@@ -14,7 +15,7 @@ import { Inicio } from "./pages/Inicio";
 import { Termos } from "./pages/Termos";
 import { Upload } from "./pages/Upload";
 import { navegar } from "./rotas";
-import { EVENTO_ATUALIZAR, avisarAtualizacao } from "./universo/estado";
+import { EVENTO_ATUALIZAR, avisarNotaNova } from "./universo/estado";
 
 const LIMITE_PADRAO_BYTES = 50 * 1024 * 1024;
 // Um pouco além do prazo do servidor (150 s): se a página desistisse antes, o próximo arquivo da
@@ -82,19 +83,32 @@ async function acompanhar(id: string): Promise<ResultadoEnvio> {
   return { tipo: "erro", mensagem: "A ingestão demorou demais." };
 }
 
+/** Entrega o arquivo ao servidor; se a pasta de entrada estiver sendo lida, espera a vez. */
+async function depositar(arquivo: File): Promise<string> {
+  for (let i = 0; ; i++) {
+    try {
+      const { id } = (await requisitar("/api/upload", {
+        metodo: "POST",
+        corpo: arquivo,
+        cabecalhos: {
+          "Content-Type": "application/octet-stream",
+          "X-Prometeu-Nome": encodeURIComponent(arquivo.name),
+        },
+      })) as { id: string };
+      return id;
+    } catch (erro) {
+      const ocupado = erro instanceof ErroApi && erro.codigo === "WEB_BUSY";
+      if (!ocupado || i >= PRAZO_INGESTAO_S) throw erro;
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+}
+
 /** Envia o arquivo, acompanha a ingestão e, se der certo, avisa o cosmos para se atualizar. */
 async function enviarArquivo(arquivo: File): Promise<ResultadoEnvio> {
   try {
-    const { id } = (await requisitar("/api/upload", {
-      metodo: "POST",
-      corpo: arquivo,
-      cabecalhos: {
-        "Content-Type": "application/octet-stream",
-        "X-Prometeu-Nome": encodeURIComponent(arquivo.name),
-      },
-    })) as { id: string };
-    const estado = await acompanhar(id);
-    if (estado.tipo === "concluida") avisarAtualizacao();
+    const estado = await acompanhar(await depositar(arquivo));
+    if (estado.tipo === "concluida") avisarNotaNova();
     return estado;
   } catch (erro) {
     return { tipo: "erro", mensagem: mensagemDeErro(erro) };
@@ -105,6 +119,7 @@ export default function App() {
   const rota = useRota();
   const [reduzir, setReduzir] = useState(lerTransparencia);
   const config = useApi<ConfigServidor>("/api/config");
+  const entrada = useEntradaAutomatica();
   const fila = useFilaEnvio(
     enviarArquivo,
     config.tipo === "pronto" ? config.dados.limite_upload_bytes : LIMITE_PADRAO_BYTES,
@@ -132,6 +147,7 @@ export default function App() {
       <Navegacao
         atual={rota}
         fila={fila}
+        entrada={entrada}
         servidor={config.tipo === "pronto" ? { vault: config.dados.vault, versao: config.dados.versao } : null}
         reduzirTransparencia={reduzir}
         aoAlternarTransparencia={alternar}

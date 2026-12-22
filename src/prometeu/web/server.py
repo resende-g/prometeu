@@ -12,6 +12,7 @@ import socket
 import threading
 import time
 import webbrowser
+from collections.abc import Callable
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
@@ -32,6 +33,7 @@ from prometeu.web.api import (
     verificar_host_estatico,
     verificar_token,
 )
+from prometeu.web.entrada_automatica import INTERVALO_S, EntradaAutomatica
 from prometeu.web.middleware import CABECALHOS_DE_SEGURANCA, HOST_LOOPBACK
 from prometeu.web.token import gerar_token
 from prometeu.web.upload import Ingestor
@@ -49,6 +51,12 @@ _PREFIXO_NO = "/api/no/"
 _PREFIXO_INGESTAO = "/api/ingestoes/"
 _ROTA_UPLOAD = "/api/upload"
 _ROTA_INTEGRACOES = "/api/integracoes"
+_ROTA_ENTRADA = "/api/entrada-automatica"
+_ACOES_ENTRADA = {
+    _ROTA_ENTRADA + "/ligar": EntradaAutomatica.ligar,
+    _ROTA_ENTRADA + "/desligar": EntradaAutomatica.desligar,
+    _ROTA_ENTRADA + "/tentar": EntradaAutomatica.tentar_de_novo,
+}
 _ROTAS_LEITURA = {
     "/api/grafo": "grafo",
     "/api/buscar": "buscar",
@@ -285,7 +293,7 @@ class _Tratador(BaseHTTPRequestHandler):
             {"codigo": erro.codigo, "mensagem": erro.mensagem}, ensure_ascii=False
         ).encode("utf-8")
         caminho = getattr(self, "path", "").partition("?")[0]
-        permitido = "POST" if caminho == _ROTA_UPLOAD else "GET, HEAD"
+        permitido = "POST" if caminho == _ROTA_UPLOAD or caminho in _ACOES_ENTRADA else "GET, HEAD"
         extras = (("Allow", permitido),) if erro.status == 405 else ()
         self._enviar(erro.status, corpo, "application/json", extras)
 
@@ -384,6 +392,8 @@ class _Tratador(BaseHTTPRequestHandler):
             )
         elif caminho == _ROTA_INTEGRACOES or caminho.startswith(_ROTA_INTEGRACOES + "/"):
             self._integracoes(caminho[len(_ROTA_INTEGRACOES) :].lstrip("/"))
+        elif caminho == _ROTA_ENTRADA or caminho in _ACOES_ENTRADA:
+            self._entrada_automatica(_ACOES_ENTRADA.get(caminho))
         elif caminho.startswith(_PREFIXO_INGESTAO):
             if self.command not in ("GET", "HEAD"):
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
@@ -411,6 +421,19 @@ class _Tratador(BaseHTTPRequestHandler):
         self._enviar(
             200,
             json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+            "application/json",
+        )
+
+    def _entrada_automatica(self, acao: Callable[[EntradaAutomatica], None] | None) -> None:
+        """``GET`` mostra o estado; ``POST ligar``, ``desligar`` e ``tentar`` agem e o devolvem."""
+        entrada = self.server.web.entrada
+        if self.command not in (("GET", "HEAD") if acao is None else ("POST",)):
+            raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+        if acao is not None:
+            acao(entrada)
+        self._enviar(
+            200,
+            json.dumps(entrada.estado(), ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
             "application/json",
         )
 
@@ -448,6 +471,7 @@ class ServidorWeb:
         prazo_consulta_s: float = PRAZO_CONSULTA_WEB_S,
         teto_resposta_bytes: int = TETO_RESPOSTA_WEB_BYTES,
         ingestor: Ingestor | None = None,
+        intervalo_entrada_s: float = INTERVALO_S,
     ) -> None:
         self.estaticos = _montar_estaticos(_PASTA_ESTATICA)
         if not vault.is_dir():
@@ -460,6 +484,10 @@ class ServidorWeb:
         self.watch = watch
         self.leitura = LeituraGrafo(vault, prazo_s=prazo_consulta_s, teto_bytes=teto_resposta_bytes)
         self.upload = ServicoUpload(vault, ingestor=ingestor)
+        self.entrada = EntradaAutomatica(
+            vault, self.upload.ingestoes, ingestor=ingestor, intervalo_s=intervalo_entrada_s
+        )
+        self.upload.ao_depositar = self.entrada.registrar
         self.token = gerar_token()
         self.porta = 0
         self._http: _Http | None = None
@@ -473,6 +501,7 @@ class ServidorWeb:
             target=self._http.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
         )
         self._thread.start()
+        self.entrada.iniciar()
 
     def endereco_escuta(self) -> tuple[str, int]:
         assert self._http is not None
@@ -480,6 +509,7 @@ class ServidorWeb:
         return str(host), int(porta)
 
     def parar(self) -> None:
+        self.entrada.parar()
         if self._http is not None:
             self._http.parar()
             self._http = None

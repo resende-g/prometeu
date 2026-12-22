@@ -1,14 +1,12 @@
 import { COR_TIPO, ROTULO_TIPO, TIPOS_NO } from "../../grafo/modelo";
 import type { TipoNo } from "../../grafo/tipos";
-import { navegar } from "../../rotas";
 import { mudarAjustes, useAjustes } from "../../universo/estado";
-import { Icone } from "../Icone";
 
 // Trechos e seções são partes de um documento: no cosmos só fazem sentido no grafo detalhado.
 const TIPOS_DO_COSMOS = TIPOS_NO.filter((t) => t !== "trecho" && t !== "secao");
 
-/** Painel do botão Grafo: quais tipos de nota aparecem no cosmos e o grafo detalhado. */
-export function PainelGrafo({ aoAbrirGrafo }: { aoAbrirGrafo?: () => void }) {
+/** Painel Filtrar: quais tipos de nota aparecem no cosmos. */
+export function PainelFiltro() {
   const ajustes = useAjustes();
   const ocultos = new Set(ajustes.tiposOcultos);
   const alternar = (tipo: TipoNo) => {
@@ -34,16 +32,6 @@ export function PainelGrafo({ aoAbrirGrafo }: { aoAbrirGrafo?: () => void }) {
           Mostrar todos os tipos
         </button>
       )}
-      <button
-        type="button"
-        className="painel__acao"
-        onClick={() => {
-          aoAbrirGrafo?.();
-          navegar("conhecimento");
-        }}
-      >
-        <Icone nome="conhecimento" size={18} /> Abrir o grafo detalhado
-      </button>
     </div>
   );
 }

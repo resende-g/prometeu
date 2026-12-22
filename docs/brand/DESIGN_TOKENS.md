@@ -95,6 +95,7 @@ Sem fonte externa, sem CDN e sem download.
 ## 6. Forma e profundidade
 
 - Cantos quase retos: 3 px em botões e campos, 6 px em painéis, 10 px nos cartões dos SVGs. A arte é uma chapa, não uma bolha.
+- Na interface web, a pedido do mantenedor (2026-12-22), os painéis são **vidro**: 16 px de raio, 20 px na dock, desfoque do cosmos por trás e um fio de luz no topo. Vale só ali; a arte, os SVGs e o desktop seguem a chapa.
 - Contorno em aço escuro (`#5F5A54`); sombra preta funda, sem cor.
 - Coisa planejada ou ainda não feita: contorno **tracejado**.
 

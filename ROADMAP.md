@@ -69,7 +69,12 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] Release publicada por workflow, com o instalador do Windows e o SHA-256
 - [x] CI sem run duplicado e com menos jobs de macOS
 - [x] Envio de vários arquivos, com o andamento de cada um
-- [ ] (proposta) ingestão automática do que cair em `prometeu/_entrada/`, desligada por padrão
+
+## Depois da 0.3.3
+
+- [x] Ingestão automática do que cair em `prometeu/_entrada/`, desligada por padrão
+- [ ] (proposta) `.canvas` e `.base` do Obsidian gerados a partir do mapa
+- [ ] (proposta) OCR local e opcional para PDF digitalizado
 
 ## Fora do escopo
 

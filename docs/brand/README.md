@@ -35,8 +35,8 @@ Os dois scripts são determinísticos (rodar duas vezes dá os mesmos bytes), n�
 | Arquivo | O que é | Origem | Estado |
 |---|---|---|---|
 | [`assets/prometeu-capa.jpg`](assets/prometeu-capa.jpg) | A arte inteira, para o topo do README | `gerar_ativos_raster.py`, 2026-12-21 | em uso no README |
-| [`assets/prometeu-retrato.jpg`](assets/prometeu-retrato.jpg) | Só o retrato na chapa de aço | `gerar_ativos_raster.py`, 2026-12-21 | em uso (web e desktop) |
-| [`assets/prometeu-logotipo.png`](assets/prometeu-logotipo.png) | Logotipo PRO/ME/TEU, osso sobre transparente | `gerar_ativos_raster.py`, 2026-12-21 | em uso (web e desktop) |
+| [`assets/prometeu-retrato.jpg`](assets/prometeu-retrato.jpg) | Só o retrato na chapa de aço | `gerar_ativos_raster.py`, 2026-12-21 | em uso (desktop) |
+| [`assets/prometeu-logotipo.png`](assets/prometeu-logotipo.png) | Logotipo PRO/ME/TEU, osso sobre transparente | `gerar_ativos_raster.py`, 2026-12-21 | em uso (desktop) |
 | [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg) | A chama vermelha sobre a chapa de aço, marca em tamanhos pequenos | `gerar_svgs_readme.py`, 2026-12-21 | disponível; o favicon passou a ser o ícone do aplicativo |
 | [`assets/readme-arquitetura.svg`](assets/readme-arquitetura.svg) | Diagrama da arquitetura com o estado de cada parte | `gerar_svgs_readme.py`, 2026-12-21 | em uso no README |
 | [`assets/icone-fonte.webp`](assets/icone-fonte.webp) | Ícone do aplicativo: perfil com cabelo em dreads e fumaça vermelha, fundo transparente, fornecido pelo Gabriel | Imagem do Gabriel, 2026-12-22 | em uso: favicon, ícones da web, do desktop e do instalador do Windows |
