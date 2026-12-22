@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, Check, FilePlus2, FileText, FolderOpen, Library, 
 import { convertSelected, revealEpub, selectAndInspect } from './desktop';
 import type { Conversion, ConversionMetadata, Inspection } from './desktop';
 import logotipo from './assets/prometeu-logotipo.png';
-import retrato from './assets/prometeu-retrato.jpg';
+import busto from './assets/prometeu-busto.webp';
 
 type State =
   | { phase: 'library' | 'selecting' | 'inspecting' }
@@ -115,7 +115,7 @@ export default function App() {
               <button className="primary" onClick={selectPdf}><Plus aria-hidden="true" size={18} />Converter PDF</button>
             </div>
             <section className="empty-state" aria-labelledby="empty-title">
-              <img className="hero-logo" src={retrato} alt="" />
+              <img className="hero-logo" src={busto} alt="" />
               <h2 id="empty-title">Bem-vindo ao Prometeu</h2>
               <p className="muted">Transforme seu PDF em um livro digital.</p>
               <p className="privacy-copy">Seus documentos permanecem neste computador.<br />Nenhum arquivo é enviado para servidores.</p>

@@ -14,7 +14,7 @@ Saída:
   preview do GitHub (enviada à mão em Settings → General);
 - docs/brand/assets/prometeu-retrato.jpg: só o retrato na chapa de aço;
 - docs/brand/assets/prometeu-logotipo.png: o logotipo cor de osso sobre fundo transparente;
-- versões menores do retrato e do logotipo para o desktop (a interface web não os usa);
+- versões menores do logotipo e do busto do ícone para o desktop (a interface web não os usa);
 
 Não edite as saídas à mão: mude este script ou a arte-mestra e gere de novo.
 """
@@ -115,14 +115,14 @@ def main() -> None:
     logo = logo.resize((round(logo.width * 600 / logo.height), 600), Image.LANCZOS)
     logo.save(SAIDA / "prometeu-logotipo.png", optimize=True)
 
-    # Nas interfaces o logotipo aparece com até ~100 px de altura e o retrato com até ~320 px
+    # Nas interfaces o logotipo aparece com até ~100 px de altura e o busto com até 220 px
     # de largura: o dobro disso cobre telas de alta densidade sem pesar no pacote.
     logo_ui = logo.resize((round(logo.width * 200 / logo.height), 200), Image.LANCZOS)
-    retrato_ui = retrato.resize((480, round(480 * retrato.height / retrato.width)), Image.LANCZOS)
+    busto_ui = Image.open(BUSTO).convert("RGBA").resize((440, 440), Image.LANCZOS)
     for pasta in COPIAS:
         pasta.mkdir(parents=True, exist_ok=True)
         logo_ui.save(pasta / "prometeu-logotipo.png", optimize=True)
-        jpeg(retrato_ui, pasta / "prometeu-retrato.jpg", 82)
+        busto_ui.save(pasta / "prometeu-busto.webp", quality=90, method=6)
 
     # O ícone do desktop e da web sai de gerar_icones.py (o busto).
 

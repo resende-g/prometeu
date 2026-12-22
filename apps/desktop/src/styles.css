@@ -120,7 +120,7 @@ main { flex: 1; width: min(100%, 1020px); margin: 0 auto; padding: 34px 42px 28p
   border-radius: 6px;
   background: repeating-linear-gradient(180deg, rgba(181, 174, 166, .025) 0 1px, transparent 1px 3px), var(--surface);
 }
-.hero-logo { width: 220px; height: auto; margin-bottom: 18px; border: 1px solid var(--aco-escuro); }
+.hero-logo { width: 220px; height: auto; margin-bottom: 18px; }
 .empty-state h2 { font-size: 34px; line-height: 1.1; }
 .muted { color: var(--muted); line-height: 1.55; }
 .small { font-size: 12px; }
