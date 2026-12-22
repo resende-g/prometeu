@@ -1,0 +1,379 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Nada fora deste endereço pode ser pedido pela página. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>Prometeu: conhecimento local</title>
+    <meta
+      name="description"
+      content="Lê PDF, EPUB e DOCX na sua máquina, transforma cada documento em nota Markdown e liga as normas, os julgados, as obras e as pessoas que ele cita. Código aberto, sem conta e sem telemetria."
+    />
+    <link rel="canonical" href="https://resende-g.github.io/prometeu/" />
+    <meta name="theme-color" content="#000000" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Prometeu" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:url" content="https://resende-g.github.io/prometeu/" />
+    <meta property="og:title" content="Conhecimento é fogo. Guarde o seu." />
+    <meta
+      property="og:description"
+      content="O Prometeu lê seus documentos na sua máquina, transforma cada um em nota e liga o que eles citam."
+    />
+    <meta property="og:image" content="https://resende-g.github.io/prometeu/prometeu-capa.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1536" />
+    <meta property="og:image:height" content="1024" />
+    <meta
+      property="og:image:alt"
+      content="Retrato de um homem negro em gravura sobre aço escovado, com o cabelo em chamas cor de osso, ao lado do logotipo Prometeu em grafite"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../web/frontend/public/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" href="../web/frontend/public/icone-192.png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="../web/frontend/public/apple-touch-icon.png" />
+    <link rel="stylesheet" href="./src/estilos.css" />
+    <script type="module" src="./src/principal.ts"></script>
+  </head>
+  <body>
+    <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+    <header class="topo">
+      <nav class="topo__barra chapa" aria-label="Principal">
+        <a class="topo__nome" href="#inicio">
+          <img src="../web/frontend/public/icone-192.png" alt="" width="28" height="28" />
+          Prometeu
+        </a>
+        <ul>
+          <li class="topo__largo"><a href="#como-funciona">Como funciona</a></li>
+          <li class="topo__largo"><a href="#interface">Interface</a></li>
+          <li class="topo__largo"><a href="#ia">Sua IA</a></li>
+          <li class="topo__largo"><a href="#privacidade">Privacidade</a></li>
+          <li><a href="#instalar">Instalar</a></li>
+        </ul>
+      </nav>
+    </header>
+
+    <main id="conteudo" tabindex="-1">
+      <section class="abertura" id="inicio" aria-labelledby="t-inicio">
+        <canvas id="ceu-abertura" class="abertura__ceu" aria-hidden="true"></canvas>
+        <div class="abertura__texto">
+          <h1 id="t-inicio">Conhecimento é fogo. <span>Guarde o seu.</span></h1>
+          <p>
+            O Prometeu lê seus documentos, transforma cada um em nota e liga as normas, os julgados,
+            as obras e as pessoas que eles citam. Tudo na sua máquina.
+          </p>
+          <div class="acoes">
+            <a class="botao botao--osso" href="https://github.com/resende-g/prometeu/releases/latest">Baixar para Windows</a>
+            <a class="botao" href="https://github.com/resende-g/prometeu">Ver o código no GitHub</a>
+          </div>
+          <p class="miudo">Linux e macOS: <a href="#instalar-codigo">instale pelo código</a>.</p>
+        </div>
+        <button type="button" id="movimento" class="movimento" hidden>Pausar movimento</button>
+      </section>
+
+      <section class="secao" id="como-funciona" aria-labelledby="t-como">
+        <h2 id="t-como">Do documento à resposta</h2>
+        <ol class="caminho">
+          <li>
+            <div>
+              <h3>Você entrega o documento</h3>
+              <p>PDF com texto, EPUB ou DOCX, um ou vários. O arquivo original não é alterado.</p>
+            </div>
+            <p class="amostra"><code>vicio-do-produto.docx</code></p>
+          </li>
+          <li>
+            <div>
+              <h3>Ele vira nota</h3>
+              <p>
+                Um arquivo Markdown na sua pasta de notas, com o nome do original, o hash e uma âncora
+                em cada parágrafo. Dá para conferir de onde saiu cada trecho.
+              </p>
+            </div>
+            <pre class="amostra" tabindex="0" role="region" aria-label="Trecho da nota em Markdown"><code># Vício do produto e prazo para reclamar
+
+## O prazo de trinta dias
+
+O prazo para reclamar está no
+art. 26 do CDC: trinta dias para
+produtos não duráveis e noventa
+dias para os duráveis. <b>^p-0003</b></code></pre>
+          </li>
+          <li>
+            <div>
+              <h3>A nota se liga ao que cita</h3>
+              <p>
+                Normas, julgados, órgãos, obras, pessoas, links e tags viram ligações. As regras são
+                fixas, sem IA: as mesmas notas geram sempre o mesmo grafo.
+              </p>
+            </div>
+            <ul class="amostra ligacoes" aria-label="Ligações da nota">
+              <li><i class="cor-norma"></i>Lei 8.078/1990, art. 26 <small>norma</small></li>
+              <li><i class="cor-norma"></i>Lei 10.406/2002, art. 422 <small>norma</small></li>
+              <li><i class="cor-julgado"></i>REsp 9.999.902 (STJ) <small>julgado fictício</small></li>
+              <li><i class="cor-orgao"></i>STJ <small>órgão</small></li>
+              <li><i class="cor-doc"></i>Perguntas para a aula <small>nota sua</small></li>
+            </ul>
+          </li>
+          <li>
+            <div>
+              <h3>Você ou a sua IA consultam</h3>
+              <p>
+                Na tela, pela busca. Numa IA conectada, pela ferramenta <code>buscar</code>, que
+                devolve o trecho e o lugar exato dele.
+              </p>
+            </div>
+            <div class="amostra">
+              <p><code>buscar “prazo reclamar”</code></p>
+              <blockquote>
+                O prazo para reclamar está no art. 26 do CDC: trinta dias para produtos não duráveis e
+                noventa dias para os duráveis.
+              </blockquote>
+              <p><small>Vício do produto e prazo para reclamar, parágrafo <code>p-0003</code></small></p>
+            </div>
+          </li>
+        </ol>
+        <p class="nota-exemplo">
+          O documento do exemplo é fictício; a nota, as ligações e o resultado da busca saíram do
+          Prometeu. Ele também converte PDF textual simples, de uma coluna, em EPUB 3.
+        </p>
+      </section>
+
+      <section class="interface" id="interface" aria-labelledby="t-interface">
+        <div class="secao secao--curta">
+          <h2 id="t-interface">Cada nota, uma estrela</h2>
+          <p class="abre">
+            O Universo põe as notas em órbitas, por tipo ou por pasta. O Cérebro mostra as mesmas notas
+            em outra forma. Escolha uma estrela e veja o que ela liga.
+          </p>
+        </div>
+        <figure class="ceu" id="ceu" hidden>
+          <div class="ceu__quadro">
+            <canvas
+              id="ceu-interface"
+              role="img"
+              aria-label="Céu de exemplo com notas fictícias: documentos no centro e, em volta, órbitas de normas, julgados, órgãos, obras, pessoas e tags."
+            ></canvas>
+            <div class="ceu__cartao chapa" id="cartao" aria-hidden="true"></div>
+          </div>
+          <div class="vistas chapa" role="group" aria-label="Vista do céu">
+            <button type="button" data-vista="universo" aria-pressed="true">Universo</button>
+            <button type="button" data-vista="neural" aria-pressed="false">Cérebro</button>
+          </div>
+          <figcaption>Desenhado aqui pelo mesmo código do aplicativo, com notas fictícias.</figcaption>
+        </figure>
+
+        <div class="secao telas">
+          <figure class="tela tela--larga">
+            <picture>
+              <source media="(max-width: 720px)" srcset="./capturas/busca-celular.jpg" width="780" height="1400" />
+              <img
+                src="./capturas/busca.jpg"
+                width="2400"
+                height="1520"
+                loading="lazy"
+                decoding="async"
+                alt="Tela do Universo com a palavra “contrat” na busca. A lista mostra notas e tags que combinam, e as estrelas delas ficam acesas no céu."
+              />
+            </picture>
+            <figcaption>
+              <strong>Buscar.</strong> A tecla <kbd>/</kbd> leva à busca. As notas encontradas acendem
+              e o resto do céu recua. <small>Dados fictícios.</small>
+            </figcaption>
+          </figure>
+          <figure class="tela">
+            <picture>
+              <source media="(max-width: 720px)" srcset="./capturas/leitura-celular.jpg" width="780" height="2000" />
+              <img
+                src="./capturas/leitura.jpg"
+                width="1600"
+                height="1720"
+                loading="lazy"
+                decoding="async"
+                alt="Painel de uma nota aberta sobre o céu, com tipo, pasta, texto e a lista de sete ligações. Feixes vermelhos saem da estrela da nota."
+              />
+            </picture>
+            <figcaption>
+              <strong>Ler.</strong> A nota abre sobre o céu, com a pasta, o texto e tudo o que ela
+              liga. <small>Dados fictícios.</small>
+            </figcaption>
+          </figure>
+          <figure class="tela">
+            <picture>
+              <source media="(max-width: 720px)" srcset="./capturas/envio-celular.jpg" width="780" height="1400" />
+              <img
+                src="./capturas/envio.jpg"
+                width="1600"
+                height="1720"
+                loading="lazy"
+                decoding="async"
+                alt="Painel de envio com a área para soltar arquivos e três documentos prontos: um EPUB e dois PDFs."
+              />
+            </picture>
+            <figcaption>
+              <strong>Enviar.</strong> Solte vários arquivos de uma vez. Cada um é lido na sua vez; se
+              um falha, os outros continuam. <small>Dados fictícios.</small>
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section class="secao dupla" id="ia" aria-labelledby="t-ia">
+        <div>
+          <h2 id="t-ia">Sua IA consulta o que você guardou</h2>
+          <p>
+            O Prometeu tem um servidor MCP. Por ele, o Claude Code, o Claude Desktop, o Codex e o
+            Hermes consultam o grafo em vez de abrir arquivo por arquivo.
+          </p>
+          <p>
+            O acesso é somente leitura. A IA só pode acrescentar documentos se você ligar a opção
+            <code>--permitir-ingestao</code>.
+          </p>
+        </div>
+        <div>
+          <p>No aplicativo, abra <strong>Conectar com IA</strong> e escolha o cliente.</p>
+          <p>Pelo terminal, no Claude Code:</p>
+          <div class="comando comando--linha chapa">
+            <pre><code>claude mcp add --transport stdio prometeu -- prometeu mcp serve --vault &lt;caminho-do-vault&gt;</code></pre>
+          </div>
+          <p class="miudo">
+            Troque <code>&lt;caminho-do-vault&gt;</code> pelo caminho completo da sua pasta de notas, que
+            o Prometeu chama de vault. O README traz
+            <a href="https://github.com/resende-g/prometeu#conectar-com-ia-mcp">o que instalar antes e a configuração dos outros clientes</a>.
+          </p>
+        </div>
+      </section>
+
+      <section class="secao" id="privacidade" aria-labelledby="t-privacidade">
+        <h2 id="t-privacidade">O que fica e o que pode sair</h2>
+        <dl class="pares">
+          <div>
+            <dt>Fica na sua máquina</dt>
+            <dd>
+              Os documentos, as notas e o índice. A leitura e a conversão rodam no seu computador, sem
+              conta e sem telemetria.
+            </dd>
+          </div>
+          <div>
+            <dt>Usa a internet só no seu clique</dt>
+            <dd>
+              <strong>Procurar atualizações</strong> consulta a lista de versões no GitHub.
+              <strong>Atualizar agora</strong>, no Windows, baixa de lá o instalador. Nenhum dos dois
+              envia dados seus.
+            </dd>
+          </div>
+          <div>
+            <dt>Depende da IA que você conectar</dt>
+            <dd>
+              O cliente de IA decide o que envia ao provedor dele, e o Prometeu não controla isso. Leve
+              em conta antes de conectar uma pasta com documentos sigilosos.
+            </dd>
+          </div>
+        </dl>
+        <p class="nota-exemplo">
+          Os limites e as proteções estão descritos na
+          <a href="https://github.com/resende-g/prometeu/blob/main/SECURITY.md">política de segurança</a>.
+        </p>
+      </section>
+
+      <section class="secao" id="instalar" aria-labelledby="t-instalar">
+        <h2 id="t-instalar">Instalar</h2>
+        <div class="dupla dupla--topo">
+          <div>
+            <h3>Windows</h3>
+            <p>O aplicativo já traz tudo o que precisa e abre numa janela própria, sem terminal.</p>
+            <p>
+              <a class="botao botao--osso" href="https://github.com/resende-g/prometeu/releases/latest">Baixar para Windows</a>
+            </p>
+            <ol class="passos">
+              <li>Na página da versão, baixe o arquivo <code>Prometeu-Setup</code>.</li>
+              <li>
+                Abra o arquivo. Como ele não tem assinatura digital, o Windows pode avisar que protegeu
+                o computador: clique em <strong>Mais informações</strong> e em
+                <strong>Executar assim mesmo</strong>.
+              </li>
+              <li>Na primeira vez, escolha a pasta onde ficam as suas notas.</li>
+            </ol>
+            <p class="miudo">
+              Para conferir o arquivo baixado, compare o SHA-256 dele com o de
+              <code>SHA256SUMS.txt</code>, na mesma página.
+            </p>
+          </div>
+          <div id="instalar-codigo">
+            <h3>Linux e macOS</h3>
+            <p id="rotulo-instalar">
+              Pelo código, com Python 3.11 ou mais novo e Node.js 22. Primeiro, o Prometeu:
+            </p>
+            <div class="comando chapa">
+              <pre tabindex="0" role="region" aria-labelledby="rotulo-instalar"><code>git clone https://github.com/resende-g/prometeu.git
+cd prometeu
+python3.11 -m venv .venv
+. .venv/bin/activate
+python -m pip install -c constraints.txt -e '.[dev]'</code></pre>
+            </div>
+            <p id="rotulo-compilar">Depois, a interface web:</p>
+            <div class="comando chapa">
+              <pre tabindex="0" role="region" aria-labelledby="rotulo-compilar"><code>cd web/frontend
+npm ci
+npm run build:prod
+cd ../..</code></pre>
+            </div>
+            <p id="rotulo-abrir">E abra o Universo, trocando <code>~/brain</code> pela sua pasta de notas:</p>
+            <div class="comando chapa">
+              <pre tabindex="0" role="region" aria-labelledby="rotulo-abrir"><code>prometeu index --vault ~/brain
+prometeu graph serve --vault ~/brain</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="secao" id="limites" aria-labelledby="t-limites">
+        <h2 id="t-limites">O que ele ainda não faz</h2>
+        <ul class="limites">
+          <li>
+            <strong>Não lê PDF digitalizado.</strong> Não há reconhecimento de texto (OCR): o PDF
+            precisa ter texto que dê para selecionar.
+          </li>
+          <li>
+            <strong>O instalador não tem assinatura digital.</strong> Por isso o Windows pode mostrar um
+            aviso ao abrir.
+          </li>
+          <li>
+            <strong>Não traz o conteúdo do que é citado.</strong> O grafo aponta para a lei, o julgado ou
+            o livro que o seu documento menciona, sem o texto deles.
+          </li>
+          <li>
+            <strong>Só converte para EPUB PDFs simples.</strong> Notas de rodapé, várias colunas e
+            imagens ficam de fora.
+          </li>
+          <li>
+            <strong>Nem tudo foi conferido à mão.</strong> Os testes automáticos cobrem Windows, Linux e
+            macOS, mas ainda não há registro de conexão real com cada cliente de IA.
+          </li>
+        </ul>
+        <p class="nota-exemplo">
+          O estado de cada parte, com as evidências, está no
+          <a href="https://github.com/resende-g/prometeu/blob/main/STATUS.md">STATUS.md</a>.
+        </p>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <ul>
+        <li><a href="https://github.com/resende-g/prometeu">GitHub</a></li>
+        <li><a href="https://github.com/resende-g/prometeu#documentação">Documentação</a></li>
+        <li><a href="https://github.com/resende-g/prometeu/blob/main/SECURITY.md">Segurança</a></li>
+        <li><a href="https://github.com/resende-g/prometeu/blob/main/LICENSE">Licença</a></li>
+      </ul>
+      <p>
+        Código e documentação sob a licença Apache-2.0. O nome Prometeu, o logotipo e a arte ficam fora
+        dela. Copyright 2026 Gabriel Almeida Resende.
+      </p>
+    </footer>
+  </body>
+</html>
