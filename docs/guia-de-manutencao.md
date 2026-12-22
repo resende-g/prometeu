@@ -471,8 +471,7 @@ Do mais urgente para o mais ambicioso:
   até 3.13.
 - **Documentos históricos**: `docs/execution-status.md` e `docs/gates.md` são
   registros de época (citam branches antigas e dizem que GUI está fora do
-  escopo); `CONTRIBUTING.md` ainda tem instruções de uma fase sem push. Vale
-  marcar como históricos ou atualizar.
+  escopo). Vale marcar como históricos ou atualizar.
 - **Qualidade de conversão**: multicoluna, notas de rodapé, listas, imagens e
   capa. Cada uma começa por estender os contratos em `document/` e só depois a
   reconstrução, o builder e o validador.

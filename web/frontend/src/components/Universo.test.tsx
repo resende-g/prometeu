@@ -45,6 +45,14 @@ describe("Universo", () => {
     expect(within(painel).getByText("4 ligações")).toBeInTheDocument();
   });
 
+  it("o busto fica no canto e sai quando o painel da nota abre ali", async () => {
+    const usuario = userEvent.setup();
+    const { container } = render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
+    expect(container.querySelector(".universo__busto")).toBeInTheDocument();
+    await usuario.type(screen.getByRole("searchbox"), "processo{Enter}");
+    expect(container.querySelector(".universo__busto")).toBeNull();
+  });
+
   it("busca sem resultado orienta", async () => {
     const usuario = userEvent.setup();
     render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);

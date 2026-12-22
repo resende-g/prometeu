@@ -47,7 +47,7 @@ O retrato em gravura com o cabelo em chamas, sobre a chapa de aço. Especificaç
 
 ### 3.3 Marca
 
-A **chama vermelha sobre a chapa de aço**, rompendo a borda de cima como o cabelo rompe a moldura. É o símbolo em tamanhos pequenos (favicon) e quando o retrato não cabe. Arquivo: [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg).
+A **chama vermelha sobre a chapa de aço**, rompendo a borda de cima como o cabelo rompe a moldura. É um símbolo de apoio, para quando o retrato da arte não cabe; o ícone e o favicon são o busto (§6). Arquivo: [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg).
 
 ### 3.4 Escorridos
 
@@ -66,9 +66,9 @@ Normativa em [DESIGN_TOKENS.md](DESIGN_TOKENS.md): tinta, carvão, aço (três t
 
 ## 6. Aplicações
 
-- README e documentação: a capa (`prometeu-capa.jpg`) e o diagrama da arquitetura.
-- Favicon e ícone do aplicativo: `assets/icone-fonte.webp`, com fundo transparente.
-- Ícone do desktop: a cabeça em chamas.
+- README e prévia de link do site: a capa (`prometeu-capa.jpg`), com o busto do ícone em cima do nome em serifada itálica, tudo centralizado sobre preto. Sem o logotipo em grafite.
+- Documentação: o diagrama da arquitetura.
+- Favicon e ícone do aplicativo (web, desktop e Windows): o busto, `assets/icone-fonte.webp`, com fundo transparente. Preto e branco; a brasa fica só nos olhos.
 - Interface web e desktop: [UI_GUIDELINES.md](UI_GUIDELINES.md).
 - CLI: sem cor por padrão; ver [UI_GUIDELINES.md](UI_GUIDELINES.md).
 

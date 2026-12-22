@@ -6,7 +6,7 @@
 # 3. baixa o Python 3.13 oficial do NuGet e confere o SHA-256;
 # 4. instala nele as dependências travadas por hash, o pywebview e o wheel;
 # 5. confere que o Python embutido importa tudo e roda o prometeu;
-# 6. compila o instalador com o Inno Setup.
+# 6. gera as imagens das telas e compila o instalador com o Inno Setup.
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
@@ -64,13 +64,19 @@ if (-not (Test-Path (Join-Path $python "Lib\site-packages\prometeu\web\static\fa
     throw "A interface web não entrou no pacote."
 }
 
-Copy-Item (Join-Path $raiz "apps\desktop\src-tauri\icons\icon.ico") (Join-Path $app "prometeu.ico")
+# Os atalhos usam prometeu-busto.ico: com nome novo, o Windows não reaproveita a imagem antiga que
+# guardou de prometeu.ico. O nome antigo continua, para quem fixou o Prometeu na barra de tarefas.
+$icone = Join-Path $raiz "apps\desktop\src-tauri\icons\icon.ico"
+Copy-Item $icone (Join-Path $app "prometeu-busto.ico")
+Copy-Item $icone (Join-Path $app "prometeu.ico")
 Copy-Item (Join-Path $PSScriptRoot "prometeu.cmd") (Join-Path $app "prometeu.cmd")
 Copy-Item (Join-Path $raiz "LICENSE") (Join-Path $app "LICENSE.txt")
 Copy-Item (Join-Path $raiz "NOTICE") (Join-Path $app "NOTICE.txt")
 
-# 6. instalador
+# 6. instalador, com o busto nas telas dele
+$assistente = Join-Path $saida "assistente"
+Rodar $py @((Join-Path $raiz "docs\brand\gerar_icones.py"), "--assistente", $assistente)
 $iscc = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
 if (-not (Test-Path $iscc)) { $iscc = "iscc" }
-Rodar $iscc @("/Qp", "/DFonte=$app", "/DVersao=$versao", "/O$saida", (Join-Path $PSScriptRoot "prometeu.iss"))
+Rodar $iscc @("/Qp", "/DFonte=$app", "/DVersao=$versao", "/DAssistente=$assistente", "/O$saida", (Join-Path $PSScriptRoot "prometeu.iss"))
 Get-ChildItem $saida -Filter "Prometeu-Setup-*.exe" | ForEach-Object { Write-Host "Instalador: $($_.FullName)" }

@@ -77,9 +77,10 @@ recusada, sem opção de sobrescrita na GUI.
 
 Identidade visual (2026-12-21): tema escuro com a paleta de
 [`docs/brand/DESIGN_TOKENS.md`](../../docs/brand/DESIGN_TOKENS.md), o logotipo em
-grafite escorrido (`src/assets/prometeu-logotipo.png`) e o retrato na chapa de aço
-(`src/assets/prometeu-retrato.jpg`). Esses arquivos e o ícone `src-tauri/icons/icon.png`
-(512 × 512, a cabeça em chamas) saem de `docs/brand/gerar_ativos_raster.py`; não edite à mão.
+grafite escorrido (`src/assets/prometeu-logotipo.png`) e o busto do ícone na tela inicial
+(`src/assets/prometeu-busto.webp`). Esses arquivos saem de
+`docs/brand/gerar_ativos_raster.py`, e o ícone `src-tauri/icons/icon.png` (512 × 512, o busto)
+sai de `docs/brand/gerar_icones.py`; não edite à mão.
 
 Continuidade: [handoff](../../docs/handoffs/frontend-desktop-handoff.md) e
 [arquitetura](../../docs/frontend/architecture.md).

@@ -32,6 +32,13 @@ function Aplicativos {
 $p = Start-Process $instalador "/VERYSILENT /SUPPRESSMSGBOXES /SP- /NORESTART" -PassThru -Wait
 Conferir ($p.ExitCode -eq 0) "primeira instalação"
 Conferir (Test-Path $python) "Python embutido no lugar"
+$atalho = Join-Path ([Environment]::GetFolderPath("Programs")) "Prometeu.lnk"
+$iconeDoAtalho = ((New-Object -ComObject WScript.Shell).CreateShortcut($atalho).IconLocation -split ",")[0]
+$iconeNovo = Join-Path $raiz "apps\desktop\src-tauri\icons\icon.ico"
+Conferir ((Split-Path $iconeDoAtalho -Leaf) -eq "prometeu-busto.ico") "o atalho usa o ícone do busto"
+foreach ($i in @($iconeDoAtalho, (Join-Path $app "prometeu.ico"))) {
+    Conferir ((Get-FileHash $i).Hash -eq (Get-FileHash $iconeNovo).Hash) "$(Split-Path $i -Leaf) é o ícone atual"
+}
 Start-Sleep -Seconds 2
 Conferir (@(Aplicativos).Count -eq 0) "instalação silenciosa comum não abre o aplicativo"
 

@@ -305,6 +305,11 @@ export function Universo({ dados, mapa, aoVivo, lerNota, obterContexto = context
         onPointerLeave={() => setHover(null)}
       />
 
+      {/* O painel da nota abre neste canto: com ele aberto, o busto sai. */}
+      {sel === undefined && (
+        <img className="universo__busto" src="./icone-192.png" alt="" width={40} height={40} />
+      )}
+
       <div className={`universo__nucleo${ajustes.vista === "neural" ? " universo__nucleo--neural" : ""}`}>
         <h1 id="t-universo">Prometeu</h1>
         <p>

@@ -72,6 +72,15 @@ describe("página", () => {
     }
   });
 
+  it("a prévia de link declara o tamanho real da capa", () => {
+    const capa = readFileSync(fileURLToPath(new URL("../../docs/brand/assets/prometeu-capa.jpg", import.meta.url)));
+    // JPEG progressivo: o marcador FF C2 traz altura e largura depois de 5 bytes.
+    const inicio = capa.indexOf(Buffer.from([0xff, 0xc2]));
+    const declarado = (lado: string) => Number(new RegExp(`og:image:${lado}" content="(\\d+)"`).exec(pagina)?.[1]);
+    expect(declarado("height")).toBe(capa.readUInt16BE(inicio + 5));
+    expect(declarado("width")).toBe(capa.readUInt16BE(inicio + 7));
+  });
+
   it("toda captura avisa que os dados são fictícios", () => {
     const capturas = [...pagina.matchAll(/<figcaption>([\s\S]*?)<\/figcaption>/g)].map((m) => m[1] ?? "");
     expect(capturas).toHaveLength(4);

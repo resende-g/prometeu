@@ -36,14 +36,14 @@ Não é mascote, não fala e não representa uma IA. Não carrega símbolo polí
 
 | Recorte | Arquivo | Uso |
 |---|---|---|
-| Arte inteira | `assets/prometeu-capa.jpg` | README, apresentações, capa |
-| Retrato | `assets/prometeu-retrato.jpg` | página inicial da interface web, tela inicial do desktop |
-| Perfil com cabelo em dreads e fumaça vermelha, fundo transparente | `docs/brand/assets/icone-fonte.webp` | ícone do app (imagem própria, não é recorte da arte) |
-| Logotipo | `assets/prometeu-logotipo.png` | README e barra lateral do desktop |
+| Arte inteira | `fonte/prometeu-arte.png` | apresentações e esta documentação |
+| Retrato | `assets/prometeu-retrato.jpg` | apresentações e documentação |
+| Busto em pedra preta, black power branco e olhos vermelhos, fundo transparente | `docs/brand/assets/icone-fonte.webp` | ícone do app, canto do Universo, capa do README e tela inicial do protótipo Tauri (imagem própria, não é recorte da arte) |
+| Logotipo | `assets/prometeu-logotipo.png` | barra lateral do desktop |
 
 Todos saem de `gerar_ativos_raster.py`. Um recorte novo entra lá, com a região medida na arte-mestra, não num editor de imagem.
 
-Em tamanho muito pequeno (favicon, 16 a 32 px) o retrato não se lê: use a **marca**, a chama vermelha sobre a chapa de aço ([`assets/prometeu-marca.svg`](assets/prometeu-marca.svg)).
+Em tamanho muito pequeno (favicon, 16 a 32 px) o retrato não se lê: use o **busto** do ícone, na versão reforçada que [`gerar_icones.py`](gerar_icones.py) gera até 48 px.
 
 ## 5. Regras de uso
 

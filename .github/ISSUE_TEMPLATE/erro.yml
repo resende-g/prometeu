@@ -1,0 +1,70 @@
+name: Relatar um erro
+description: Algo falhou ou não funcionou como o esperado.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Esta página é pública. **Não anexe nem cole documentos reais, notas do seu vault, senhas ou tokens.** Se precisar de um exemplo, crie um arquivo fictício que cause o mesmo erro.
+
+        É uma falha de segurança? Não descreva os detalhes aqui: leia antes a [política de segurança](https://github.com/resende-g/prometeu/blob/main/SECURITY.md).
+  - type: textarea
+    id: ocorrido
+    attributes:
+      label: O que aconteceu
+      description: Conte também o que você esperava que acontecesse.
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Como repetir
+      placeholder: |
+        1. Abri...
+        2. Cliquei em... ou rodei o comando...
+        3. Apareceu...
+    validations:
+      required: true
+  - type: dropdown
+    id: parte
+    attributes:
+      label: Onde aconteceu
+      options:
+        - Aplicativo do Windows
+        - Interface web (prometeu graph serve)
+        - Linha de comando
+        - Servidor MCP ou conexão com a IA
+        - Desktop em desenvolvimento (apps/desktop)
+        - Site ou documentação
+        - Não sei
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Outro ou não se aplica
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do Prometeu
+      description: Está em Configurações, na parte "Sobre". Se instalou pelo código, vale também o commit.
+  - type: textarea
+    id: mensagem
+    attributes:
+      label: Mensagem ou código de erro
+      description: Cole só o trecho do erro. Apague nomes de arquivos, pastas e textos seus.
+      render: text
+  - type: checkboxes
+    id: conferencia
+    attributes:
+      label: Antes de enviar
+      options:
+        - label: Não incluí documentos reais, dados pessoais nem detalhes de falha de segurança.
+          required: true

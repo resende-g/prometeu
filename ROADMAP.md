@@ -73,10 +73,14 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] Interface em vidro com dock de ícones e esfera de Dyson de anéis no centro do cosmos
 - [x] Ingestão automática do que cair em `prometeu/_entrada/`, desligada por padrão
 
-## Depois da 0.3.3
+## Versão 0.3.4
 
 - [x] Leitor de notas em tela cheia, com a formatação do arquivo, sumário e links entre notas
-- [x] Ícone do aplicativo com fundo transparente
+- [x] Ícone novo (busto), de fundo transparente, no aplicativo, no instalador e no site
+- [x] Site do projeto no GitHub Pages
+
+## Depois da 0.3.4
+
 - [ ] (proposta) `.canvas` e `.base` do Obsidian gerados a partir do mapa
 - [ ] (proposta) OCR local e opcional para PDF digitalizado
 

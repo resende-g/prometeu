@@ -145,6 +145,16 @@
   text-align: center;
 }
 
+/* Busto do ícone, assinatura discreta no canto; não recebe clique. */
+.universo__busto {
+  position: absolute;
+  top: 0.95rem;
+  left: 1.25rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  pointer-events: none;
+}
+
 .universo__estado {
   position: absolute;
   top: 1.35rem;
@@ -349,6 +359,12 @@
   }
   .universo__rodape {
     padding-bottom: calc(5.6rem + env(safe-area-inset-bottom));
+  }
+  .universo__busto {
+    top: 3.9rem;
+    left: 0.9rem;
+    width: 2rem;
+    height: 2rem;
   }
   .universo__estado {
     top: 4.2rem;

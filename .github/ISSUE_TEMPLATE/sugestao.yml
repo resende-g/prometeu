@@ -1,0 +1,28 @@
+name: Sugerir uma melhoria
+description: Uma ideia para o Prometeu ou para a documentação.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Veja antes o [roadmap](https://github.com/resende-g/prometeu/blob/main/ROADMAP.md): ele lista o que já foi proposto e o que está fora do escopo.
+
+        Esta página é pública. Não anexe documentos reais nem notas do seu vault.
+  - type: textarea
+    id: problema
+    attributes:
+      label: O que você quer fazer
+      description: Descreva a situação e o que atrapalha hoje.
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: O que você sugere
+    validations:
+      required: true
+  - type: textarea
+    id: alternativas
+    attributes:
+      label: Como você resolve hoje
+      description: Se houver outro jeito, conte qual é.
