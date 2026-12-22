@@ -55,14 +55,17 @@ O arquivo baixado fica em `%LOCALAPPDATA%\Prometeu\atualizacao`, com o log do in
    (pywebview e o pythonnet, que o pywebview usa no Windows), todos com `--require-hashes`, e o
    wheel;
 5. confere que o Python embutido importa o aplicativo e roda `prometeu --help`;
-6. compila `prometeu.iss` com o Inno Setup.
+6. gera as imagens das telas e compila `prometeu.iss` com o Inno Setup.
 
 No CI, `testar_atualizacao.ps1` instala o resultado, atualiza por cima com o aplicativo aberto e
 confere que ele volta sozinho.
 
 O Python é completo (não o "embeddable"), então a leitura de documentos continua isolada num
 processo separado, como na linha de comando. O ícone é `apps/desktop/src-tauri/icons/icon.ico`,
-gerado por `docs/brand/gerar_icones.py`.
+gerado por `docs/brand/gerar_icones.py`; o mesmo script desenha as telas do instalador
+(`--assistente`). Os atalhos apontam para `prometeu-busto.ico`: ao trocar o ícone de novo, troque
+também esse nome em `montar.ps1`, `prometeu.iss` e `testar_atualizacao.ps1`, senão o Windows pode
+continuar mostrando a imagem antiga, que ele guarda pelo caminho do arquivo.
 
 ## Publicar uma versão
 

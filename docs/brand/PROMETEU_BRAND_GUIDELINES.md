@@ -47,7 +47,7 @@ O retrato em gravura com o cabelo em chamas, sobre a chapa de aço. Especificaç
 
 ### 3.3 Marca
 
-A **chama vermelha sobre a chapa de aço**, rompendo a borda de cima como o cabelo rompe a moldura. É o símbolo em tamanhos pequenos (favicon) e quando o retrato não cabe. Arquivo: [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg).
+A **chama vermelha sobre a chapa de aço**, rompendo a borda de cima como o cabelo rompe a moldura. É um símbolo de apoio, para quando o retrato da arte não cabe; o ícone e o favicon são o busto (§6). Arquivo: [`assets/prometeu-marca.svg`](assets/prometeu-marca.svg).
 
 ### 3.4 Escorridos
 

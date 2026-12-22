@@ -10,6 +10,10 @@ on:
       - 'apps/windows/**'
       - 'src/prometeu/**'
       - 'web/frontend/**'
+      - 'apps/desktop/src-tauri/icons/**'
+      - 'docs/brand/gerar_icones.py'
+      - 'docs/brand/assets/icone-fonte.webp'
+      - 'docs/brand/fonte/prometeu-nome.png'
       - 'requirements*.lock'
       - '.github/workflows/app-windows.yml'
 permissions:

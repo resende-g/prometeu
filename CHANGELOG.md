@@ -12,6 +12,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ### Alterado
 - Ícone do aplicativo novo: busto esculpido de um homem negro, em pedra preta, com black power branco em mechas de chama e olhos vermelhos. Vale para a interface web, o site, o desktop, o instalador e a janela do Windows, e substitui o perfil com dreads.
+- Instalador do Windows: o busto aparece nas telas do instalador, no lugar da figura genérica do Inno Setup. Os atalhos usam um arquivo de ícone com nome novo, e o Explorer é avisado no fim, para o ícone antigo não continuar aparecendo depois de atualizar.
 - Universo: o busto aparece pequeno no canto superior esquerdo da tela inicial e sai quando o painel da nota abre ali.
 - Protótipo Tauri (`apps/desktop`): a tela inicial mostra o busto no lugar do retrato na chapa de aço.
 - Capa do README e da prévia de link do site: o busto em cima do nome em serifada itálica, como no centro do Universo, no lugar do retrato com o cabelo em chamas e do logotipo em grafite.

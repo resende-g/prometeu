@@ -43,7 +43,7 @@ Não é mascote, não fala e não representa uma IA. Não carrega símbolo polí
 
 Todos saem de `gerar_ativos_raster.py`. Um recorte novo entra lá, com a região medida na arte-mestra, não num editor de imagem.
 
-Em tamanho muito pequeno (favicon, 16 a 32 px) o retrato não se lê: use a **marca**, a chama vermelha sobre a chapa de aço ([`assets/prometeu-marca.svg`](assets/prometeu-marca.svg)).
+Em tamanho muito pequeno (favicon, 16 a 32 px) o retrato não se lê: use o **busto** do ícone, na versão reforçada que [`gerar_icones.py`](gerar_icones.py) gera até 48 px.
 
 ## 5. Regras de uso
 

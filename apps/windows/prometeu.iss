@@ -1,9 +1,12 @@
 ; Instalador do Prometeu para Windows (Inno Setup 6). Compilado por montar.ps1, que passa
-; /DFonte=<pasta montada> e /DVersao=<versão do wheel>.
+; /DFonte=<pasta montada>, /DAssistente=<imagens das telas> e /DVersao=<versão do wheel>.
 ; Instala só para o usuário (sem administrador) em %LOCALAPPDATA%\Programs\Prometeu.
 
 #ifndef Fonte
   #error Passe /DFonte=<pasta montada por montar.ps1>
+#endif
+#ifndef Assistente
+  #error Passe /DAssistente=<pasta das imagens geradas por montar.ps1>
 #endif
 #ifndef Versao
   #define Versao "0.0.0"
@@ -23,13 +26,17 @@ PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputBaseFilename=Prometeu-Setup-{#Versao}
-SetupIconFile={#Fonte}\prometeu.ico
-UninstallDisplayIcon={app}\prometeu.ico
+SetupIconFile={#Fonte}\prometeu-busto.ico
+UninstallDisplayIcon={app}\prometeu-busto.ico
 UninstallDisplayName=Prometeu
 LicenseFile={#Fonte}\LICENSE.txt
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+WizardSmallImageFile={#Assistente}\pequena-*.bmp
+WizardImageFile={#Assistente}\lateral-*.bmp
+; No fim, avisa o Explorer para reler os ícones (atalho fixado na barra de tarefas incluído).
+ChangesAssociations=yes
 CloseApplications=yes
 
 [Languages]
@@ -46,9 +53,9 @@ Source: "{#Fonte}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs crea
 Type: filesandordirs; Name: "{app}\python\Lib\site-packages"
 
 [Icons]
-Name: "{autoprograms}\Prometeu"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app"; WorkingDir: "{app}"; IconFilename: "{app}\prometeu.ico"; AppUserModelID: "Resende.Prometeu"; Comment: "O universo do seu conhecimento"
-Name: "{autoprograms}\Prometeu (trocar o vault)"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app --escolher-vault"; WorkingDir: "{app}"; IconFilename: "{app}\prometeu.ico"; AppUserModelID: "Resende.Prometeu"
-Name: "{autodesktop}\Prometeu"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app"; WorkingDir: "{app}"; IconFilename: "{app}\prometeu.ico"; AppUserModelID: "Resende.Prometeu"; Tasks: desktopicon
+Name: "{autoprograms}\Prometeu"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app"; WorkingDir: "{app}"; IconFilename: "{app}\prometeu-busto.ico"; AppUserModelID: "Resende.Prometeu"; Comment: "O universo do seu conhecimento"
+Name: "{autoprograms}\Prometeu (trocar o vault)"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app --escolher-vault"; WorkingDir: "{app}"; IconFilename: "{app}\prometeu-busto.ico"; AppUserModelID: "Resende.Prometeu"
+Name: "{autodesktop}\Prometeu"; Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app"; WorkingDir: "{app}"; IconFilename: "{app}\prometeu-busto.ico"; AppUserModelID: "Resende.Prometeu"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\python\pythonw.exe"; Parameters: "-m prometeu.app"; WorkingDir: "{app}"; Description: "Abrir o Prometeu"; Flags: nowait postinstall skipifsilent

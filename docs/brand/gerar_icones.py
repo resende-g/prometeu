@@ -9,12 +9,17 @@ Saídas:
 - ``apps/desktop/src-tauri/icons/``: ``32x32.png``, ``128x128.png``, ``128x128@2x.png``,
   ``icon.png`` (512) e ``icon.ico``.
 
+Com ``--assistente <pasta>``, grava só as imagens das telas do instalador do Windows, em BMP (o
+formato que o Inno Setup aceita em qualquer versão 6). ``apps/windows/montar.ps1`` chama assim; elas
+não ficam no repositório.
+
 O fundo é transparente: nenhum quadrado atrás do busto. Até ``FIO_ATE`` px, o rosto clareia, os
 olhos crescem e a silhueta ganha um fio cinza: sem ele, o cabelo branco some em fundo branco e o
 queixo preto some na barra de tarefas escura do Windows. Só o ``apple-touch-icon`` tem fundo
 (preto): o iOS não aceita transparência.
 """
 
+import sys
 from pathlib import Path
 
 from PIL import Image, ImageChops, ImageFilter
@@ -26,6 +31,10 @@ DESKTOP = RAIZ / "apps" / "desktop" / "src-tauri" / "icons"
 BRASA = (236, 32, 36)  # #ec2024, o vermelho da marca
 FIO = (120, 120, 122)  # cinza que aparece tanto no branco quanto no preto
 FIO_ATE = 48  # px; acima disso o desenho se sustenta sozinho
+NOME = RAIZ / "docs" / "brand" / "fonte" / "prometeu-nome.png"
+# Medidas do Inno Setup para cada escala do Windows, de 100% a 250%.
+PEQUENAS = ((55, 55), (64, 68), (83, 80), (92, 97), (110, 106), (119, 123), (138, 140))
+LATERAIS = ((164, 314), (192, 386), (246, 459), (273, 556), (328, 604), (355, 700), (410, 797))
 _AMPLIACAO = 4  # o fio é desenhado maior e reduzido no fim, para ficar liso
 
 
@@ -73,8 +82,34 @@ def salvar_ico(base: Image.Image, destino: Path, lados: tuple[int, ...]) -> None
     imagens[-1].save(destino, sizes=[(n, n) for n in lados], append_images=imagens[:-1])
 
 
+def assistente(base: Image.Image, pasta: Path) -> None:
+    """Telas do instalador: o busto no canto (fundo branco) e o painel preto da última página."""
+    pasta.mkdir(parents=True, exist_ok=True)
+    for largura, altura in PEQUENAS:
+        lado = min(largura, altura)
+        tela = Image.new("RGBA", (largura, altura), (255, 255, 255, 255))
+        tela.alpha_composite(com_fio(base, lado), ((largura - lado) // 2, (altura - lado) // 2))
+        tela.convert("RGB").save(pasta / f"pequena-{largura}.bmp")
+    nome = Image.open(NOME).convert("RGBA")
+    for largura, altura in LATERAIS:
+        tela = Image.new("RGBA", (largura, altura), (0, 0, 0, 255))
+        lado = round(largura * 0.86)
+        topo = round(altura * 0.24)
+        busto = base.resize((lado, lado), Image.Resampling.LANCZOS)
+        tela.alpha_composite(busto, ((largura - lado) // 2, topo))
+        faixa = round(largura * 0.72)
+        letra = nome.resize(
+            (faixa, round(faixa * nome.height / nome.width)), Image.Resampling.LANCZOS
+        )
+        tela.alpha_composite(letra, ((largura - faixa) // 2, topo + lado + round(altura * 0.05)))
+        tela.convert("RGB").save(pasta / f"lateral-{largura}.bmp")
+
+
 def main() -> None:
     base = Image.open(FONTE).convert("RGBA")
+    if len(sys.argv) == 3 and sys.argv[1] == "--assistente":
+        assistente(base, Path(sys.argv[2]))
+        return
     for lado in (192, 512):
         salvar(icone(base, lado), WEB / f"icone-{lado}.png")
     ios = Image.new("RGBA", (180, 180), (0, 0, 0, 255))

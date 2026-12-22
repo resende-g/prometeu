@@ -9,8 +9,7 @@ Uso, na raiz do repositório:
     python docs/brand/gerar_svgs_readme.py
 
 Saída, em docs/brand/assets/: readme-arquitetura.svg (diagrama) e prometeu-marca.svg (a chama
-vermelha sobre a chapa de aço, para ícone e favicon), copiada para
-web/frontend/public/favicon.svg.
+vermelha sobre a chapa de aço). O ícone e o favicon são o busto: ver gerar_icones.py.
 Só biblioteca padrão, sem rede e sem fonte externa: títulos são desenhados em blocos com
 escorridos de tinta e o texto corrido usa as fontes do sistema. A saída é determinística (rodar
 duas vezes dá os mesmos bytes) e sai em UTF-8 com fim de linha LF em qualquer sistema.
@@ -592,7 +591,6 @@ def main() -> None:
     gravar(SAIDA / "readme-arquitetura.svg", gerar_arquitetura())
     marca = gerar_marca()
     gravar(SAIDA / "prometeu-marca.svg", marca)
-    gravar(RAIZ / "web/frontend/public/favicon.svg", marca)
     print("ok:", ", ".join(sorted(f.name for f in SAIDA.glob("*.svg"))))
 
 
