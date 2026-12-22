@@ -821,3 +821,25 @@ dele. Nada acima foi reescrito. Branch `feat/mcp-local`; o CI nos três sistemas
   (ubuntu, macos e windows), ainda sem execução.
 - **Documentação para o usuário** (`74989b5`): o README traz a configuração para Claude
   Code, Claude Desktop, Codex e Hermes.
+
+## Notas de entidade na exibição (2026-12-22)
+
+A nota gerada de uma entidade tem dois nós no índice: o da entidade (`norma-lei-8078-1990`, de
+quem cita) e o `documento` do arquivo (`nota-<16 hex>`, seção 4.2). O segundo é necessário: é o
+alvo dos wikilinks (`[[lei-8078-1990]]`) e o dono da seção do usuário. O que faltava era dizer
+que ele não é um documento a mais; o Universo mostrava a lei duas vezes. Fica assim, em
+`graph/consultas.py`, sem mudar o índice:
+
+- **`subgrafo` (`/api/grafo`)**: o nó da nota não aparece; as sinapses dele passam para a
+  entidade, que também recebe a `pasta` da nota. Uma sinapse entre a nota e a própria entidade
+  não vira laço. `foco` na nota vale pelo da entidade.
+- **`mapa`**: `documentos` e `nos_por_tipo.documento` não a incluem. `pastas` e `arquivos` contam
+  o disco, com ela.
+- **`buscar`**: o nó `documento` dela não é resultado (a entidade já é); os trechos da seção do
+  usuário são. Com filtro de tag ele volta, porque a tag é da nota e a entidade não a tem.
+- **`ler_nota` da entidade**: devolve o caminho, as tags e o texto da nota (a seção do usuário).
+  O leitor (`/api/nota/<id>`) deduz o arquivo do id da entidade e recebe as tags da nota.
+- **Órfã (P8)**: sem nó de entidade, não aparece no subgrafo global nem é contada; a busca nos
+  trechos e o `foco` nela continuam funcionando.
+- **Cópia fora do caminho do próprio id**: é nota do usuário (seção 4.2) e aparece como documento.
+- **`estatisticas`, `vizinhanca` e `caminho`** continuam descrevendo o índice como ele é.

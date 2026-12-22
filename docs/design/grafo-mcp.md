@@ -250,6 +250,10 @@ gerado_sha256: 51ad...3c0e
 ## Notas
 ```
 
+No índice, essa nota tem um nó `documento` próprio (resolve wikilinks e guarda a
+seção do usuário), mas ela não é exibida nem contada como documento: ver
+"Notas de entidade na exibição" em [`arquitetura.md`](arquitetura.md).
+
 ### 6.4 Regras
 
 - **Nome do arquivo** = slug do título + hash curto do conteúdo de origem.

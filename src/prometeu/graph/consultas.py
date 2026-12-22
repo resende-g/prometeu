@@ -37,6 +37,13 @@ Decisões onde a arquitetura não fixa:
 - **BM25**: ``bm25(trechos_fts, 1, 2)``, com o título pesando o dobro do texto; ``pontuacao`` é
   o BM25 negado (maior = mais relevante). A chave do cursor guarda o ``repr`` exato do número.
 - **``nota``** de um resultado é o caminho da nota no vault (``None`` para entidade).
+- **Nota de entidade** (``prometeu/normas/`` etc.): o índice guarda o nó ``documento`` dela, que
+  resolve wikilinks e tem a seção do usuário, mas ela não é um documento a mais. ``subgrafo``
+  junta esse nó ao da entidade (ligações, pasta e pesos), ``mapa`` e ``buscar`` não o listam nem
+  contam, e ``ler_nota`` da entidade lê a nota dela. A nota órfã (sem nó de entidade) não aparece
+  no subgrafo global; os trechos das anotações continuam na busca. A cópia fora do caminho do
+  próprio id é nota do usuário (arquitetura 4.2) e aparece. ``vizinhanca``, ``caminho`` e
+  ``estatisticas`` mostram o índice como ele é.
 - **Vizinhança e subgrafo com foco**: busca em largura por níveis, com uma consulta SQL por
   nível sobre as sinapses (nos dois sentidos) e a estrutura ``contem``; ela atravessa, ao
   contrário de uma CTE recursiva, a estrutura e as sinapses numa só passada, aplica o teto de
@@ -77,6 +84,7 @@ from typing import Any, Final, Generic, Protocol, TypeVar, runtime_checkable
 
 from prometeu.document.contracts import GraphIndexError, InputError
 from prometeu.graph.cursor import codificar_cursor, decodificar_cursor, hash_consulta
+from prometeu.graph.entidades import caminho_da_entidade, id_da_entidade_pelo_caminho
 from prometeu.graph.limites import (
     LIMITE_BUSCA_PADRAO,
     LIMITE_LISTA_PADRAO,
@@ -171,6 +179,16 @@ _MENSAGEM_CHAVE: Final = "O cursor de paginação é inválido; refaça a consul
 
 _SQL_NO: Final = "SELECT rid, tipo, titulo, arquivo_id, ancora, atributos FROM nos WHERE id = ?1"
 _SQL_CAMINHO_DO_ARQUIVO: Final = "SELECT caminho FROM arquivos WHERE id = ?1"
+# Notas geradas de entidade: ``?1`` nulo = todas; senão, só a desse caminho. A cópia fora do
+# caminho do próprio id leva ``INDEX_ID_DUPLICATE`` e fica de fora (é nota do usuário).
+_SQL_NOTAS_DE_ENTIDADE: Final = (
+    "SELECT n.id, a.caminho, a.id FROM arquivos AS a "
+    "JOIN nos AS n ON n.arquivo_id = a.id AND n.tipo = 'documento' "
+    "WHERE a.origem = 'entidade' AND a.caminho LIKE 'prometeu/%' "
+    "AND (?1 IS NULL OR a.caminho = ?1) "
+    "AND a.id NOT IN (SELECT d.arquivo_id FROM diagnosticos AS d "
+    "WHERE d.codigo = 'INDEX_ID_DUPLICATE' AND d.arquivo_id IS NOT NULL)"
+)
 
 _SQL_NOTAS_NO_VAULT: Final = (
     "SELECT n.id, n.titulo, a.caminho FROM arquivos AS a "
@@ -189,6 +207,7 @@ _SQL_BUSCA: Final = (
     "(SELECT s2.origem FROM sinapses AS s2 JOIN nos AS t ON t.id = s2.destino "
     "WHERE s2.tipo = 'marcado_com' AND t.tipo = 'tag' AND t.titulo = ?4)) "
     "AND (?5 IS NULL OR r.s > ?5 OR (r.s = ?5 AND n.id > ?6)) "
+    "AND n.id NOT IN (SELECT value FROM json_each(?8)) "
     "ORDER BY r.s, n.id LIMIT ?7"
 )
 _SQL_SNIPPET: Final = (
@@ -270,22 +289,38 @@ _SQL_UNIVERSO_DA_TAG: Final = (
     "UNION SELECT s.origem FROM sinapses AS s WHERE s.destino IN (SELECT id FROM docs) "
     "ORDER BY 1"
 )
+# ``?8``: notas geradas de entidade, que não são nós à parte; ``?9``: as sinapses delas, já com a
+# entidade no lugar da nota (``_NotasDeEntidade``). Só ``IN`` e a chave de ``nos``: nenhuma junção
+# depende de o planejador adivinhar o tamanho de uma lista JSON.
 _SQL_GRAFO_GLOBAL: Final = (
-    "WITH vs AS MATERIALIZED (SELECT n.id AS id, n.tipo AS tipo, n.titulo AS titulo FROM nos AS n "
+    "WITH vs AS MATERIALIZED (SELECT n.id AS id FROM nos AS n "
     "WHERE n.tipo IN (SELECT value FROM json_each(?1)) "
-    "AND (?2 = 0 OR n.id IN (SELECT value FROM json_each(?3)))), "
-    "ar AS MATERIALIZED (SELECT s.origem AS origem, s.destino AS destino, "
+    "AND (?2 = 0 OR n.id IN (SELECT value FROM json_each(?3))) "
+    "AND n.id NOT IN (SELECT value FROM json_each(?8))), "
+    "sn AS (SELECT s.origem AS origem, s.destino AS destino, s.tipo AS tipo, "
     "s.ocorrencias AS ocorrencias FROM sinapses AS s "
-    "JOIN vs AS o ON o.id = s.origem JOIN vs AS d ON d.id = s.destino "
-    "WHERE (?4 = 0 OR s.tipo IN (SELECT value FROM json_each(?5))) "
+    "UNION ALL SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), "
+    "json_extract(value, '$[2]'), json_extract(value, '$[3]') FROM json_each(?9)), "
+    "ar AS MATERIALIZED (SELECT s.origem AS origem, s.destino AS destino, "
+    "s.ocorrencias AS ocorrencias FROM sn AS s "
+    "WHERE s.origem IN (SELECT id FROM vs) AND s.destino IN (SELECT id FROM vs) "
+    "AND (?4 = 0 OR s.tipo IN (SELECT value FROM json_each(?5))) "
     "AND s.ocorrencias >= ?6), "
-    "inc AS (SELECT origem AS id, ocorrencias FROM ar "
-    "UNION ALL SELECT destino, ocorrencias FROM ar) "
-    "SELECT vs.id, vs.tipo, vs.titulo, COALESCE(SUM(inc.ocorrencias), 0) AS peso, "
-    "COUNT(inc.id) AS grau, COUNT(*) OVER () AS total_nos, "
-    "(SELECT COUNT(*) FROM ar) AS total_arestas "
-    "FROM vs LEFT JOIN inc ON inc.id = vs.id GROUP BY vs.id "
-    "ORDER BY peso DESC, vs.id LIMIT ?7"
+    "soma AS (SELECT id, SUM(ocorrencias) AS peso, SUM(ligacao) AS grau FROM ("
+    "SELECT id, 0 AS ocorrencias, 0 AS ligacao FROM vs "
+    "UNION ALL SELECT origem, ocorrencias, 1 FROM ar "
+    "UNION ALL SELECT destino, ocorrencias, 1 FROM ar) GROUP BY id "
+    "ORDER BY peso DESC, id LIMIT ?7) "
+    "SELECT n.id, n.tipo, n.titulo, soma.peso, soma.grau, (SELECT COUNT(*) FROM vs), "
+    "(SELECT COUNT(*) FROM ar) FROM soma CROSS JOIN nos AS n ON n.id = soma.id "
+    "ORDER BY soma.peso DESC, n.id"
+)
+# Sinapses que tocam as notas de ``?1`` (a chave primária e ``sinapses_destino`` as acham).
+_SQL_SINAPSES_DAS_NOTAS: Final = (
+    "SELECT s.origem, s.destino, s.tipo, s.ocorrencias FROM json_each(?1) AS j "
+    "CROSS JOIN sinapses AS s ON s.origem = j.value "
+    "UNION SELECT s.origem, s.destino, s.tipo, s.ocorrencias FROM json_each(?1) AS j "
+    "CROSS JOIN sinapses AS s ON s.destino = j.value"
 )
 
 _SQL_PASSO: Final = (
@@ -394,7 +429,8 @@ _SQL_MAPA_DOCUMENTOS: Final = (
     "(SELECT COALESCE(SUM(s.ocorrencias), 0) FROM sinapses AS s WHERE s.origem = n.id) "
     "+ (SELECT COALESCE(SUM(s.ocorrencias), 0) FROM sinapses AS s WHERE s.destino = n.id) AS peso "
     "FROM nos AS n LEFT JOIN arquivos AS a ON a.id = n.arquivo_id "
-    "WHERE n.tipo = 'documento') ORDER BY peso DESC, grau DESC, id LIMIT ?1"
+    "WHERE n.tipo = 'documento' AND n.id NOT IN (SELECT value FROM json_each(?2))) "
+    "ORDER BY peso DESC, grau DESC, id LIMIT ?1"
 )
 # Perfil do vault para sugerir assuntos (gate J, J7): três listas cruas, agregadas em Python.
 _SQL_PERFIL_DOCUMENTOS: Final = (
@@ -473,7 +509,8 @@ class NoSubgrafo:
     distancia: int  # do nó central; 0 no subgrafo global
     grau: int  # sinapses incidentes
     peso: int  # soma das ocorrências das sinapses incidentes
-    pasta: str | None = None  # pasta da nota no vault (POSIX, ``''`` = raiz); None sem arquivo
+    # pasta da nota no vault (POSIX, ``''`` = raiz), inclusive a da entidade; None se não há nota
+    pasta: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -957,6 +994,74 @@ def _id_da_chave(texto: str) -> str:
     return texto
 
 
+# --- notas de entidade -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True)
+class _NotasDeEntidade:
+    """As notas geradas de entidade do índice, para trocar o nó de cada uma pelo da entidade."""
+
+    entidade_de: dict[str, str] = field(default_factory=dict)  # id do documento → da entidade
+    nota_de: dict[str, str] = field(default_factory=dict)  # o inverso
+    caminho_de: dict[str, str] = field(default_factory=dict)  # id da entidade → caminho da nota
+    # preenchidos por ``carregar_sinapses``: as sinapses das notas com a entidade no lugar da nota
+    # e o que elas somam ao (peso, grau) que ``_pesos`` dá à entidade
+    sinapses: list[tuple[str, str, str, int]] = field(default_factory=list)
+    acrescimo: dict[str, tuple[int, int]] = field(default_factory=dict)
+
+    def trocar(self, id_no: str) -> str | None:
+        """O nó que aparece no lugar de ``id_no``: a entidade, ele mesmo, ou ``None`` se é uma
+        seção ou um trecho de nota de entidade."""
+        doc = id_agregado(id_no)
+        if doc not in self.entidade_de:
+            return id_no
+        return self.entidade_de[doc] if id_no == doc else None
+
+    def com_notas(self, ids: Iterable[str]) -> list[str]:
+        """``ids`` mais as notas das entidades que estão entre eles."""
+        lista = list(ids)
+        return lista + [self.nota_de[i] for i in lista if i in self.nota_de]
+
+    def carregar_sinapses(self, ex: _Execucao) -> None:
+        """Passa as sinapses das notas para as entidades; a que ligaria uma entidade a ela mesma
+        (a anotação cita a própria lei) sai. Não há soma a fazer com as sinapses da própria
+        entidade: os tipos que saem de documento ou chegam a documento são outros."""
+        ex.checar()
+        linhas = ex.c.execute(_SQL_SINAPSES_DAS_NOTAS, (_json_de(self.entidade_de),)).fetchall()
+        for origem, destino, tipo, ocorrencias in linhas:
+            de, para = self.entidade_de.get(origem, origem), self.entidade_de.get(destino, destino)
+            if de == para:
+                if origem != destino:  # nota ↔ entidade: ``_pesos`` a contou na entidade
+                    self._somar(de, -ocorrencias, -1)
+                continue
+            self.sinapses.append((de, para, tipo, ocorrencias))
+            if de != origem:
+                self._somar(de, ocorrencias, 1)
+            if para != destino:
+                self._somar(para, ocorrencias, 1)
+
+    def _somar(self, entidade: str, peso: int, grau: int) -> None:
+        antes = self.acrescimo.get(entidade, (0, 0))
+        self.acrescimo[entidade] = (antes[0] + peso, antes[1] + grau)
+
+
+def _ids_das_notas_de_entidade(ex: _Execucao) -> list[str]:
+    ex.checar()
+    return [doc for doc, _, _ in ex.c.execute(_SQL_NOTAS_DE_ENTIDADE, (None,)).fetchall()]
+
+
+def _notas_de_entidade(ex: _Execucao) -> _NotasDeEntidade:
+    ex.checar()
+    notas = _NotasDeEntidade()
+    for doc, caminho, _arquivo in ex.c.execute(_SQL_NOTAS_DE_ENTIDADE, (None,)).fetchall():
+        entidade = id_da_entidade_pelo_caminho(_como_texto(caminho))
+        if entidade is not None:
+            notas.entidade_de[doc] = entidade
+            notas.nota_de[entidade] = doc
+            notas.caminho_de[entidade] = caminho
+    return notas
+
+
 # --- busca em largura --------------------------------------------------------------------------
 
 
@@ -1015,20 +1120,27 @@ def _expandir(
     *,
     depois: tuple[int, str] | None,
     parar_apos: int | None,
+    notas: _NotasDeEntidade | None = None,
 ) -> _Expansao:
     """Busca em largura por níveis a partir de ``centro`` (até ``saltos``).
 
     Para ao fechar o nível em que já há ``parar_apos`` nós depois da chave ``depois`` (a página
     está decidida: níveis maiores só trazem chaves maiores). O teto de nós visitados corta pelos
-    menores ids do nível, de forma determinística.
+    menores ids do nível, de forma determinística. Com ``notas``, a nota de entidade e a entidade
+    contam como um nó só (o da entidade).
     """
     distancia: dict[str, int] = {centro: 0}
     fronteira = [centro]
     corte = False
     linhas_max = TETO_BFS_NOS * _FATOR_LINHAS
     for nivel in range(1, saltos + 1):
-        pares = _adjacentes(ex, fronteira, filtro, linhas_max)
-        novos = sorted({b for _, b in pares if b not in distancia})
+        if notas is None:
+            pares = _adjacentes(ex, fronteira, filtro, linhas_max)
+            achados = {b for _, b in pares}
+        else:
+            pares = _adjacentes(ex, notas.com_notas(fronteira), filtro, linhas_max)
+            achados = {t for _, b in pares if (t := notas.trocar(b)) is not None}
+        novos = sorted(achados - distancia.keys())
         folga = max(TETO_BFS_NOS - len(distancia), 0)
         if len(novos) > folga:
             novos = novos[:folga]
@@ -1064,11 +1176,12 @@ def _pasta_de(caminho: object) -> str:
     return "" if corte < 0 else _limpar_linha(texto[:corte], MAX_TITULO)
 
 
-def _com_pastas(ex: "_Execucao", sub: Subgrafo) -> Subgrafo:
-    """Preenche ``pasta`` de cada nó com arquivo (uma consulta para a página toda)."""
+def _com_pastas(ex: "_Execucao", sub: Subgrafo, notas: _NotasDeEntidade) -> Subgrafo:
+    """Preenche ``pasta`` de cada nó com arquivo ou, na entidade, com a pasta da nota dela."""
     if not sub.nos:
         return sub
-    caminhos = dict(
+    caminhos = {n.id: notas.caminho_de[n.id] for n in sub.nos if n.id in notas.caminho_de}
+    caminhos.update(
         ex.c.execute(_SQL_PASTAS_DOS_NOS, (_json_de(n.id for n in sub.nos),)).fetchall()
     )
     if not caminhos:
@@ -1118,6 +1231,39 @@ def _arestas_entre(
         for origem, destino, tipo, peso in linhas[:limite]
     )
     return arestas, len(linhas) > limite
+
+
+def _arestas_do_subgrafo(
+    ex: _Execucao, ids: Sequence[str], filtro: _FiltroArestas, notas: _NotasDeEntidade
+) -> tuple[tuple[ArestaSubgrafo, ...], bool]:
+    """Arestas entre ``ids``, mais as das notas de entidade, já passadas para as entidades."""
+    arestas, cortou = _arestas_entre(ex, ids, ids, filtro, _MAX_ARESTAS_GRAFO)
+    presentes = set(ids)
+    tipos = set(json.loads(filtro.tipos_json))
+    das_notas = [
+        ArestaSubgrafo(origem, destino, TipoAresta(tipo), n, intensidade(n))
+        for origem, destino, tipo, n in notas.sinapses
+        if origem in presentes
+        and destino in presentes
+        and (not filtro.usa_tipos or tipo in tipos)
+        and n >= filtro.min_ocorrencias
+    ]
+    if not das_notas:
+        return arestas, cortou
+    todas = sorted((*arestas, *das_notas), key=lambda a: (a.origem, a.destino, a.tipo.value))
+    return tuple(todas[:_MAX_ARESTAS_GRAFO]), cortou or len(todas) > _MAX_ARESTAS_GRAFO
+
+
+def _pesos_do_subgrafo(
+    ex: _Execucao, ids: Sequence[str], notas: _NotasDeEntidade
+) -> dict[str, tuple[int, int]]:
+    """``_pesos`` com as sinapses da nota de entidade somadas às da entidade."""
+    pesos = _pesos(ex, ids)
+    for i in ids:
+        if i in notas.acrescimo:
+            peso, grau = pesos.get(i, (0, 0))
+            pesos[i] = (peso + notas.acrescimo[i][0], grau + notas.acrescimo[i][1])
+    return pesos
 
 
 class _Lado:
@@ -1356,6 +1502,8 @@ class ConsultasSQLite:
         )
         with self._consulta() as ex:
             chave = _chave_do_cursor(cursor, vinculo, ex.geracao)
+            # a entidade já aparece por ela mesma; com filtro de tag, não: a tag é da nota dela
+            repetidas = _ids_das_notas_de_entidade(ex) if tag_valida is None else []
             pontuacao_cursor: float | None = None
             id_cursor = ""
             if chave is not None:
@@ -1370,6 +1518,7 @@ class ConsultasSQLite:
                     pontuacao_cursor,
                     id_cursor,
                     aplicado + 1,
+                    _json_de(repetidas),
                 ),
             ).fetchall()
             ex.checar()
@@ -1401,7 +1550,11 @@ class ConsultasSQLite:
             return Pagina(tuple(itens), proxima, aplicado)
 
     def ler_nota(self, id: str, *, cursor: str | None = None) -> PaginaNota:
-        """Texto do documento (trechos na ordem da nota) ou de um trecho, até 4.000 por página."""
+        """Texto do documento (trechos na ordem da nota) ou de um trecho, até 4.000 por página.
+
+        Entidade com nota gerada: o caminho, as tags e o texto são os da nota dela (o que o índice
+        lê dela é a seção do usuário).
+        """
         id_no = _validar_id(id)
         vinculo = hash_consulta("ler_nota", id=id_no)
         with self._consulta() as ex:
@@ -1412,10 +1565,16 @@ class ConsultasSQLite:
             if chave is not None:
                 rid_inicial, deslocamento = _chave_da_leitura(chave)
             caminho = None
+            doc, tipo_lido = id_agregado(id_no), tipo
             if arquivo_id is not None:
                 linha = ex.c.execute(_SQL_CAMINHO_DO_ARQUIVO, (arquivo_id,)).fetchone()
                 caminho = None if linha is None else _limpar_linha(linha[0], MAX_TITULO)
-            trechos = _leitor_de_trechos(ex, tipo, rid, arquivo_id)
+            elif (esperado := caminho_da_entidade(id_no)) is not None:
+                nota = ex.c.execute(_SQL_NOTAS_DE_ENTIDADE, (esperado,)).fetchone()
+                if nota is not None:
+                    doc, caminho, arquivo_id = nota[0], _limpar_linha(nota[1], MAX_TITULO), nota[2]
+                    tipo_lido = TipoNo.DOCUMENTO.value
+            trechos = _leitor_de_trechos(ex, tipo_lido, rid, arquivo_id)
             texto, seguinte = _paginar_texto(ex, trechos, rid_inicial, deslocamento)
             proxima = None
             if seguinte is not None:
@@ -1424,7 +1583,6 @@ class ConsultasSQLite:
                     geracao=ex.geracao,
                     chave=f"{seguinte[0]}:{seguinte[1]}",
                 )
-            doc = id_agregado(id_no)
             tags = tuple(
                 _limpar_linha(t, MAX_TITULO)
                 for (t,) in ex.c.execute(_SQL_TAGS_DO_DOCUMENTO, (doc, _MAX_TAGS_NOTA)).fetchall()
@@ -1441,16 +1599,21 @@ class ConsultasSQLite:
             )
 
     def localizar_nota(self, id: str) -> NotaNoVault:
-        """Arquivo, título e tags da nota de um nó (de seção e de trecho, a nota inteira)."""
+        """Arquivo, título e tags da nota de um nó (de seção e de trecho, a nota inteira).
+
+        Na entidade, as tags são as da nota gerada dela; o ``caminho`` fica ``None``, porque o nó
+        não tem arquivo (``web/leitor.py`` o deduz do id e trata a nota que saiu do disco).
+        """
         id_no = _validar_id(id)
         with self._consulta() as ex:
             _rid, tipo, titulo, arquivo_id, _ancora, _atributos_ = _no_ou_erro(ex, id_no)
-            linha = None
+            linha, doc = None, id_agregado(id_no)
             if arquivo_id is not None:
                 linha = ex.c.execute(_SQL_CAMINHO_DO_ARQUIVO, (arquivo_id,)).fetchone()
-            tags = ex.c.execute(
-                _SQL_TAGS_DO_DOCUMENTO, (id_agregado(id_no), _MAX_TAGS_NOTA)
-            ).fetchall()
+            elif (esperado := caminho_da_entidade(id_no)) is not None:
+                gerada = ex.c.execute(_SQL_NOTAS_DE_ENTIDADE, (esperado,)).fetchone()
+                doc = doc if gerada is None else gerada[0]
+            tags = ex.c.execute(_SQL_TAGS_DO_DOCUMENTO, (doc, _MAX_TAGS_NOTA)).fetchall()
             return NotaNoVault(
                 id_no,
                 _limpar_linha(titulo, MAX_TITULO),
@@ -1754,7 +1917,8 @@ class ConsultasSQLite:
         É a primeira chamada de um agente: em vez de varrer o vault, ele sabe de saída em que
         pasta cada tipo de nota mora, quais documentos concentram as ligações (com o caminho do
         arquivo) e quais entidades e tags servem de porta de entrada para ``buscar`` e
-        ``vizinhanca``.
+        ``vizinhanca``. ``pastas`` e ``arquivos`` contam o que está no disco, inclusive as notas
+        geradas de entidade; ``documentos`` e ``nos_por_tipo`` não as tratam como documentos.
         """
         n_docs = _validar_limite(documentos, MAX_MAPA_DOCUMENTOS)
         n_ent = _validar_inteiro(
@@ -1770,6 +1934,7 @@ class ConsultasSQLite:
                 for p, n in ex.c.execute(_SQL_MAPA_PASTAS, (MAX_MAPA_PASTAS,)).fetchall()
             )
             total_pastas = int(ex.c.execute(_SQL_MAPA_TOTAL_PASTAS).fetchone()[0])
+            geradas = _ids_das_notas_de_entidade(ex)
             ex.checar()
             marcos = tuple(
                 MarcoMapa(
@@ -1779,10 +1944,14 @@ class ConsultasSQLite:
                     int(g),
                     int(p),
                 )
-                for i, t, c, g, p in ex.c.execute(_SQL_MAPA_DOCUMENTOS, (n_docs,)).fetchall()
+                for i, t, c, g, p in ex.c.execute(
+                    _SQL_MAPA_DOCUMENTOS, (n_docs, _json_de(geradas))
+                ).fetchall()
             )
             ex.checar()
             nos_por_tipo = {t: int(n) for t, n in ex.c.execute(_SQL_NOS_POR_TIPO).fetchall()}
+            if geradas:
+                nos_por_tipo[TipoNo.DOCUMENTO.value] -= len(geradas)
             arquivos = int(ex.c.execute(_SQL_ARQUIVOS).fetchone()[0])
             geracao = ex.geracao
         por_tipo: dict[str, tuple[ResumoEntidade, ...]] = {}
@@ -1840,7 +2009,11 @@ class ConsultasSQLite:
     def subgrafo(
         self, filtro: FiltroGrafo, *, limite_nos: int = LIMITE_NOS_GRAFO_PADRAO
     ) -> Subgrafo:
-        """Subgrafo para a web: global (maiores pesos primeiro) ou com ``foco`` e ``saltos``."""
+        """Subgrafo para a web: global (maiores pesos primeiro) ou com ``foco`` e ``saltos``.
+
+        A nota gerada de uma entidade não é um nó à parte: as ligações dela aparecem na entidade,
+        e o ``foco`` nela vale pelo da entidade.
+        """
         maximo = _validar_inteiro(
             limite_nos, 1, MAX_NOS_GRAFO, f"O limite de nós deve ir de 1 a {MAX_NOS_GRAFO}."
         )
@@ -1856,15 +2029,23 @@ class ConsultasSQLite:
         )
         foco = None if filtro.foco is None else _validar_id(filtro.foco)
         with self._consulta() as ex:
+            notas = _notas_de_entidade(ex)
             universo = None if tag is None else _universo_da_tag(ex, tag)
-            if foco is None:
-                sub = self._subgrafo_global(ex, tipos, tipos_aresta, universo, minimo, maximo)
-            else:
+            if universo is not None:
+                universo = sorted({t for i in universo if (t := notas.trocar(i)) is not None})
+            if foco is not None:
                 _no_ou_erro(ex, foco)
-                sub = self._subgrafo_com_foco(
-                    ex, foco, saltos, tipos, tipos_aresta, universo, minimo, maximo
+                foco = _foco_exibido(ex, foco, notas)
+            notas.carregar_sinapses(ex)
+            if foco is None:
+                sub = self._subgrafo_global(
+                    ex, tipos, tipos_aresta, universo, minimo, maximo, notas
                 )
-            return _com_pastas(ex, sub)
+            else:
+                sub = self._subgrafo_com_foco(
+                    ex, foco, saltos, tipos, tipos_aresta, universo, minimo, maximo, notas
+                )
+            return _com_pastas(ex, sub, notas)
 
     @staticmethod
     def _ocorrencias_minimas_do_filtro(valor: object) -> int:
@@ -1885,6 +2066,7 @@ class ConsultasSQLite:
         universo: list[str] | None,
         minimo: int,
         maximo: int,
+        notas: _NotasDeEntidade,
     ) -> Subgrafo:
         permitidos = sorted((tipos or _TIPOS_DO_GRAFO_GLOBAL) & _TIPOS_DO_GRAFO_GLOBAL)
         sem_nada = Subgrafo(None, (), (), False, None, 0, 0, 0, ex.geracao, maximo)
@@ -1900,6 +2082,8 @@ class ConsultasSQLite:
                 _json_de(t.value for t in tipos_aresta),
                 minimo,
                 maximo,
+                _json_de(notas.entidade_de),
+                _json_de(notas.sinapses),
             ),
         ).fetchall()
         if not linhas:
@@ -1914,7 +2098,7 @@ class ConsultasSQLite:
         sem_estrutura = _FiltroArestas(
             filtro.usa_tipos, filtro.tipos_json, filtro.min_ocorrencias, 0
         )
-        arestas, cortou = _arestas_entre(ex, ids, ids, sem_estrutura, _MAX_ARESTAS_GRAFO)
+        arestas, cortou = _arestas_do_subgrafo(ex, ids, sem_estrutura, notas)
         return Subgrafo(
             centro=None,
             nos=nos,
@@ -1938,9 +2122,10 @@ class ConsultasSQLite:
         universo: list[str] | None,
         minimo: int,
         maximo: int,
+        notas: _NotasDeEntidade,
     ) -> Subgrafo:
         filtro = _filtro_arestas(tipos_aresta, minimo)
-        exp = _expandir(ex, foco, saltos, filtro, depois=None, parar_apos=None)
+        exp = _expandir(ex, foco, saltos, filtro, depois=None, parar_apos=None, notas=notas)
         dados = _nos_por_id(ex, [i for _, i in exp.ordem])
         permitidos = None if universo is None else set(universo)
         candidatos = [
@@ -1952,7 +2137,7 @@ class ConsultasSQLite:
         ]
         escolhidos = candidatos[:maximo]
         ids = [i for _, i in escolhidos]
-        pesos = _pesos(ex, ids) if ids else {}
+        pesos = _pesos_do_subgrafo(ex, ids, notas) if ids else {}
         nos = tuple(
             NoSubgrafo(
                 i,
@@ -1964,7 +2149,7 @@ class ConsultasSQLite:
             )
             for d, i in escolhidos
         )
-        arestas, cortou = _arestas_entre(ex, ids, ids, filtro, _MAX_ARESTAS_GRAFO)
+        arestas, cortou = _arestas_do_subgrafo(ex, ids, filtro, notas)
         return Subgrafo(
             centro=foco,
             nos=nos,
@@ -1995,6 +2180,19 @@ def _no_ou_erro(ex: _Execucao, id_no: str) -> tuple[Any, ...]:
     if linha is None:
         raise InputError("QUERY_NOT_FOUND", "Não existe nó com o id informado.")
     return tuple(linha)
+
+
+def _foco_exibido(ex: _Execucao, foco: str, notas: _NotasDeEntidade) -> str:
+    """O foco numa nota de entidade (ou numa parte dela) vale pela entidade; se a entidade não
+    existe mais (nota órfã), a nota é mostrada como está: sai de ``notas``."""
+    doc = id_agregado(foco)
+    entidade = notas.entidade_de.get(doc)
+    if entidade is None:
+        return foco
+    if ex.c.execute(_SQL_NO, (entidade,)).fetchone() is not None:
+        return entidade
+    del notas.entidade_de[doc], notas.nota_de[entidade], notas.caminho_de[entidade]
+    return foco
 
 
 def _universo_da_tag(ex: _Execucao, tag: str) -> list[str]:

@@ -15,6 +15,8 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ### Corrigido
 - Com uma nota aberta no Universo e a janela entre 721 e cerca de 1160 px de largura, a dock ficava por cima do painel e cobria o botão "Fechar". Agora o painel começa abaixo dela.
+- As notas que o Prometeu gera para leis, julgados, órgãos, obras e pessoas (`prometeu/normas/` etc.) apareciam duas vezes no Universo e no grafo, como documento e como a própria entidade, e entravam na conta de documentos: um vault com 38 notas que citam 40 normas mostrava "Documentos 78". Agora cada uma é uma estrela só, a da entidade, com as ligações e a pasta da nota gerada, e a conta é a dos documentos de verdade. Vale também para o `mapa` e para a busca, que não repete o título da lei e continua achando o que você anotou na nota dela. O índice não muda, e não é preciso reindexar.
+- Ao abrir uma lei (ou julgado, órgão, obra, pessoa), o leitor de notas mostra também as tags que você pôs na nota dela. A ferramenta MCP `ler_nota`, que devolvia a lei sem texto, passa a trazer o que você anotou nela, com o `caminho` e as tags.
 
 ## [0.3.3] — 2026-12-22 — Interface em vidro, vários documentos e atualização num clique
 
