@@ -328,6 +328,19 @@
   color: var(--text);
 }
 
+/* Até aqui o painel da nota (1.25rem + 24rem) alcança a dock e a busca, centralizadas: ele
+   começa abaixo das duas. Em janela baixa, só abaixo da dock, para sobrar altura. */
+@media (max-width: 74rem) {
+  .universo__selecao {
+    top: 8.6rem;
+  }
+}
+@media (max-width: 74rem) and (max-height: 32rem) {
+  .universo__selecao {
+    top: 5.2rem;
+  }
+}
+
 @media (max-width: 720px) {
   /* Só a busca em cima; a dock ocupa o pé da tela. */
   .universo__topo {

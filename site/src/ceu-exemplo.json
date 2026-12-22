@@ -1,0 +1,1196 @@
+{
+ "centro": null,
+ "nos": [
+  {
+   "id": "norma-lei-10406-2002-art-422",
+   "tipo": "norma",
+   "titulo": "Lei 10.406/2002, art. 422",
+   "distancia": 0,
+   "grau": 6,
+   "peso": 10,
+   "pasta": null
+  },
+  {
+   "id": "doc-67aae018",
+   "tipo": "documento",
+   "titulo": "Trabalho remoto e reembolso de despesas",
+   "distancia": 0,
+   "grau": 8,
+   "peso": 8,
+   "pasta": "prometeu/documentos/Direito do trabalho"
+  },
+  {
+   "id": "doc-a03b5a7c",
+   "tipo": "documento",
+   "titulo": "Garantias na locação residencial",
+   "distancia": 0,
+   "grau": 8,
+   "peso": 8,
+   "pasta": "prometeu/documentos/Locação"
+  },
+  {
+   "id": "doc-ee57260e",
+   "tipo": "documento",
+   "titulo": "Dados de pacientes em clínicas pequenas",
+   "distancia": 0,
+   "grau": 8,
+   "peso": 8,
+   "pasta": "prometeu/documentos/Proteção de dados"
+  },
+  {
+   "id": "norma-lei-8078-1990",
+   "tipo": "norma",
+   "titulo": "Lei 8.078/1990",
+   "distancia": 0,
+   "grau": 4,
+   "peso": 8,
+   "pasta": null
+  },
+  {
+   "id": "nota-132e8087357cf219",
+   "tipo": "documento",
+   "titulo": "Boa-fé nos contratos",
+   "distancia": 0,
+   "grau": 8,
+   "peso": 8,
+   "pasta": "Estudos"
+  },
+  {
+   "id": "doc-3edf5218",
+   "tipo": "documento",
+   "titulo": "Contrato de prestação de serviços",
+   "distancia": 0,
+   "grau": 7,
+   "peso": 7,
+   "pasta": "prometeu/documentos/Direito civil"
+  },
+  {
+   "id": "doc-e44fbaae",
+   "tipo": "documento",
+   "titulo": "Vício do produto e prazo para reclamar",
+   "distancia": 0,
+   "grau": 7,
+   "peso": 7,
+   "pasta": "prometeu/documentos/Direito do consumidor"
+  },
+  {
+   "id": "nota-1e03f83e4e8a1092",
+   "tipo": "documento",
+   "titulo": "Oficina Aurora",
+   "distancia": 0,
+   "grau": 7,
+   "peso": 7,
+   "pasta": "Casos"
+  },
+  {
+   "id": "norma-lei-10406-2002",
+   "tipo": "norma",
+   "titulo": "Lei 10.406/2002",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 6,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-13709-2018-art-46",
+   "tipo": "norma",
+   "titulo": "Lei 13.709/2018, art. 46",
+   "distancia": 0,
+   "grau": 4,
+   "peso": 6,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-8078-1990-art-14",
+   "tipo": "norma",
+   "titulo": "Lei 8.078/1990, art. 14",
+   "distancia": 0,
+   "grau": 4,
+   "peso": 6,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-13709-2018",
+   "tipo": "norma",
+   "titulo": "Lei 13.709/2018",
+   "distancia": 0,
+   "grau": 3,
+   "peso": 5,
+   "pasta": null
+  },
+  {
+   "id": "nota-bec53e576cbc26ce",
+   "tipo": "documento",
+   "titulo": "Perguntas para a aula",
+   "distancia": 0,
+   "grau": 5,
+   "peso": 5,
+   "pasta": "Estudos"
+  },
+  {
+   "id": "doc-7f782ace",
+   "tipo": "documento",
+   "titulo": "Bibliotecas de bairro",
+   "distancia": 0,
+   "grau": 4,
+   "peso": 4,
+   "pasta": "prometeu/documentos"
+  },
+  {
+   "id": "norma-lei-8078-1990-art-26",
+   "tipo": "norma",
+   "titulo": "Lei 8.078/1990, art. 26",
+   "distancia": 0,
+   "grau": 3,
+   "peso": 4,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-8078-1990-art-6",
+   "tipo": "norma",
+   "titulo": "Lei 8.078/1990, art. 6º",
+   "distancia": 0,
+   "grau": 3,
+   "peso": 4,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-8245-1991-art-59",
+   "tipo": "norma",
+   "titulo": "Lei 8.245/1991, art. 59",
+   "distancia": 0,
+   "grau": 3,
+   "peso": 4,
+   "pasta": null
+  },
+  {
+   "id": "nota-d61aa0d60d773fe8",
+   "tipo": "documento",
+   "titulo": "Apartamento da rua Doze",
+   "distancia": 0,
+   "grau": 4,
+   "peso": 4,
+   "pasta": "Casos"
+  },
+  {
+   "id": "nota-ee565a5f3c635f83",
+   "tipo": "documento",
+   "titulo": "Método de fichamento",
+   "distancia": 0,
+   "grau": 4,
+   "peso": 4,
+   "pasta": "Estudos"
+  },
+  {
+   "id": "obra-isbn-9780000000002",
+   "tipo": "obra",
+   "titulo": "ISBN 9780000000002",
+   "distancia": 0,
+   "grau": 4,
+   "peso": 4,
+   "pasta": null
+  },
+  {
+   "id": "orgao-stj",
+   "tipo": "orgao",
+   "titulo": "STJ",
+   "distancia": 0,
+   "grau": 4,
+   "peso": 4,
+   "pasta": null
+  },
+  {
+   "id": "doc-975587b9",
+   "tipo": "documento",
+   "titulo": "Dispensa de licitação em compras pequenas",
+   "distancia": 0,
+   "grau": 3,
+   "peso": 3,
+   "pasta": "prometeu/documentos/Licitações e contratos públicos"
+  },
+  {
+   "id": "doc-fd4f3e7f",
+   "tipo": "documento",
+   "titulo": "Ler com fichas",
+   "distancia": 0,
+   "grau": 3,
+   "peso": 3,
+   "pasta": "prometeu/documentos"
+  },
+  {
+   "id": "norma-lei-8245-1991",
+   "tipo": "norma",
+   "titulo": "Lei 8.245/1991",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 3,
+   "pasta": null
+  },
+  {
+   "id": "julgado-stf-are-9999903",
+   "tipo": "julgado",
+   "titulo": "ARE 9.999.903 (STF)",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "julgado-stj-resp-9999901",
+   "tipo": "julgado",
+   "titulo": "REsp 9.999.901 (STJ)",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "julgado-stj-resp-9999902",
+   "tipo": "julgado",
+   "titulo": "REsp 9.999.902 (STJ)",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-constituicao-1988",
+   "tipo": "norma",
+   "titulo": "Constituição Federal de 1988",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-constituicao-1988-art-215",
+   "tipo": "norma",
+   "titulo": "Constituição Federal de 1988, art. 215",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-constituicao-1988-art-5",
+   "tipo": "norma",
+   "titulo": "Constituição Federal de 1988, art. 5º",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-decreto-lei-5452-1943",
+   "tipo": "norma",
+   "titulo": "Decreto-Lei 5.452/1943",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-decreto-lei-5452-1943-art-75-b",
+   "tipo": "norma",
+   "titulo": "Decreto-Lei 5.452/1943, art. 75-B",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-decreto-lei-5452-1943-art-75-d",
+   "tipo": "norma",
+   "titulo": "Decreto-Lei 5.452/1943, art. 75-D",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-10406-2002-art-421",
+   "tipo": "norma",
+   "titulo": "Lei 10.406/2002, art. 421",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-13709-2018-art-11",
+   "tipo": "norma",
+   "titulo": "Lei 13.709/2018, art. 11",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-13709-2018-art-7",
+   "tipo": "norma",
+   "titulo": "Lei 13.709/2018, art. 7º",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-14133-2021",
+   "tipo": "norma",
+   "titulo": "Lei 14.133/2021",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-14133-2021-art-23",
+   "tipo": "norma",
+   "titulo": "Lei 14.133/2021, art. 23",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-14133-2021-art-75",
+   "tipo": "norma",
+   "titulo": "Lei 14.133/2021, art. 75",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-8078-1990-art-18",
+   "tipo": "norma",
+   "titulo": "Lei 8.078/1990, art. 18",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "norma-lei-8245-1991-art-37",
+   "tipo": "norma",
+   "titulo": "Lei 8.245/1991, art. 37",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "obra-isbn-9780000000019",
+   "tipo": "obra",
+   "titulo": "ISBN 9780000000019",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "orgao-stf",
+   "tipo": "orgao",
+   "titulo": "STF",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "pessoa-nadir-assuncao-teles-c4f651a6",
+   "tipo": "pessoa",
+   "titulo": "Nadir Assunção Teles",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "tag-caso",
+   "tipo": "tag",
+   "titulo": "caso",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "tag-contratos",
+   "tipo": "tag",
+   "titulo": "contratos",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "tag-estudo",
+   "tipo": "tag",
+   "titulo": "estudo",
+   "distancia": 0,
+   "grau": 2,
+   "peso": 2,
+   "pasta": null
+  },
+  {
+   "id": "orgao-anpd",
+   "tipo": "orgao",
+   "titulo": "ANPD",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "orgao-tcu",
+   "tipo": "orgao",
+   "titulo": "TCU",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "orgao-tst",
+   "tipo": "orgao",
+   "titulo": "TST",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "pessoa-bento-soeiro-2cf4aede",
+   "tipo": "pessoa",
+   "titulo": "Bento Soeiro",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "pessoa-bento-soeiro-luz-9cf3b8a8",
+   "tipo": "pessoa",
+   "titulo": "Bento Soeiro Luz",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "pessoa-caio-brandao-lemos-bb206475",
+   "tipo": "pessoa",
+   "titulo": "Caio Brandão Lemos",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "pessoa-helena-prado-vasques-66a39a90",
+   "tipo": "pessoa",
+   "titulo": "Helena Prado Vasques",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "pessoa-iara-monteiro-sa-ff9e620c",
+   "tipo": "pessoa",
+   "titulo": "Iara Monteiro Sá",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "pessoa-nadir-assuncao-teles-c4a7dc4c",
+   "tipo": "pessoa",
+   "titulo": "Nadir Assunção Teles",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "tag-boa-fe-c04a0fca",
+   "tipo": "tag",
+   "titulo": "boa-fé",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "tag-consumidor",
+   "tipo": "tag",
+   "titulo": "consumidor",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "tag-dados-pessoais",
+   "tipo": "tag",
+   "titulo": "dados-pessoais",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "tag-leitura",
+   "tipo": "tag",
+   "titulo": "leitura",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  },
+  {
+   "id": "tag-locacao-7fb520ea",
+   "tipo": "tag",
+   "titulo": "locação",
+   "distancia": 0,
+   "grau": 1,
+   "peso": 1,
+   "pasta": null
+  }
+ ],
+ "arestas": [
+  {
+   "origem": "doc-3edf5218",
+   "destino": "norma-lei-10406-2002-art-421",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-3edf5218",
+   "destino": "norma-lei-10406-2002-art-422",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-3edf5218",
+   "destino": "norma-lei-13709-2018-art-46",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-3edf5218",
+   "destino": "norma-lei-8078-1990-art-14",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-67aae018",
+   "destino": "julgado-stf-are-9999903",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-67aae018",
+   "destino": "norma-decreto-lei-5452-1943-art-75-b",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-67aae018",
+   "destino": "norma-decreto-lei-5452-1943-art-75-d",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-67aae018",
+   "destino": "norma-lei-10406-2002-art-422",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-67aae018",
+   "destino": "norma-lei-13709-2018-art-7",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-67aae018",
+   "destino": "orgao-stf",
+   "tipo": "emitida_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-67aae018",
+   "destino": "orgao-tst",
+   "tipo": "emitida_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-7f782ace",
+   "destino": "norma-constituicao-1988-art-215",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-7f782ace",
+   "destino": "obra-isbn-9780000000002",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-975587b9",
+   "destino": "norma-lei-14133-2021-art-23",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-975587b9",
+   "destino": "norma-lei-14133-2021-art-75",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-975587b9",
+   "destino": "orgao-tcu",
+   "tipo": "emitida_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-a03b5a7c",
+   "destino": "julgado-stj-resp-9999901",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-a03b5a7c",
+   "destino": "norma-lei-10406-2002-art-422",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-a03b5a7c",
+   "destino": "norma-lei-8245-1991-art-37",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-a03b5a7c",
+   "destino": "norma-lei-8245-1991-art-59",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-a03b5a7c",
+   "destino": "orgao-stj",
+   "tipo": "emitida_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-e44fbaae",
+   "destino": "julgado-stj-resp-9999902",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-e44fbaae",
+   "destino": "norma-lei-10406-2002-art-422",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-e44fbaae",
+   "destino": "norma-lei-8078-1990-art-18",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-e44fbaae",
+   "destino": "norma-lei-8078-1990-art-26",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-e44fbaae",
+   "destino": "norma-lei-8078-1990-art-6",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-e44fbaae",
+   "destino": "orgao-stj",
+   "tipo": "emitida_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-ee57260e",
+   "destino": "norma-constituicao-1988-art-5",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-ee57260e",
+   "destino": "norma-lei-13709-2018-art-11",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-ee57260e",
+   "destino": "norma-lei-13709-2018-art-46",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-ee57260e",
+   "destino": "norma-lei-8078-1990-art-14",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-ee57260e",
+   "destino": "orgao-anpd",
+   "tipo": "emitida_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-fd4f3e7f",
+   "destino": "obra-isbn-9780000000002",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "doc-fd4f3e7f",
+   "destino": "obra-isbn-9780000000019",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "julgado-stf-are-9999903",
+   "destino": "orgao-stf",
+   "tipo": "julgado_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "julgado-stj-resp-9999901",
+   "destino": "orgao-stj",
+   "tipo": "julgado_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "julgado-stj-resp-9999902",
+   "destino": "orgao-stj",
+   "tipo": "julgado_por",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-constituicao-1988-art-215",
+   "destino": "norma-constituicao-1988",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-constituicao-1988-art-5",
+   "destino": "norma-constituicao-1988",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-decreto-lei-5452-1943-art-75-b",
+   "destino": "norma-decreto-lei-5452-1943",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-decreto-lei-5452-1943-art-75-d",
+   "destino": "norma-decreto-lei-5452-1943",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-lei-10406-2002-art-421",
+   "destino": "norma-lei-10406-2002",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-lei-10406-2002-art-422",
+   "destino": "norma-lei-10406-2002",
+   "tipo": "parte_de",
+   "ocorrencias": 5,
+   "intensidade": 0.429
+  },
+  {
+   "origem": "norma-lei-13709-2018-art-11",
+   "destino": "norma-lei-13709-2018",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-lei-13709-2018-art-46",
+   "destino": "norma-lei-13709-2018",
+   "tipo": "parte_de",
+   "ocorrencias": 3,
+   "intensidade": 0.332
+  },
+  {
+   "origem": "norma-lei-13709-2018-art-7",
+   "destino": "norma-lei-13709-2018",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-lei-14133-2021-art-23",
+   "destino": "norma-lei-14133-2021",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-lei-14133-2021-art-75",
+   "destino": "norma-lei-14133-2021",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-lei-8078-1990-art-14",
+   "destino": "norma-lei-8078-1990",
+   "tipo": "parte_de",
+   "ocorrencias": 3,
+   "intensidade": 0.332
+  },
+  {
+   "origem": "norma-lei-8078-1990-art-18",
+   "destino": "norma-lei-8078-1990",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-lei-8078-1990-art-26",
+   "destino": "norma-lei-8078-1990",
+   "tipo": "parte_de",
+   "ocorrencias": 2,
+   "intensidade": 0.263
+  },
+  {
+   "origem": "norma-lei-8078-1990-art-6",
+   "destino": "norma-lei-8078-1990",
+   "tipo": "parte_de",
+   "ocorrencias": 2,
+   "intensidade": 0.263
+  },
+  {
+   "origem": "norma-lei-8245-1991-art-37",
+   "destino": "norma-lei-8245-1991",
+   "tipo": "parte_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "norma-lei-8245-1991-art-59",
+   "destino": "norma-lei-8245-1991",
+   "tipo": "parte_de",
+   "ocorrencias": 2,
+   "intensidade": 0.263
+  },
+  {
+   "origem": "nota-132e8087357cf219",
+   "destino": "doc-3edf5218",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-132e8087357cf219",
+   "destino": "doc-67aae018",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-132e8087357cf219",
+   "destino": "doc-a03b5a7c",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-132e8087357cf219",
+   "destino": "norma-lei-10406-2002-art-422",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-132e8087357cf219",
+   "destino": "norma-lei-8078-1990-art-6",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-132e8087357cf219",
+   "destino": "tag-boa-fe-c04a0fca",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-132e8087357cf219",
+   "destino": "tag-contratos",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-1e03f83e4e8a1092",
+   "destino": "doc-3edf5218",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-1e03f83e4e8a1092",
+   "destino": "doc-ee57260e",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-1e03f83e4e8a1092",
+   "destino": "norma-lei-13709-2018-art-46",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-1e03f83e4e8a1092",
+   "destino": "norma-lei-8078-1990-art-14",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-1e03f83e4e8a1092",
+   "destino": "tag-caso",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-1e03f83e4e8a1092",
+   "destino": "tag-contratos",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-1e03f83e4e8a1092",
+   "destino": "tag-dados-pessoais",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-bec53e576cbc26ce",
+   "destino": "doc-e44fbaae",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-bec53e576cbc26ce",
+   "destino": "doc-ee57260e",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-bec53e576cbc26ce",
+   "destino": "norma-lei-8078-1990-art-26",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-bec53e576cbc26ce",
+   "destino": "tag-consumidor",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-bec53e576cbc26ce",
+   "destino": "tag-estudo",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-d61aa0d60d773fe8",
+   "destino": "doc-a03b5a7c",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-d61aa0d60d773fe8",
+   "destino": "norma-lei-8245-1991-art-59",
+   "tipo": "cita",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-d61aa0d60d773fe8",
+   "destino": "tag-caso",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-d61aa0d60d773fe8",
+   "destino": "tag-locacao-7fb520ea",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-ee565a5f3c635f83",
+   "destino": "doc-7f782ace",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-ee565a5f3c635f83",
+   "destino": "nota-132e8087357cf219",
+   "tipo": "linka",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-ee565a5f3c635f83",
+   "destino": "tag-estudo",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "nota-ee565a5f3c635f83",
+   "destino": "tag-leitura",
+   "tipo": "marcado_com",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "pessoa-bento-soeiro-2cf4aede",
+   "destino": "obra-isbn-9780000000019",
+   "tipo": "autor_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "pessoa-bento-soeiro-luz-9cf3b8a8",
+   "destino": "doc-7f782ace",
+   "tipo": "autor_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "pessoa-caio-brandao-lemos-bb206475",
+   "destino": "doc-3edf5218",
+   "tipo": "autor_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "pessoa-helena-prado-vasques-66a39a90",
+   "destino": "doc-a03b5a7c",
+   "tipo": "autor_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "pessoa-iara-monteiro-sa-ff9e620c",
+   "destino": "doc-ee57260e",
+   "tipo": "autor_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "pessoa-nadir-assuncao-teles-c4a7dc4c",
+   "destino": "obra-isbn-9780000000002",
+   "tipo": "autor_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "pessoa-nadir-assuncao-teles-c4f651a6",
+   "destino": "doc-fd4f3e7f",
+   "tipo": "autor_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  },
+  {
+   "origem": "pessoa-nadir-assuncao-teles-c4f651a6",
+   "destino": "obra-isbn-9780000000002",
+   "tipo": "autor_de",
+   "ocorrencias": 1,
+   "intensidade": 0.166
+  }
+ ],
+ "truncado": false,
+ "proxima_pagina": null,
+ "visitados": 103,
+ "total_nos": 62,
+ "total_arestas": 89,
+ "geracao": 59,
+ "limite_aplicado": 2000,
+ "parcial": false
+}

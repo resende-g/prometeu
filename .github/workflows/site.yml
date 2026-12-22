@@ -1,0 +1,80 @@
+name: site
+# Página do projeto em https://resende-g.github.io/prometeu/ (pasta site/). Em PR, só monta e
+# testa. Na main, publica no GitHub Pages quando muda o site ou o que ele importa do aplicativo:
+# o cosmos, os tokens, os ícones e a capa. O README só entra no PR: o teste compara os comandos.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'web/frontend/src/universo/**'
+      - 'web/frontend/src/grafo/modelo.ts'
+      - 'web/frontend/src/grafo/tipos.ts'
+      - 'web/frontend/src/styles/tokens.css'
+      - 'web/frontend/src/styles/chapa.css'
+      - 'web/frontend/public/**'
+      - 'docs/brand/assets/prometeu-capa.jpg'
+      - '.github/workflows/site.yml'
+  pull_request:
+    paths:
+      - 'site/**'
+      - 'web/frontend/src/universo/**'
+      - 'web/frontend/src/grafo/modelo.ts'
+      - 'web/frontend/src/grafo/tipos.ts'
+      - 'web/frontend/src/styles/tokens.css'
+      - 'web/frontend/src/styles/chapa.css'
+      - 'web/frontend/public/**'
+      - 'docs/brand/assets/prometeu-capa.jpg'
+      - 'README.md'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: npm ci
+        working-directory: site
+      - run: npm run lint
+        working-directory: site
+      - run: npm run test
+        working-directory: site
+      - run: npm run build
+        working-directory: site
+      # O Chrome já vem na máquina do GitHub; nenhum navegador é baixado.
+      - run: npm run e2e
+        working-directory: site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: site/dist
+
+  publicar:
+    needs: montar
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: O botão de download tem o que baixar
+        run: node site/scripts/conferir-instalador.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - id: pages
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

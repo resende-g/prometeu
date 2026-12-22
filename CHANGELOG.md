@@ -7,11 +7,14 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 ### Adicionado
 - Leitor de notas em tela cheia. Clicar numa estrela continua abrindo o painel lateral; **Ler nota** agora abre a nota inteira, formatada a partir do arquivo: títulos, listas aninhadas, tarefas, tabelas (também as mescladas), avisos, realce, código, notas de rodapé e as imagens extraídas do documento. Tem sumário, tags, propriedades e ligações; os links entre notas abrem no próprio leitor, com voltar e avançar. Antes, a nota aparecia no painel lateral, sem formatação e só com os primeiros 4.000 caracteres.
 - Rota `GET /api/nota/<id>`, só leitura, com o Markdown do arquivo da nota. O caminho vem do índice e nada fora do vault é lido, nem por link simbólico ou junção.
+- Site do projeto em <https://resende-g.github.io/prometeu/>, na pasta `site/`: uma página com o Universo desenhado pelo código do próprio aplicativo, capturas da interface com dados fictícios, instalação, privacidade e limites. Sem rastreamento, cookies nem pedido a outro domínio.
+- Workflow `site`: monta e testa a página nos PRs e a publica no GitHub Pages pela `main`, se a release mais recente tiver o instalador do Windows.
 
 ### Alterado
 - Ícone do aplicativo com fundo transparente, sem o quadrado preto, no favicon, no instalador e na janela do Windows e no desktop. Nos tamanhos pequenos (até 48 px) a silhueta tem um fio claro, para aparecer na barra de tarefas escura. No iPhone e no iPad, que não aceitam transparência, o fundo é osso.
 
 ### Corrigido
+- Com uma nota aberta no Universo e a janela entre 721 e cerca de 1160 px de largura, a dock ficava por cima do painel e cobria o botão "Fechar". Agora o painel começa abaixo dela.
 - As notas que o Prometeu gera para leis, julgados, órgãos, obras e pessoas (`prometeu/normas/` etc.) apareciam duas vezes no Universo e no grafo, como documento e como a própria entidade, e entravam na conta de documentos: um vault com 38 notas que citam 40 normas mostrava "Documentos 78". Agora cada uma é uma estrela só, a da entidade, com as ligações e a pasta da nota gerada, e a conta é a dos documentos de verdade. Vale também para o `mapa` e para a busca, que não repete o título da lei e continua achando o que você anotou na nota dela. O índice não muda, e não é preciso reindexar.
 - Ao abrir uma lei (ou julgado, órgão, obra, pessoa), o leitor de notas mostra também as tags que você pôs na nota dela. A ferramenta MCP `ler_nota`, que devolvia a lei sem texto, passa a trazer o que você anotou nela, com o `caminho` e as tags.
 

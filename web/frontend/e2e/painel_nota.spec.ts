@@ -1,0 +1,83 @@
+import { type Page, expect, test } from "@playwright/test";
+
+// O painel da nota precisa de layout de verdade: o jsdom dos testes unitários não mede nada.
+
+const LIGACOES = 9;
+const vizinhas = Array.from({ length: LIGACOES }, (_, i) => ({
+  id: `norma:${i}`,
+  tipo: "norma",
+  titulo: `Lei 9.999/2099, art. ${i + 1}`,
+  distancia: 1,
+  grau: 1,
+  peso: 1,
+  pasta: null,
+}));
+
+async function abrirPainel(page: Page): Promise<void> {
+  const corpos: Record<string, unknown> = {
+    "/api/estatisticas": { nos_por_tipo: {}, arestas_por_tipo: {}, arquivos: 1 },
+    "/api/config": { vault: "v", watch: false, limite_upload_bytes: 52428800, versao: "0.0.0" },
+    "/api/grafo": {
+      centro: null,
+      nos: [
+        {
+          id: "doc:a",
+          tipo: "documento",
+          titulo: "Vício do produto e prazo para reclamar",
+          distancia: 0,
+          grau: LIGACOES,
+          peso: 1,
+          pasta: "prometeu/documentos/Direito do consumidor",
+        },
+        ...vizinhas,
+      ],
+      arestas: vizinhas.map((v) => ({
+        origem: "doc:a",
+        destino: v.id,
+        tipo: "cita_norma",
+        ocorrencias: 1,
+        intensidade: 1,
+      })),
+      truncado: false,
+      total_nos: LIGACOES + 1,
+      total_arestas: LIGACOES,
+      geracao: 1,
+      limite_aplicado: 1000,
+    },
+  };
+  await page.route("**/api/**", (rota) => {
+    const caminho = new URL(rota.request().url()).pathname;
+    return rota.fulfill({ json: corpos[caminho] ?? {} });
+  });
+  await page.goto("/#t=token-de-teste");
+  await page.getByRole("searchbox").fill("vício");
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.locator(".universo__selecao")).toBeVisible();
+}
+
+for (const [width, height] of [[320, 568], [721, 600], [844, 390], [1024, 768], [1180, 700]] as const) {
+  test(`${width} × ${height}: o painel da nota fecha com um clique`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await abrirPainel(page);
+    // O clique do Playwright só passa se nada estiver por cima do botão.
+    await page.getByRole("button", { name: "Fechar" }).click({ timeout: 3000 });
+    await expect(page.locator(".universo__selecao")).toHaveCount(0);
+  });
+}
+
+test("em nenhuma largura a dock encosta no painel da nota", async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 768 });
+  await abrirPainel(page);
+  const cobertas: number[] = [];
+  for (let width = 320; width <= 1360; width += 8) {
+    await page.setViewportSize({ width, height: 768 });
+    const encosta = await page.evaluate(() => {
+      const [a, b] = [".dock", ".universo__selecao"].map((s) =>
+        document.querySelector(s)!.getBoundingClientRect(),
+      ) as [DOMRect, DOMRect];
+      return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    });
+    if (encosta) cobertas.push(width);
+  }
+  expect(cobertas).toEqual([]);
+});

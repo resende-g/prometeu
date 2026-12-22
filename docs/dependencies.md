@@ -185,3 +185,12 @@ libc já estava no lock como transitiva; tornou-se direta apenas em cfg(unix).
 Licença confirmada no Cargo.toml instalado do crate. Nenhuma nova dependência
 Python/JS, capability ou plugin de shell foi adicionado. Auditoria de avisos
 transitivos e empacotamento por plataforma continuam requisitos de distribuição.
+
+## Site — 2026-12-22
+
+O site (`site/`) não tem dependência de runtime e não acrescenta pacote novo ao
+repositório: Vite, TypeScript, Vitest, ESLint, Playwright e graphology são os mesmos,
+nas mesmas versões, de `web/frontend`. O graphology só está ali porque
+`web/frontend/src/grafo/modelo.ts`, de onde vêm as cores das notas, o importa. O
+package-lock.json próprio fixa a resolução; nada disso entra no pacote Python.
+As actions `upload-pages-artifact` e `deploy-pages`, do GitHub, são fixadas por SHA.
