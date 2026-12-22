@@ -149,7 +149,7 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 
 **Dados**:
 - Grafo: `GET /api/grafo?tipos=…&tipos_aresta=…&tag=…&intensidade_min=…&limite_nos=…`
-- Nó/nota: `GET /api/no/<id>` (retorna Markdown + metadados).
+- Nó/nota: `GET /api/no/<id>` (texto do índice, em páginas) e `GET /api/nota/<id>` (Markdown do arquivo + metadados, para o leitor).
 - Busca: `GET /api/buscar?q=…&tipo=…&tag=…&limite=20&cursor=…`
 - Estatísticas: `GET /api/estatisticas` (para contadores no rodapé da legenda).
 

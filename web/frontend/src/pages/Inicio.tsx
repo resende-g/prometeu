@@ -1,6 +1,7 @@
 import { Carregando, Erro } from "../components/Aviso";
 import { LinkSpa } from "../components/Navegacao";
-import { Universo, type NotaLida } from "../components/Universo";
+import type { NotaLida } from "../components/LeitorNota";
+import { Universo } from "../components/Universo";
 import type { MapaVault, RespostaGrafo } from "../grafo/tipos";
 import type { Estado } from "./estado";
 

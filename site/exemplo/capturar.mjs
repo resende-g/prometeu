@@ -29,12 +29,8 @@ const endereco = await new Promise((pronto, falhou) => {
   servidor.on("exit", () => falhou(new Error(`O servidor não subiu:\n${saida}`)));
 });
 
-// Leitura e envio aparecem lado a lado no site: um recorte da janela, para o texto ficar legível.
-const JANELA_ALTA = { width: 1200, height: 860 };
-const RECORTE = {
-  leitura: { x: 0, y: 0, width: 800, height: 860 },
-  envio: { x: 200, y: 0, width: 800, height: 860 },
-};
+// Leitura e envio aparecem lado a lado no site: janela menor, para o texto ficar legível.
+const JANELA_MENOR = { width: 800, height: 860 };
 
 /** Só o que o desenho usa, sem as notas de entidade soltas (sem nenhuma ligação). */
 function resumir(grafo) {
@@ -53,7 +49,7 @@ try {
   ]) {
     const pagina = await navegador.newPage({ viewport, deviceScaleFactor: 2, reducedMotion: "reduce" });
     const capturar = (nome) =>
-      pagina.screenshot({ path: join(SITE, "capturas", `${nome}${sufixo}.jpg`), type: "jpeg", quality: 80, clip: sufixo === "" ? RECORTE[nome] : undefined });
+      pagina.screenshot({ path: join(SITE, "capturas", `${nome}${sufixo}.jpg`), type: "jpeg", quality: 80 });
     if (sufixo === "") {
       const resposta = await pagina.request.get(`${origem}/api/grafo`, { headers: { "X-Prometeu-Token": token } });
       writeFileSync(join(SITE, "src", "ceu-exemplo.json"), `${JSON.stringify(resumir(await resposta.json()), null, 1)}\n`);
@@ -68,15 +64,14 @@ try {
     await busca.fill("vício");
     await pagina.getByRole("button", { name: /Vício do produto/ }).first().click();
     await busca.fill("");
-    // Mais altura para o texto da nota caber acima da lista de ligações.
-    await pagina.setViewportSize(sufixo === "" ? JANELA_ALTA : { width: 390, height: 1000 });
+    if (sufixo === "") await pagina.setViewportSize(JANELA_MENOR);
     await pagina.getByRole("button", { name: "Ler nota" }).click();
     await pagina.getByText("Pelo art. 18 do CDC").waitFor();
     await pagina.waitForTimeout(500);
     await capturar("leitura");
+    await pagina.getByRole("button", { name: "Fechar o leitor" }).click();
     await pagina.getByRole("button", { name: "Fechar" }).click();
 
-    await pagina.setViewportSize(sufixo === "" ? JANELA_ALTA : viewport);
     await pagina.getByRole("button", { name: "Enviar documentos" }).click();
     const arquivos = readdirSync(documentos).sort().slice(0, 3).map((a) => join(documentos, a));
     await pagina.locator("input[type=file]").setInputFiles(arquivos);

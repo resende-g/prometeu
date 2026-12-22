@@ -515,7 +515,7 @@ def gerar_arquitetura() -> str:
         "role='img' aria-labelledby='t d'>",
         "<title id='t'>Arquitetura do Prometeu</title>",
         "<desc id='d'>PDF, EPUB e DOCX entram num worker supervisionado e sem rede, que publica "
-        "Markdown com proveniência no vault do Obsidian. Um grafo determinístico em SQLite com "
+        "Markdown com proveniência na pasta de notas. Um grafo determinístico em SQLite com "
         "FTS5 é derivado das notas por regras de normas, julgados, órgãos, obras, pessoas, "
         "links, tags e URLs. Um servidor MCP somente leitura e uma interface web local consultam "
         "o grafo. Tudo acontece dentro da máquina do usuário.</desc>",

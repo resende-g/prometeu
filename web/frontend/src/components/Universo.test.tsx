@@ -1,9 +1,14 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GRAFO_EXEMPLO } from "../grafo/exemplo";
 import { mudarAjustes, reiniciarAjustes } from "../universo/estado";
+import type { NotaLida } from "./LeitorNota";
 import { Universo } from "./Universo";
+
+const nota = (titulo: string, texto: string, mais: Partial<NotaLida> = {}): NotaLida => ({
+  titulo, texto, tipo: "documento", caminho: `Pasta/${titulo}.md`, tags: [], propriedades: [], links: [], cortada: false, ...mais,
+});
 
 afterEach(() => {
   window.localStorage.clear();
@@ -47,9 +52,9 @@ describe("Universo", () => {
     expect(screen.getByText(/Nenhuma nota com esse nome/)).toBeInTheDocument();
   });
 
-  it("navega pelas ligações e lê a nota pelo callback", async () => {
+  it("Ler nota abre o leitor em tela cheia; Esc volta ao painel lateral", async () => {
     const usuario = userEvent.setup();
-    const lerNota = vi.fn().mockResolvedValue({ titulo: "Processo Civil", texto: "# Título\n\nCorpo da nota." });
+    const lerNota = vi.fn().mockResolvedValue(nota("Código", "# Código\n\nCorpo da nota."));
     render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} lerNota={lerNota} />);
     await usuario.type(screen.getByRole("searchbox"), "Processo Civil{Enter}");
     const painel = screen.getByRole("complementary", { name: "Estrela selecionada" });
@@ -57,9 +62,28 @@ describe("Universo", () => {
     expect(within(painel).getByRole("heading", { level: 2, name: "Código de Processo Civil" })).toBeInTheDocument();
     await usuario.click(within(painel).getByRole("button", { name: "Ler nota" }));
     expect(lerNota).toHaveBeenCalledWith("n2");
-    await waitFor(() => expect(screen.getByText("Corpo da nota.")).toBeInTheDocument());
+    const leitor = await screen.findByRole("dialog", { name: "Código" });
+    expect(within(leitor).getByText("Corpo da nota.")).toBeInTheDocument();
+    expect(within(painel).queryByText("Corpo da nota.")).toBeNull();
+    await usuario.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Estrela selecionada" })).toBeInTheDocument();
+    expect(within(painel).getByRole("button", { name: "Ler nota" })).toHaveFocus();
     await usuario.keyboard("{Escape}");
     expect(screen.queryByRole("complementary", { name: "Estrela selecionada" })).toBeNull();
+  });
+
+  it("abrir uma ligação dentro do leitor leva junto a estrela selecionada", async () => {
+    const usuario = userEvent.setup();
+    const lerNota = vi.fn((id: string) => Promise.resolve(nota(id, "corpo")));
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} lerNota={lerNota} />);
+    await usuario.type(screen.getByRole("searchbox"), "Processo Civil{Enter}");
+    await usuario.click(screen.getByRole("button", { name: "Ler nota" }));
+    const ligacoes = await screen.findByRole("region", { name: "Ligações" });
+    await usuario.click(within(ligacoes).getByRole("button", { name: /^Código de Processo Civil/ }));
+    expect(await screen.findByRole("dialog", { name: "n2" })).toBeInTheDocument();
+    const painel = screen.getByRole("complementary", { name: "Estrela selecionada" });
+    expect(within(painel).getByRole("heading", { level: 2 })).toHaveTextContent("Código de Processo Civil");
   });
 
   it("falha ao ler a nota vira aviso com o que fazer", async () => {

@@ -2,8 +2,8 @@
 
 - **Data desta revisão:** 2026-12-22
 - **Repositório:** `resende-g/prometeu`
-- **Branch de referência:** `main` em `cd265db` (merge do PR #29, versão 0.3.3), mais o PR #30
-- **Versão do pacote:** 0.3.3 (`pyproject.toml`). Última release publicada: `v0.3.0`; a `v0.3.3` está na `main` e sai pelo workflow `release`
+- **Branch de referência:** `main` em `97f5768` (merge do PR #30, versão 0.3.3)
+- **Versão do pacote:** 0.3.3 (`pyproject.toml`). Última release publicada: [`v0.3.3`](https://github.com/resende-g/prometeu/releases/tag/v0.3.3), em 2026-12-22, com o instalador do Windows e o `SHA256SUMS.txt`
 - **Estado geral:** gates A a J na `main`: conversão PDF → EPUB, ingestão PDF/EPUB/DOCX → Markdown, grafo, MCP, interface web com o Universo e aplicativo do Windows.
 - **Limite desta revisão:** lê o repositório, o `git log` da `main` e o CI hospedado pelo GitHub, e reexecuta a suíte só no Linux. As contagens de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md), que continuam sendo os registros detalhados.
 
@@ -19,11 +19,12 @@
 | Comando `prometeu index` (`--watch`, `--rebuild`) e fechamento E2E (tarefas G13 e G14) | Concluído (gate G) | E2e em `tests/integration/test_grafo_e2e.py` |
 | Servidor MCP somente leitura | Concluído (gate H) | `prometeu mcp serve`; 8 ferramentas de leitura e `ingerir` opcional; cliente real do SDK no teste; job `mcp` no CI ([execution-status.md](docs/execution-status.md), seção do gate H) |
 | Interface web local | Concluída (gates I e J) | `prometeu graph serve` em `127.0.0.1` com token; Universo e Cérebro, grafo e envio de vários arquivos; dock de ícones e painéis de vidro conferidos num navegador no Linux, ainda não no aplicativo do Windows; zero `xfail` de segurança; job `web` no CI |
+| Leitor de notas em tela cheia | Funciona; ainda não lançado | `GET /api/nota/<id>` e `LeitorNota.tsx`; testes em `test_seg_web_nota.py`, `LeitorNota.test.tsx` e `PainelMarkdown.test.tsx`; conferido num navegador no Linux (computador e celular), ainda não no aplicativo do Windows. Fórmulas matemáticas aparecem como texto |
 | Leitura automática de `prometeu/_entrada/` | Funciona; desligada por padrão | Opção em Configurações; testes em `test_web_entrada_automatica*.py` e `test_seg_web_entrada_automatica.py`; conferida num navegador no Linux, ainda não no aplicativo do Windows |
 | Aplicativo do Windows | Funciona | Instalador montado pelo workflow `app-windows`; instalado e testado pelo mantenedor (informado em 2026-12-22); sem assinatura digital |
-| Atualizar agora (aplicativo do Windows) | Testado no CI; falta uma release real | O `app-windows` instala, atualiza por cima com o aplicativo aberto e confere que ele volta (run [50969329837](https://github.com/resende-g/prometeu/actions/runs/50969329837)). O percurso com download da release só se confirma na versão seguinte à 0.3.3 |
+| Atualizar agora (aplicativo do Windows) | Testado no CI e com o download da `v0.3.3`; falta o percurso completo | O `app-windows` instala, atualiza por cima com o aplicativo aberto e confere que ele volta (run [50969329837](https://github.com/resende-g/prometeu/actions/runs/50969329837)). O código do botão baixou o instalador da `v0.3.3` e conferiu o SHA-256 (no Linux, em 2026-12-22). O clique completo, do download à reabertura, só se confirma na versão seguinte |
 | Desktop (`apps/desktop`) | Alpha experimental | Tauri + React; testado em macOS arm64; só o caminho `convert` ([apps/desktop/README.md](apps/desktop/README.md)) |
-| CI hospedado | Verde na `main` em `ebd2d36` | Run [50967313777](https://github.com/resende-g/prometeu/actions/runs/50967313777). Jobs de macOS ainda podem ser cancelados por falta de máquina no GitHub, como no PR #29 (`macos-latest / 3.11`) |
+| CI hospedado | Verde na `main` em `97f5768` | Run [51028755330](https://github.com/resende-g/prometeu/actions/runs/51028755330). Jobs de macOS ainda podem ser cancelados por falta de máquina no GitHub, como no PR #29 (`macos-latest / 3.11`) |
 | Identidade visual | Aplicada | [`docs/brand/`](docs/brand/README.md); arte-mestra e folha de ícones fornecidas pelo mantenedor |
 | Licença | Definida | Apache-2.0; nome, logotipo, marca e herói fora da concessão (§6) |
 | Site (`site/`) | Montado e testado; publicação pendente | Workflow `site`; conferido no Chromium em 1360, 768, 390 e 320 px. Vai ao ar em <https://resende-g.github.io/prometeu/> depois do merge, com o GitHub Pages ativado nas configurações do repositório |

@@ -28,6 +28,7 @@ from prometeu.graph.limites import (
 )
 from prometeu.graph.modelo import TipoAresta, TipoNo
 from prometeu.vault.layout import INDEX_FOLDER, ROOT_FOLDER
+from prometeu.web.leitor import abrir_nota
 from prometeu.web.middleware import ErroWeb, verificar_csrf, verificar_host
 from prometeu.web.token import comparar_token
 from prometeu.web.upload import (
@@ -186,6 +187,15 @@ def _parametros(query: str, permitidos: set[str]) -> dict[str, str]:
     return achados
 
 
+def _id_do_caminho(resto: str) -> str:
+    if not resto or "/" in resto:
+        raise _nao_encontrado()
+    try:
+        return unquote(resto, errors="strict")
+    except UnicodeDecodeError:
+        raise _consulta_invalida("O id informado é inválido.") from None
+
+
 def _inteiro(valor: str | None, nome: str, padrao: int) -> int:
     if valor is None:
         return padrao
@@ -244,6 +254,7 @@ class LeituraGrafo:
         teto_bytes: int = TETO_RESPOSTA_WEB_BYTES,
         consultas: ConsultasGrafo | None = None,
     ) -> None:
+        self._vault = vault
         self._db = vault / INDEX_FOLDER / NOME_INDICE
         self._prazo_s = prazo_s
         self._teto_bytes = teto_bytes
@@ -257,7 +268,7 @@ class LeituraGrafo:
             return self._consultas
 
     def responder(self, rota: str, resto: str, query: str) -> RespostaApi:
-        """``rota``: grafo, no, buscar, mapa ou estatisticas; ``resto``: o id cru."""
+        """``rota``: grafo, no, nota, buscar, mapa ou estatisticas; ``resto``: o id cru."""
         try:
             dados = self._consultar(rota, resto, query)
         except (InputError, GraphIndexError) as erro:
@@ -277,7 +288,11 @@ class LeituraGrafo:
         if rota == "grafo":
             return self._grafo(_parametros(query, _PARAMETROS_GRAFO))
         if rota == "no":
-            return self._no(resto, _parametros(query, _PARAMETROS_NO))
+            cursor = _parametros(query, _PARAMETROS_NO).get("cursor")
+            return self._abrir().ler_nota(_id_do_caminho(resto), cursor=cursor)
+        if rota == "nota":
+            _parametros(query, set())
+            return abrir_nota(self._vault, self._abrir(), _id_do_caminho(resto))
         if rota == "buscar":
             return self._buscar(_parametros(query, _PARAMETROS_BUSCA))
         if rota == "mapa":
@@ -306,15 +321,6 @@ class LeituraGrafo:
         )
         limite = _inteiro(p.get("limite_nos"), "limite_nos", LIMITE_NOS_GRAFO_PADRAO)
         return self._abrir().subgrafo(filtro, limite_nos=limite)
-
-    def _no(self, resto: str, p: dict[str, str]) -> object:
-        if not resto or "/" in resto:
-            raise ErroWeb(404, "WEB_NOT_FOUND", "Recurso não encontrado.")
-        try:
-            id_no = unquote(resto, errors="strict")
-        except UnicodeDecodeError:
-            raise _consulta_invalida("O id informado é inválido.") from None
-        return self._abrir().ler_nota(id_no, cursor=p.get("cursor"))
 
     def _buscar(self, p: dict[str, str]) -> object:
         if "q" not in p:

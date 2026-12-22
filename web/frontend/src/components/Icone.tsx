@@ -25,6 +25,8 @@ export const ICONES = {
   menu: "menu",
   "chevron-baixo": "chevron-baixo",
   atualizar: "atualizar",
+  voltar: "chevron-esquerda",
+  avancar: "chevron-direita",
 } satisfies Record<string, NomeIconeKit>;
 
 type NomeProprio = keyof typeof ICONES_PROPRIOS;

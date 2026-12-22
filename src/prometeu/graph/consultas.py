@@ -172,6 +172,11 @@ _MENSAGEM_CHAVE: Final = "O cursor de paginação é inválido; refaça a consul
 _SQL_NO: Final = "SELECT rid, tipo, titulo, arquivo_id, ancora, atributos FROM nos WHERE id = ?1"
 _SQL_CAMINHO_DO_ARQUIVO: Final = "SELECT caminho FROM arquivos WHERE id = ?1"
 
+_SQL_NOTAS_NO_VAULT: Final = (
+    "SELECT n.id, n.titulo, a.caminho FROM arquivos AS a "
+    "JOIN nos AS n ON n.arquivo_id = a.id AND n.tipo = 'documento' ORDER BY a.caminho"
+)
+
 _SQL_BUSCA: Final = (
     "SELECT n.rid, n.id, n.tipo, n.titulo, n.ancora, a.caminho, r.s "
     "FROM (SELECT rowid AS rid, bm25(trechos_fts, 1.0, 2.0) AS s FROM trechos_fts "
@@ -450,6 +455,17 @@ class PaginaNota:
 
 
 @dataclass(frozen=True, slots=True)
+class NotaNoVault:
+    """Onde está o arquivo de um nó; ``caminho`` é o do índice, sem limpeza nem corte."""
+
+    id: str
+    titulo: str
+    tipo: TipoNo
+    caminho: str | None
+    tags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class NoSubgrafo:
     id: str
     tipo: TipoNo
@@ -638,6 +654,10 @@ class ConsultasGrafo(Protocol):
     ) -> Pagina[ResultadoBusca]: ...
 
     def ler_nota(self, id: str, *, cursor: str | None = None) -> PaginaNota: ...
+
+    def localizar_nota(self, id: str) -> NotaNoVault: ...
+
+    def notas_no_vault(self) -> tuple[NotaNoVault, ...]: ...
 
     def vizinhanca(
         self,
@@ -1418,6 +1438,34 @@ class ConsultasSQLite:
                 texto=texto,
                 proxima_pagina=proxima,
                 atributos=_atributos(atributos),
+            )
+
+    def localizar_nota(self, id: str) -> NotaNoVault:
+        """Arquivo, título e tags da nota de um nó (de seção e de trecho, a nota inteira)."""
+        id_no = _validar_id(id)
+        with self._consulta() as ex:
+            _rid, tipo, titulo, arquivo_id, _ancora, _atributos_ = _no_ou_erro(ex, id_no)
+            linha = None
+            if arquivo_id is not None:
+                linha = ex.c.execute(_SQL_CAMINHO_DO_ARQUIVO, (arquivo_id,)).fetchone()
+            tags = ex.c.execute(
+                _SQL_TAGS_DO_DOCUMENTO, (id_agregado(id_no), _MAX_TAGS_NOTA)
+            ).fetchall()
+            return NotaNoVault(
+                id_no,
+                _limpar_linha(titulo, MAX_TITULO),
+                TipoNo(tipo),
+                None if linha is None else str(linha[0]),
+                tuple(_limpar_linha(t, MAX_TITULO) for (t,) in tags),
+            )
+
+    def notas_no_vault(self) -> tuple[NotaNoVault, ...]:
+        """Todas as notas do índice com o caminho, para resolver os links de uma nota aberta."""
+        with self._consulta() as ex:
+            ex.checar()
+            return tuple(
+                NotaNoVault(i, _limpar_linha(t, MAX_TITULO), TipoNo.DOCUMENTO, str(c))
+                for i, t, c in ex.c.execute(_SQL_NOTAS_NO_VAULT)
             )
 
     def vizinhanca(

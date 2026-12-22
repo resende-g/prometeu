@@ -246,20 +246,6 @@
 .universo__selecao dd {
   overflow-wrap: anywhere;
 }
-.universo__selecao .painel-md {
-  padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-  /* Não encolhe para dar lugar às ligações: quem rola é o painel. O limite só impede que um
-     livro inteiro empurre as ligações para longe. */
-  flex: none;
-  max-height: max(14rem, 60vh);
-}
-.universo__selecao .painel-md__cabecalho {
-  display: none;
-}
 .universo__selecao > button:not(.universo__fechar) {
   align-self: start;
   background: transparent;

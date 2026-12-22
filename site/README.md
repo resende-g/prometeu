@@ -39,7 +39,7 @@ O `e2e` usa o Chrome do sistema. Para usar outro navegador, aponte a variável `
 
 ## Capturas e céu de exemplo
 
-As capturas e `src/ceu-exemplo.json` saem do aplicativo real, aberto sobre um vault inventado. Refaça quando a interface mudar. Na raiz, com o Prometeu instalado e a interface compilada (`npm run build:prod` em `web/frontend`):
+As capturas e `src/ceu-exemplo.json` saem do aplicativo real, aberto sobre um vault inventado. Elas mostram a versão que o botão da página baixa: refaça quando sair uma release com a interface mudada, não antes, e confira a legenda, o texto alternativo e as medidas das imagens em `index.html`. As atuais são da 0.3.3; o leitor em tela cheia, que veio depois, ainda não aparece nelas. Na raiz, com o Prometeu instalado e a interface compilada (`npm run build:prod` em `web/frontend`):
 
 ```sh
 python site/exemplo/gerar_vault.py /tmp/exemplo-prometeu

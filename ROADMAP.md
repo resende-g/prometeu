@@ -75,6 +75,8 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 
 ## Depois da 0.3.3
 
+- [x] Leitor de notas em tela cheia, com a formatação do arquivo, sumário e links entre notas
+- [x] Ícone do aplicativo com fundo transparente
 - [ ] (proposta) `.canvas` e `.base` do Obsidian gerados a partir do mapa
 - [ ] (proposta) OCR local e opcional para PDF digitalizado
 
