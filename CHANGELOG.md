@@ -2,6 +2,12 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## Não lançado
+
+### Adicionado
+- Site do projeto em <https://resende-g.github.io/prometeu/>, na pasta `site/`: uma página com o Universo desenhado pelo código do próprio aplicativo, capturas da interface com dados fictícios, instalação, privacidade e limites. Sem rastreamento, cookies nem pedido a outro domínio.
+- Workflow `site`: monta e testa a página nos PRs e a publica no GitHub Pages pela `main`, se a release mais recente tiver o instalador do Windows.
+
 ## [0.3.3] — 2026-12-22 — Interface em vidro, vários documentos e atualização num clique
 
 A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.0 e inclui tudo da 0.3.1, que não chegou a ser publicada (ver a seção 0.3.1 do `CHANGELOG.md`).

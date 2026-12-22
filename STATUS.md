@@ -26,6 +26,7 @@
 | CI hospedado | Verde na `main` em `ebd2d36` | Run [50967313777](https://github.com/resende-g/prometeu/actions/runs/50967313777). Jobs de macOS ainda podem ser cancelados por falta de máquina no GitHub, como no PR #29 (`macos-latest / 3.11`) |
 | Identidade visual | Aplicada | [`docs/brand/`](docs/brand/README.md); arte-mestra e folha de ícones fornecidas pelo mantenedor |
 | Licença | Definida | Apache-2.0; nome, logotipo, marca e herói fora da concessão (§6) |
+| Site (`site/`) | Montado e testado; publicação pendente | Workflow `site`; conferido no Chromium em 1360, 768, 390 e 320 px. Vai ao ar em <https://resende-g.github.io/prometeu/> depois do merge, com o GitHub Pages ativado nas configurações do repositório |
 
 ## 2. Falhas conhecidas
 
