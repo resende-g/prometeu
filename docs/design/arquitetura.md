@@ -298,6 +298,8 @@ não exigem token: não contêm dados do vault.
 | `GET /api/anexo/<doc>/<nome>` | — | bytes da imagem; nome validado por `is_safe_attachment_name` |
 | `POST /api/upload` | corpo cru `application/octet-stream`, `X-Prometeu-Nome`, `Content-Length ≤ 50 MiB` | 202 `{id}` |
 | `GET /api/ingestoes/<id>` | — | `{estado: na_fila\|processando\|concluida\|falhou, codigo?, nota?}` |
+| `GET /api/entrada-automatica` | — | `{ligada,processando,convertidas,recentes≤5:[{nome,nota}],falhas≤20:[{nome,codigo}],total_falhas}` |
+| `POST /api/entrada-automatica/<ação>` | `ligar`, `desligar` ou `tentar` | o mesmo estado, depois da ação |
 
 Códigos HTTP: 400 parâmetro inválido; 401 token ausente ou errado; 403 `Origin` diferente
 da própria origem; 404 id inexistente; 405 método; 411 sem `Content-Length` (chunked

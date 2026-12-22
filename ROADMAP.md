@@ -70,7 +70,13 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] CI sem run duplicado e com menos jobs de macOS
 - [x] Envio de vários arquivos, com o andamento de cada um
 - [x] Atualizar agora: o aplicativo do Windows baixa, confere e instala a versão nova num clique
-- [ ] (proposta) ingestão automática do que cair em `prometeu/_entrada/`, desligada por padrão
+- [x] Interface em vidro com dock de ícones e esfera de Dyson de anéis no centro do cosmos
+- [x] Ingestão automática do que cair em `prometeu/_entrada/`, desligada por padrão
+
+## Depois da 0.3.3
+
+- [ ] (proposta) `.canvas` e `.base` do Obsidian gerados a partir do mapa
+- [ ] (proposta) OCR local e opcional para PDF digitalizado
 
 ## Fora do escopo
 

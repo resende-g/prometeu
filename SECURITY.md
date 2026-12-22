@@ -134,6 +134,23 @@ clique** na interface web local (que já exige token e confere `Host` e `Origin`
 Fora desses três cliques, `convert`, `ingest`, `index`, `mcp serve` e `graph serve` continuam
 sem rede e sem escrever fora do vault.
 
+## Leitura automática de `prometeu/_entrada/`
+
+Desligada por padrão; só liga por um clique em Configurações (`POST /api/entrada-automatica/ligar`,
+com token e conferência de `Host` e `Origin`) e só funciona com o servidor web aberto
+(`web/entrada_automatica.py`):
+
+- Lê apenas arquivos comuns diretamente em `prometeu/_entrada/`: links, junções, subpastas,
+  ocultos e o que não começa como PDF ou ZIP são ignorados. O nome passa pelas regras do vault.
+- Cada arquivo passa pelo mesmo processo filho, pelos mesmos limites e pela mesma vaga única do
+  upload. O original não é alterado, movido nem apagado, e nada usa a rede.
+- A escolha e a lista do que já foi lido (nome, data, tamanho e código de falha, sem texto de
+  documento) ficam em `.prometeu/entrada-automatica.json`. Arquivo inválido, grande demais ou que
+  é link vale como desligada.
+- **Limite declarado:** a escolha acompanha o vault. Quem abre um vault copiado de outra pessoa com
+  a opção ligada passa a ler os documentos novos da pasta de entrada dele; a opção aparece ligada em
+  Configurações. O alcance é o da ingestão manual: notas dentro do próprio vault.
+
 ## Ingestão (PDF, EPUB, DOCX) e vault
 
 Desde a 0.2.0 o `prometeu ingest` lê PDF, EPUB e DOCX hostis e publica notas Markdown

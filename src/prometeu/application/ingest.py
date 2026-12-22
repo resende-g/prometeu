@@ -106,7 +106,8 @@ def _signature(path: Path) -> bytes | None:
         os.close(fd)
 
 
-def _candidate(entry: Path) -> bool:
+def parece_documento(entry: Path) -> bool:
+    """Arquivo comum, visível, que não é link e começa como PDF ou ZIP (EPUB, DOCX)."""
     if entry.name.startswith("."):
         return False
     try:
@@ -139,7 +140,7 @@ def _expand(inputs: tuple[Path, ...]) -> tuple[list[_Item], bool]:
                 _Item(path, _error("FILESYSTEM_ERROR", "Não foi possível listar a pasta."))
             )
             continue
-        found = [_Item(entry) for entry in entries if _candidate(entry)]
+        found = [_Item(entry) for entry in entries if parece_documento(entry)]
         if not found:
             items.append(
                 _Item(
@@ -509,4 +510,4 @@ def _source_file(name: str, kind: DocumentFormat, digest: str, size: int) -> Sou
         raise _error("INPUT_UNAVAILABLE", "Nome de arquivo de entrada não suportado.") from None
 
 
-__all__ = ["IngestPipeline"]
+__all__ = ["IngestPipeline", "parece_documento"]

@@ -2,8 +2,8 @@
 
 - **Data desta revisão:** 2026-12-22
 - **Repositório:** `resende-g/prometeu`
-- **Branch de referência:** `main` em `0ffc75d` (merge do PR #26), mais o PR da 0.3.3
-- **Versão do pacote:** 0.3.3 (`pyproject.toml`). Última release publicada: `v0.3.0`; a `v0.3.3` sai pelo workflow `release` depois do merge
+- **Branch de referência:** `main` em `cd265db` (merge do PR #29, versão 0.3.3), mais o PR #30
+- **Versão do pacote:** 0.3.3 (`pyproject.toml`). Última release publicada: `v0.3.0`; a `v0.3.3` está na `main` e sai pelo workflow `release`
 - **Estado geral:** gates A a J na `main`: conversão PDF → EPUB, ingestão PDF/EPUB/DOCX → Markdown, grafo, MCP, interface web com o Universo e aplicativo do Windows.
 - **Limite desta revisão:** lê o repositório, o `git log` da `main` e o CI hospedado pelo GitHub, e reexecuta a suíte só no Linux. As contagens de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md), que continuam sendo os registros detalhados.
 
@@ -18,10 +18,12 @@
 | Grafo: parser, corpus, regras, store SQLite + FTS5, indexador incremental, consultas e notas de entidade (tarefas G0–G12) | Concluído (gate G) | Na `main` desde o PR #18; nenhum `xfail` do gate G em `tests/security` |
 | Comando `prometeu index` (`--watch`, `--rebuild`) e fechamento E2E (tarefas G13 e G14) | Concluído (gate G) | E2e em `tests/integration/test_grafo_e2e.py` |
 | Servidor MCP somente leitura | Concluído (gate H) | `prometeu mcp serve`; 8 ferramentas de leitura e `ingerir` opcional; cliente real do SDK no teste; job `mcp` no CI ([execution-status.md](docs/execution-status.md), seção do gate H) |
-| Interface web local | Concluída (gates I e J) | `prometeu graph serve` em `127.0.0.1` com token; Universo, vista Neural, grafo e envio de vários arquivos; zero `xfail` de segurança; job `web` no CI |
+| Interface web local | Concluída (gates I e J) | `prometeu graph serve` em `127.0.0.1` com token; Universo e Cérebro, grafo e envio de vários arquivos; dock de ícones e painéis de vidro conferidos num navegador no Linux, ainda não no aplicativo do Windows; zero `xfail` de segurança; job `web` no CI |
+| Leitura automática de `prometeu/_entrada/` | Funciona; desligada por padrão | Opção em Configurações; testes em `test_web_entrada_automatica*.py` e `test_seg_web_entrada_automatica.py`; conferida num navegador no Linux, ainda não no aplicativo do Windows |
 | Aplicativo do Windows | Funciona | Instalador montado pelo workflow `app-windows`; instalado e testado pelo mantenedor (informado em 2026-12-22); sem assinatura digital |
+| Atualizar agora (aplicativo do Windows) | Testado no CI; falta uma release real | O `app-windows` instala, atualiza por cima com o aplicativo aberto e confere que ele volta (run [50969329837](https://github.com/resende-g/prometeu/actions/runs/50969329837)). O percurso com download da release só se confirma na versão seguinte à 0.3.3 |
 | Desktop (`apps/desktop`) | Alpha experimental | Tauri + React; testado em macOS arm64; só o caminho `convert` ([apps/desktop/README.md](apps/desktop/README.md)) |
-| CI hospedado | Sem falha de teste na `main`, mas com jobs de macOS cancelados | Run [50921506245](https://github.com/resende-g/prometeu/actions/runs/50921506245) em `0ffc75d`: 10 de 14 jobs com sucesso; os 4 de macOS não receberam máquina do GitHub. A 0.3.3 reduz os jobs de macOS |
+| CI hospedado | Verde na `main` em `ebd2d36` | Run [50967313777](https://github.com/resende-g/prometeu/actions/runs/50967313777). Jobs de macOS ainda podem ser cancelados por falta de máquina no GitHub, como no PR #29 (`macos-latest / 3.11`) |
 | Identidade visual | Aplicada | [`docs/brand/`](docs/brand/README.md); arte-mestra e folha de ícones fornecidas pelo mantenedor |
 | Licença | Definida | Apache-2.0; nome, logotipo, marca e herói fora da concessão (§6) |
 

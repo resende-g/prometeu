@@ -13,11 +13,15 @@
   --aco: #8a837b;
   --aco-escuro: #5f5a54;
 
-  /* Chapa: painel em carvão, levemente translúcido sobre o grafo */
-  --chapa-bg: rgba(18, 17, 16, 0.9);
+  /* Vidro: carvão translúcido sobre o cosmos. O brightness escurece o que passa por trás, para o
+     texto continuar legível até em cima do núcleo aceso. */
+  --chapa-bg: rgba(20, 18, 17, 0.36);
   --chapa-borda: #5f5a54;
-  --chapa-blur: blur(10px);
-  --chapa-sombra: 0 12px 32px rgba(0, 0, 0, 0.7);
+  --chapa-blur: blur(18px) saturate(170%) brightness(0.55);
+  --chapa-sombra: 0 18px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(246, 234, 213, 0.22);
+  --vidro-fio: rgba(235, 213, 179, 0.2);
+  --vidro-brilho: linear-gradient(160deg, rgba(246, 234, 213, 0.12), rgba(246, 234, 213, 0.02) 42%, rgba(246, 234, 213, 0.05));
+  --raio-vidro: 16px;
 
   /* Texto */
   --text: #ebd5b3;

@@ -1,69 +1,11 @@
 body {
-  background: var(--bg);
+  /* Brasa ao longe: fora do cosmos, é o que o vidro das páginas tem para desfocar. */
+  background:
+    radial-gradient(60rem 40rem at 85% -5%, rgba(236, 32, 36, 0.22), transparent 70%),
+    radial-gradient(50rem 40rem at 5% 100%, rgba(232, 145, 90, 0.12), transparent 70%),
+    var(--bg);
+  background-attachment: fixed;
   min-height: 100vh;
-}
-
-/* Cabeçalho: logotipo em grafite escorrido à esquerda, placas de aço à direita */
-.cabecalho {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4) var(--space-2);
-  border-bottom: 1px solid var(--chapa-borda);
-}
-.cabecalho__marca {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-3);
-  color: var(--text);
-  text-decoration: none;
-}
-.cabecalho__marca img {
-  height: 88px;
-  width: auto;
-  display: block;
-}
-.cabecalho__assinatura {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.navegacao ul {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.navegacao a {
-  display: inline-block;
-  padding: var(--space-1) var(--space-3);
-  border-radius: 3px;
-  font-family: var(--font-titulo);
-  font-size: 1.05rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-decoration: none;
-}
-.navegacao a:hover {
-  outline: 2px solid var(--tinta);
-  outline-offset: -4px;
-}
-.navegacao a[aria-current="page"] {
-  background: var(--brasa);
-  border-color: var(--brasa);
-  color: var(--accent-on);
-}
-/* sobre o aço, o anel de foco é tinta: a brasa não contrasta com a chapa */
-.navegacao a:focus-visible {
-  outline: 3px solid var(--tinta);
-  outline-offset: -5px;
 }
 
 a {
@@ -103,8 +45,14 @@ h1::after {
   background: var(--brasa);
 }
 
+/* A dock flutua sobre a página: o conteúdo começa abaixo dela (no celular, termina acima). */
 main {
-  padding: var(--space-4) var(--space-3);
+  padding: 6.5rem var(--space-3) var(--space-4);
+}
+@media (max-width: 720px) {
+  main {
+    padding: var(--space-3) var(--space-3) calc(6rem + env(safe-area-inset-bottom));
+  }
 }
 .pagina {
   padding: var(--space-4);
@@ -125,28 +73,6 @@ main {
 }
 .titulo-flutuante::after {
   display: none;
-}
-
-/* Início: o retrato na chapa de aço ao lado do texto, como na arte */
-.inicio {
-  display: grid;
-  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
-  gap: var(--space-4);
-  align-items: start;
-}
-.inicio__retrato {
-  width: 100%;
-  height: auto;
-  display: block;
-  border: 1px solid var(--chapa-borda);
-}
-@media (max-width: 640px) {
-  .inicio {
-    grid-template-columns: 1fr;
-  }
-  .inicio__retrato {
-    max-width: 240px;
-  }
 }
 
 table {
@@ -191,8 +117,8 @@ pre {
 pre {
   overflow-x: auto;
   padding: var(--space-3);
-  border-radius: 3px;
-  background: var(--bg);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.45);
   border: 1px solid var(--chapa-borda);
   color: var(--text);
 }
@@ -218,9 +144,9 @@ input,
 select {
   font: inherit;
   color: var(--text);
-  background: var(--bg);
+  background: rgba(0, 0, 0, 0.35);
   border: 1px solid var(--aco-escuro);
-  border-radius: 3px;
+  border-radius: 8px;
   padding: var(--space-1) var(--space-2);
 }
 input[type="checkbox"] {
@@ -233,13 +159,6 @@ dt {
 }
 dd {
   margin: 0;
-}
-
-:root[data-reduzir-transparencia="true"] .chapa {
-  background: var(--bg-elevated);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  border-color: var(--text-muted);
 }
 
 @media (prefers-reduced-motion: reduce) {

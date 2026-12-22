@@ -36,7 +36,7 @@ Inspirado na referência, sem copiá-la:
 | Referência | Universo |
 |---|---|
 | Nebulosa roxa | Fumaça e brasa na paleta do Prometeu (`--ceu-fumaca`, `--ceu-brasa`) |
-| Globo aramado no centro | Brasa dentro de uma esfera armilar (instrumento de navegação: o mapa) |
+| Globo aramado no centro | Estrela dentro de uma esfera de Dyson de anéis (`universo/dyson.ts`): quinze anéis de placas que giram, abrem e voltam a se encaixar; no começo era uma esfera armilar |
 | Anéis de estrelas | Órbitas por tipo de nota ou por pasta do vault, com poeira decorativa |
 | Linhas brancas ao passar o mouse | Feixes de fogo do nó em foco para cada vizinho |
 | "Every note a node. Every link a line." | "Cada nota, uma estrela. Cada ligação, um feixe." |
@@ -74,12 +74,12 @@ O rascunho é determinístico, passa pelo mesmo leitor de regras do `assuntos.to
 
 Pedido do Gabriel: os botões revelam opções em vez de levar a outra tela; o cosmos continua.
 
-- **Cabeçalho** (`components/Navegacao.tsx`, `components/paineis/`): Universo, Grafo, Enviar e Configurações abrem painéis `.chapa` por cima do cosmos, um por vez (fecham ao clicar fora ou com Esc). O estado do céu fica em `universo/estado.ts` (armazém para `useSyncExternalStore`, salvo no `localStorage`), compartilhado pelo cosmos e pelos painéis. Só "Abrir o grafo detalhado" troca de tela.
-- **Enviar**: só o ícone de upload, redondo e em brasa; a descrição (formatos, o que acontece) é a dica no `:hover` e no foco por teclado, ligada por `aria-describedby`. O arquivo é solto no painel; ao terminar, o cosmos busca o grafo e o mapa de novo (`EVENTO_ATUALIZAR`).
-- **Vista Neural** (`universo/neural.ts`): cérebro em 3D de pontos determinísticos (dois hemisférios com o lado de dentro achatado e a fissura entre eles, giros como cristas onde a poeira se junta, cerebelo com lâminas, tronco). Cada órbita ocupa um lobo (frontal, parietal, temporal, occipital, cerebelo; da sexta em diante, os mesmos lobos deslocados), nos dois hemisférios; gira devagar em perspectiva.
+- **Dock** (`components/Navegacao.tsx`, `components/paineis/`; no lugar da barra com os botões Universo e Grafo desde 2026-12-22, a pedido do Gabriel): só ícones, no topo no computador e embaixo no celular. O primeiro alterna Universo e Cérebro e mostra a vista para onde leva; Ajustes do céu, Filtrar notas, Enviar, Conectar com IA e Configurações abrem painéis de vidro por cima do cosmos, um por vez (fecham ao clicar fora ou com Esc). O estado do céu fica em `universo/estado.ts` (armazém para `useSyncExternalStore`, salvo no `localStorage`), compartilhado pelo cosmos e pelos painéis. Só "Grafo detalhado" troca de tela.
+- **Enviar**: o ícone de upload, o único em brasa; a descrição (formatos, o que acontece) é a dica no `:hover` e no foco por teclado, ligada por `aria-describedby`. O arquivo é solto no painel; ao terminar, o cosmos busca o grafo e o mapa de novo (`EVENTO_ATUALIZAR`).
+- **Vista Neural** ("cérebro" na interface; `universo/neural.ts`): cérebro em 3D de pontos determinísticos (dois hemisférios com o lado de dentro achatado e a fissura entre eles, giros como cristas onde a poeira se junta, cerebelo com lâminas, tronco). Cada órbita ocupa um lobo (frontal, parietal, temporal, occipital, cerebelo; da sexta em diante, os mesmos lobos deslocados), nos dois hemisférios; gira devagar em perspectiva.
 - **Arrastar com mola** (`universo/mola.ts`): segurar uma nota a desloca na tela; ao soltar, uma mola amortecida a leva de volta em menos de 1,5 s; com uma nota segurada o céu para de girar. Vale nas duas vistas; soltar sem mover conta como clique.
 - **Conectar com IA** e **Procurar atualizações**: ver `SECURITY.md` ("Gate J: escrita fora do vault e rede, só por clique").
-- **Ícones**: folha fornecida pelo Gabriel (`docs/brand/fonte/icones.svg`), extraída por `web/frontend/scripts/extrair-icones.mjs`.
+- **Ícones**: folha fornecida pelo Gabriel (`docs/brand/fonte/icones.svg`), extraída por `web/frontend/scripts/extrair-icones.mjs`; os das duas vistas (universo e cérebro), que a folha não tem, foram desenhados no mesmo traço em `components/iconesProprios.ts`.
 
 ## 8. Fora deste gate
 - Gerar `.base` e `.canvas` no vault a partir do mapa (as skills já ensinam o agente a fazê-lo).

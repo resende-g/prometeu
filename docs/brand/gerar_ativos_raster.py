@@ -11,7 +11,7 @@ Saída:
 - docs/brand/assets/prometeu-capa.jpg: a arte inteira, para o topo do README;
 - docs/brand/assets/prometeu-retrato.jpg: só o retrato na chapa de aço;
 - docs/brand/assets/prometeu-logotipo.png: o logotipo cor de osso sobre fundo transparente;
-- versões menores do retrato e do logotipo para a interface web e o desktop;
+- versões menores do retrato e do logotipo para o desktop (a interface web não os usa);
 
 Não edite as saídas à mão: mude este script ou a arte-mestra e gere de novo.
 """
@@ -25,7 +25,7 @@ from PIL import Image, ImageDraw
 RAIZ = pathlib.Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "docs/brand/fonte/prometeu-arte.png"
 SAIDA = RAIZ / "docs/brand/assets"
-COPIAS = [RAIZ / "web/frontend/src/assets", RAIZ / "apps/desktop/src/assets"]
+COPIAS = [RAIZ / "apps/desktop/src/assets"]
 
 # Osso (DESIGN_TOKENS.md §1): a cor do logotipo na arte.
 OSSO = (0xEB, 0xD5, 0xB3)

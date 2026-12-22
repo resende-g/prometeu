@@ -1,4 +1,4 @@
-// Ajustes do céu compartilhados entre o cosmos e os painéis do cabeçalho (gate J).
+// Ajustes do céu compartilhados entre o cosmos e os painéis da dock (gate J).
 // Um armazém mínimo para useSyncExternalStore, salvo no localStorage do navegador.
 
 import { useSyncExternalStore } from "react";
@@ -15,7 +15,7 @@ export interface AjustesCeu {
   nomesEstrelas: boolean;
   girar: boolean;
   passeio: Passeio;
-  /** Tipos de nota escondidos no cosmos (painel Grafo). */
+  /** Tipos de nota escondidos no cosmos (painel Filtrar). */
   tiposOcultos: readonly TipoNo[];
 }
 
@@ -103,4 +103,13 @@ export const EVENTO_ATUALIZAR = "prometeu:atualizar";
 
 export function avisarAtualizacao(janela: Window = window): void {
   janela.dispatchEvent(new Event(EVENTO_ATUALIZAR));
+}
+
+// A observação do vault só indexa um arquivo parado há duas varreduras de 2 s.
+const ESPERA_INDICE_MS = 6000;
+
+/** Nota nova no vault: atualiza o cosmos já e de novo quando o índice a tiver alcançado. */
+export function avisarNotaNova(janela: Window = window): void {
+  avisarAtualizacao(janela);
+  janela.setTimeout(() => avisarAtualizacao(janela), ESPERA_INDICE_MS);
 }
