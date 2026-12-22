@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ErroApi, capturarToken, requisitar } from "./api/cliente";
 import { Navegacao } from "./components/Navegacao";
-import type { NotaLida } from "./components/Universo";
+import type { NotaLida } from "./components/LeitorNota";
 import type { MapaVault, RespostaGrafo } from "./grafo/tipos";
 import { mensagemDeErro, useApi } from "./hooks/useApi";
 import { useEntradaAutomatica } from "./hooks/useEntradaAutomatica";
@@ -35,11 +35,7 @@ function lerTransparencia(): boolean {
 capturarToken();
 
 async function lerNota(id: string): Promise<NotaLida> {
-  const nota = (await requisitar(`/api/no/${encodeURIComponent(id)}`)) as {
-    titulo: string;
-    texto: string;
-  };
-  return { titulo: nota.titulo, texto: nota.texto };
+  return (await requisitar(`/api/nota/${encodeURIComponent(id)}`)) as NotaLida;
 }
 
 function PaginaInicio({ aoVivo }: { aoVivo: boolean }) {

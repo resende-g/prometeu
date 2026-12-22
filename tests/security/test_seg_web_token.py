@@ -20,6 +20,7 @@ _ROTAS_DA_API = [
     ("GET", "/api/config"),
     ("GET", "/api/grafo"),
     ("GET", "/api/no/doc-11111111"),
+    ("GET", "/api/nota/doc-11111111"),
     ("GET", "/api/buscar?q=x"),
     ("GET", "/api/estatisticas"),
     ("GET", "/api/anexo/doc-11111111/figura.png"),

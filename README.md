@@ -12,7 +12,7 @@
 
 # Prometeu
 
-**O Prometeu é um motor local de conhecimento: lê documentos (PDF, EPUB e DOCX), publica cada um como nota Markdown com proveniência num vault do Obsidian e, a partir dessas notas, monta um grafo determinístico que liga normas, julgados, órgãos, obras, pessoas, links e tags citados. Tudo roda na sua máquina, sem rede, sem conta e sem telemetria. Também converte PDF textual em EPUB 3.**
+**O Prometeu é um motor local de conhecimento: lê documentos (PDF, EPUB e DOCX), publica cada um como nota Markdown com proveniência na sua pasta de notas e, a partir delas, monta um grafo determinístico que liga normas, julgados, órgãos, obras, pessoas, links e tags citados. Tudo roda na sua máquina, sem rede, sem conta e sem telemetria. Também converte PDF textual em EPUB 3.**
 
 O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
@@ -31,7 +31,7 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 
 1. Baixe o `Prometeu-Setup-<versão>.exe` da [release mais recente](https://github.com/resende-g/prometeu/releases/latest).
 2. Abra o instalador. Ele não tem assinatura digital: se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. Para conferir o arquivo antes, compare o SHA-256 com o `SHA256SUMS.txt` da release.
-3. Abra o Prometeu pelo Menu Iniciar e escolha a pasta do seu vault do Obsidian. Ele lê as notas e abre o [Universo](#universo-o-céu-do-seu-conhecimento).
+3. Abra o Prometeu pelo Menu Iniciar e escolha a sua pasta de notas Markdown (o vault). Ele lê as notas e abre o [Universo](#universo-o-céu-do-seu-conhecimento).
 4. Solte um PDF, EPUB ou DOCX em **Enviar**, e ele vira nota. Para ligar o vault à sua IA, use **Conectar com IA**.
 
 A partir da 0.3.3, as versões seguintes chegam pelo próprio aplicativo: **Configurações → Procurar atualizações → Atualizar agora**. Detalhes em [apps/windows/README.md](apps/windows/README.md).
@@ -43,7 +43,7 @@ Veja [Instalar pela linha de comando](#instalar-pela-linha-de-comando).
 ## Arquitetura
 
 <p align="center">
-  <img src="docs/brand/assets/readme-arquitetura.svg" alt="Arquitetura: PDF, EPUB e DOCX passam por um worker supervisionado sem rede, viram Markdown com proveniência no vault do Obsidian e alimentam um grafo determinístico em SQLite com FTS5, com regras de normas, julgados, órgãos, obras, pessoas, links, tags e URLs; um servidor MCP somente leitura e a interface web local consultam o grafo; tudo dentro da máquina do usuário" width="100%">
+  <img src="docs/brand/assets/readme-arquitetura.svg" alt="Arquitetura: PDF, EPUB e DOCX passam por um worker supervisionado sem rede, viram Markdown com proveniência na pasta de notas e alimentam um grafo determinístico em SQLite com FTS5, com regras de normas, julgados, órgãos, obras, pessoas, links, tags e URLs; um servidor MCP somente leitura e a interface web local consultam o grafo; tudo dentro da máquina do usuário" width="100%">
 </p>
 
 O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`) é derivado dele e pode ser reconstruído. O grafo liga as obras, a doutrina, as normas e os julgados **citados** nos seus documentos; ele não traz o conteúdo dessas obras. Camadas, contratos e fronteiras em [ARCHITECTURE.md](ARCHITECTURE.md).
@@ -160,11 +160,13 @@ O resultado vai para `src/prometeu/web/static`; não o inclua em commits. O apli
   <img src="docs/brand/assets/readme-cerebro.jpg" alt="A mesma tela na vista Cérebro: as notas de exemplo brilham sobre um cérebro desenhado com pontos" width="100%">
 </p>
 
-`/` leva à busca; clique numa estrela para ver as ligações e ler a nota; segure uma estrela com o mouse para movê-la e, ao soltar, ela volta. Design em [docs/design/universo.md](docs/design/universo.md).
+Clique numa estrela para ver as ligações dela no painel lateral. **Ler nota** abre o leitor em tela cheia: a nota formatada como no arquivo (títulos, tabelas, tarefas, avisos, notas de rodapé e imagens do documento), com sumário, tags e propriedades. Os links entre notas abrem ali mesmo, com voltar e avançar; Esc volta ao cosmos. O leitor só lê: para editar, use o seu editor de notas.
+
+`/` leva à busca; segure uma estrela com o mouse para movê-la e, ao soltar, ela volta. Design em [docs/design/universo.md](docs/design/universo.md).
 
 ### Ingerir documentos no vault
 
-`prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num vault do Obsidian já existente, com frontmatter de proveniência (hash, formato, origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado, sem rede.
+`prometeu ingest` lê PDF, EPUB e DOCX e publica uma nota Markdown por documento num vault (uma pasta de notas Markdown) já existente, com frontmatter de proveniência (hash, formato, origem) e âncoras `^p-...` por parágrafo. A leitura roda num worker supervisionado, sem rede.
 
 ```sh
 prometeu ingest livro.epub relatorio.docx artigo.pdf --vault ~/brain
@@ -362,7 +364,7 @@ A identidade visual parte de uma arte-mestra fornecida pelo mantenedor ([`docs/b
 
 A capa, a marca e o diagrama são gerados por dois scripts, de forma determinística e sem rede: [`gerar_ativos_raster.py`](docs/brand/gerar_ativos_raster.py) recorta da arte a capa, o retrato, o logotipo e o ícone do desktop (Pillow, que já vem com o pdfplumber), e [`gerar_svgs_readme.py`](docs/brand/gerar_svgs_readme.py) desenha o diagrama da arquitetura e a marca (só biblioteca padrão). As animações param com `prefers-reduced-motion`.
 
-O ícone do aplicativo é outra imagem fornecida pelo autor, um perfil de cabelo em dreads com fumaça vermelha sobre fundo preto ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)); os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
+O ícone do aplicativo é outra imagem fornecida pelo autor, um perfil de cabelo em dreads com fumaça vermelha, de fundo transparente ([`docs/brand/assets/icone-fonte.webp`](docs/brand/assets/icone-fonte.webp)); os tamanhos saem de [`docs/brand/gerar_icones.py`](docs/brand/gerar_icones.py).
 
 Para gerar de novo, na raiz:
 
