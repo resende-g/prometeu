@@ -166,38 +166,3 @@ dd {
     animation: none;
   }
 }
-
-/* Painel lateral Markdown (I9) */
-.painel-md {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem;
-  max-height: 100%;
-  overflow: auto;
-  overflow-wrap: anywhere;
-}
-.painel-md__cabecalho h2 {
-  margin: 0;
-  font-size: 1.3rem;
-}
-.painel-md__corpo pre {
-  overflow: auto;
-  padding: 0.75rem;
-  border-radius: 3px;
-  background: var(--bg);
-}
-.painel-md__corpo code {
-  font-family: var(--font-mono);
-}
-.painel-md__corpo blockquote {
-  margin: 0;
-  padding-left: 0.75rem;
-  border-left: 3px solid var(--brasa);
-  color: var(--text-muted);
-}
-.painel-md__corpo a {
-  color: var(--text);
-  text-decoration: underline;
-  text-decoration-color: var(--accent);
-}

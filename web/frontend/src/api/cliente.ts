@@ -43,7 +43,7 @@ export interface OpcoesRequisicao {
   cabecalhos?: Record<string, string>;
 }
 
-export async function requisitar(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<unknown> {
+async function pedir(caminho: string, opcoes: OpcoesRequisicao): Promise<Response> {
   const token = opcoes.token === undefined ? tokenAtual : opcoes.token;
   const buscar: Buscar = opcoes.buscar ?? ((e, i) => fetch(e, i));
   const cabecalhos: Record<string, string> = { ...(opcoes.cabecalhos ?? {}) };
@@ -58,16 +58,23 @@ export async function requisitar(caminho: string, opcoes: OpcoesRequisicao = {})
   } catch {
     throw new ErroApi(0, "WEB_UNREACHABLE", "Não foi possível falar com o servidor local.");
   }
-  const corpo: unknown = await resposta.json().catch(() => null);
-  if (!resposta.ok) {
-    const e = (corpo ?? {}) as { codigo?: string; mensagem?: string };
-    throw new ErroApi(
-      resposta.status,
-      e.codigo ?? "WEB_ERROR",
-      e.mensagem ?? "O servidor recusou a requisição.",
-    );
-  }
-  return corpo;
+  if (resposta.ok) return resposta;
+  const e = ((await resposta.json().catch(() => null)) ?? {}) as { codigo?: string; mensagem?: string };
+  throw new ErroApi(
+    resposta.status,
+    e.codigo ?? "WEB_ERROR",
+    e.mensagem ?? "O servidor recusou a requisição.",
+  );
+}
+
+export async function requisitar(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<unknown> {
+  const resposta = await pedir(caminho, opcoes);
+  return resposta.json().catch(() => null);
+}
+
+/** Bytes de um arquivo servido pela API (as imagens das notas). */
+export async function requisitarArquivo(caminho: string, opcoes: OpcoesRequisicao = {}): Promise<Blob> {
+  return (await pedir(caminho, opcoes)).blob();
 }
 
 /** POST sem corpo: as ações de um clique (conectar, instalar, ligar, procurar). */

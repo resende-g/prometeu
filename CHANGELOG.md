@@ -2,6 +2,15 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [Não lançado]
+
+### Adicionado
+- Leitor de notas em tela cheia. Clicar numa estrela continua abrindo o painel lateral; **Ler nota** agora abre a nota inteira, formatada a partir do arquivo: títulos, listas aninhadas, tarefas, tabelas (também as mescladas), avisos, realce, código, notas de rodapé e as imagens extraídas do documento. Tem sumário, tags, propriedades e ligações; os links entre notas abrem no próprio leitor, com voltar e avançar. Antes, a nota aparecia no painel lateral, sem formatação e só com os primeiros 4.000 caracteres.
+- Rota `GET /api/nota/<id>`, só leitura, com o Markdown do arquivo da nota. O caminho vem do índice e nada fora do vault é lido, nem por link simbólico ou junção.
+
+### Alterado
+- Ícone do aplicativo com fundo transparente, sem o quadrado preto, no favicon, no instalador e na janela do Windows e no desktop. Nos tamanhos pequenos (até 48 px) a silhueta tem um fio claro, para aparecer na barra de tarefas escura. No iPhone e no iPad, que não aceitam transparência, o fundo é osso.
+
 ## [0.3.3] — 2026-12-22 — Interface em vidro, vários documentos e atualização num clique
 
 A numeração pula a 0.3.2, que não existiu. É a primeira release desde a 0.3.0 e inclui tudo da 0.3.1, que não chegou a ser publicada (ver a seção 0.3.1 do `CHANGELOG.md`).
