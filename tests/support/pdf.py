@@ -56,6 +56,7 @@ def write_pdf(
     path: Path,
     pages: Sequence[Sequence[TextLine]],
     metadata: Mapping[str, str] | None = None,
+    language: str | None = None,
 ) -> Path:
     """Escreve um PDF 1.4 A4; aceita até 255 caracteres distintos."""
     characters = dict.fromkeys(
@@ -100,7 +101,8 @@ def write_pdf(
         + b" >>"
     )
 
-    objects[0] = b"<< /Type /Catalog /Pages 2 0 R >>"
+    lang = b"" if language is None else b" /Lang <" + _hex_text(language) + b">"
+    objects[0] = b"<< /Type /Catalog /Pages 2 0 R" + lang + b" >>"
     kids = " ".join(f"{ref} 0 R" for ref in page_refs)
     objects[1] = f"<< /Type /Pages /Kids [{kids}] /Count {len(page_refs)} >>".encode("ascii")
     for page_ref, content_ref in zip(page_refs, content_refs, strict=True):

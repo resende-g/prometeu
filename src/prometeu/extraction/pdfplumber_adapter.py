@@ -42,6 +42,7 @@ from prometeu.document.model import (
     PhysicalSpan,
     TextStyle,
 )
+from prometeu.extraction.tables import has_table
 from prometeu.supervision import select_supervisor
 
 _MAX_IPC_BYTES = MAX_IPC_BYTES
@@ -210,6 +211,7 @@ def _page(value: dict[str, Any]) -> PhysicalPage:
         image_count=int(value["image_count"]),
         has_visual_content=bool(value["has_visual_content"]),
         has_columns=bool(value.get("has_columns", False)),
+        has_table=bool(value.get("has_table", False)),
     )
 
 
@@ -347,6 +349,27 @@ def _open_pdf(fd: int) -> tuple[Any, Any]:
     return pdf, stream
 
 
+def _check_page_limit(pdf: Any, max_pages: int) -> None:
+    """Percorre só a árvore de páginas, sem interpretar o conteúdo de nenhuma.
+
+    O total declarado no arquivo (``/Count``) não serve: pode estar errado.
+    """
+    from pdfminer.pdfpage import PDFPage
+
+    try:
+        exceeded = any(
+            index > max_pages for index, _ in enumerate(PDFPage.create_pages(pdf.doc), 1)
+        )
+    except Exception:
+        _fail("extraction", "PDF_MALFORMED", "PDF inválido ou malformado.")
+    if exceeded:
+        _fail_page_limit(max_pages)
+
+
+def _fail_page_limit(max_pages: int) -> NoReturn:
+    _fail("input", "PDF_TOO_MANY_PAGES", f"PDF excede o limite de {max_pages} páginas.")
+
+
 def _iter_pages(pdf: Any, max_pages: int) -> Any:
     from pdfminer.pdfpage import PDFPage
     from pdfplumber.page import Page
@@ -356,7 +379,7 @@ def _iter_pages(pdf: Any, max_pages: int) -> Any:
         source = PDFPage.create_pages(pdf.doc)
         for index, page_object in enumerate(source, 1):
             if index > max_pages:
-                _fail("input", "PDF_TOO_MANY_PAGES", "PDF excede o limite de páginas.")
+                _fail_page_limit(max_pages)
             page = Page(pdf, page_object, page_number=index, initial_doctop=doctop)
             try:
                 yield page
@@ -388,6 +411,7 @@ def _worker_inspect(fd: int, limits: dict[str, Any]) -> dict[str, Any]:
     characters = 0
     page_count = 0
     try:
+        _check_page_limit(pdf, int(limits["max_pages"]))
         metadata, diagnostics = _read_metadata(pdf)
         for page in _iter_pages(pdf, int(limits["max_pages"])):
             page_count = page.page_number
@@ -441,6 +465,7 @@ def _worker_extract(fd: int, inspection: dict[str, Any], limits: dict[str, Any])
             budget += sum(len(line["spans"]) * 192 for line in lines)
             if budget > _MAX_IPC_BYTES // 2:
                 _fail("extraction", "PDF_IPC_LIMIT", "Documento físico excede o limite interno.")
+            has_columns = _has_columns(rows, width)
             pages.append(
                 {
                     "number": page.page_number,
@@ -449,7 +474,8 @@ def _worker_extract(fd: int, inspection: dict[str, Any], limits: dict[str, Any])
                     "lines": lines,
                     "image_count": len(page.objects.get("image", ())),
                     "has_visual_content": has_visual,
-                    "has_columns": _has_columns(rows, width),
+                    "has_columns": has_columns,
+                    "has_table": has_table(rows, has_columns),
                 }
             )
     finally:

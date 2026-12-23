@@ -1,4 +1,4 @@
-"""Indícios de conteúdo que a reconstrução não preserva: notas e colunas.
+"""Indícios de conteúdo que a reconstrução não preserva: notas, colunas e tabelas.
 
 Só avisa. O texto segue como foi extraído, e o aviso nunca inclui texto do documento.
 """
@@ -112,6 +112,7 @@ def layout_warnings(physical: PhysicalDocument) -> tuple[Diagnostic, ...]:
     for kind, distinct in (("arabic", 1), ("upper", 1), ("lower", 3)):
         notes |= _raised_pages(((page, n) for k, page, n in raised if k == kind), distinct)
     columns = {page.number for page in physical.pages if page.has_columns}
+    tables = {page.number for page in physical.pages if page.has_table}
     warnings: list[Diagnostic] = []
     if notes:
         warnings.append(
@@ -129,6 +130,15 @@ def layout_warnings(physical: PhysicalDocument) -> tuple[Diagnostic, ...]:
                 "Há sinais de texto em colunas: as linhas de colunas vizinhas podem sair "
                 f"misturadas. Páginas do PDF com sinais: {_listed(columns)}.",
                 count=len(columns),
+            )
+        )
+    if tables:
+        warnings.append(
+            Diagnostic(
+                "PDF_TABLES_FLATTENED",
+                "Há sinais de tabelas: as células saem em sequência, como texto corrido. "
+                f"Páginas do PDF com sinais: {_listed(tables)}.",
+                count=len(tables),
             )
         )
     return tuple(warnings)

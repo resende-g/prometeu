@@ -4,6 +4,7 @@ from statistics import median
 from prometeu.cleaning.normalize import xml_text_valid
 from prometeu.document.contracts import ConversionRequest, Diagnostic, InputError
 from prometeu.document.model import Metadata, PDFMetadata, PhysicalDocument
+from prometeu.structure.language import LANGUAGE_NAMES, likely_language
 
 
 def resolve_metadata(
@@ -73,5 +74,18 @@ def resolve_metadata(
     if language is None:
         language = "und"
         diagnostics.append(Diagnostic("LANGUAGE_UNKNOWN", "Idioma indeterminado: und."))
+    elif request.language is None and physical is not None:
+        # O declarado continua valendo: a comparação só levanta a dúvida.
+        declared = LANGUAGE_NAMES.get(language.split("-")[0].lower())
+        found = likely_language(line.text for page in physical.pages for line in page.lines)
+        if declared and found and LANGUAGE_NAMES[found] != declared:
+            diagnostics.append(
+                Diagnostic(
+                    "PDF_LANGUAGE_MISMATCH",
+                    f"O PDF declara {declared}, mas o texto parece estar em "
+                    f"{LANGUAGE_NAMES[found]}. O idioma declarado foi mantido; "
+                    "no convert, --language informa outro.",
+                )
+            )
     identifier = choose(request.identifier, None, "identificador", 1024) or f"urn:sha256:{digest}"
     return Metadata(title, identifier, language, author), tuple(diagnostics)

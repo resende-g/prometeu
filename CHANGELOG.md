@@ -17,6 +17,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - Zoom com dois dedos no universo, no cérebro, na árvore e no canvas, em telas de toque.
 - **Portfólio** no fim das Configurações: abre <https://resende-g.github.io/> no navegador.
 - PDF: `convert` e `ingest` avisam quando há sinais de notas (`PDF_NOTES_NOT_LINKED`) ou de texto em colunas (`PDF_COLUMNS_NOT_SEPARATED`) e dizem em que páginas. O texto continua saindo como antes: notas sem ligação e colunas que podem se misturar.
+- PDF: `convert` e `ingest` também avisam quando há sinais de tabelas (`PDF_TABLES_FLATTENED`), que saem como texto corrido, e quando o idioma declarado no arquivo não parece ser o do texto (`PDF_LANGUAGE_MISMATCH`). O idioma declarado é mantido; no `convert`, `--language` informa outro.
 
 ### Corrigido
 - Aplicativo do Windows: janelas pretas de terminal apareciam enquanto o Prometeu estava aberto, a cada documento lido e a cada consulta do painel **Conectar com IA**. Os programas que ele chama agora abrem sem janela.
@@ -30,6 +31,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - EPUB: a nota de rodapé começava com o próprio número repetido quando o link de volta não tinha marca. Agora ele é reconhecido pelo destino.
 
 ### Alterado
+- PDF: o limite de páginas é conferido antes da leitura. Um livro acima do limite é recusado logo no começo, e a mensagem diz qual é o limite.
 - `README.md` e `SECURITY.md` indicam o canal privado do GitHub (**Security → Report a vulnerability**) para relatar falhas de segurança, no lugar do aviso de que não havia canal.
 
 ## [0.3.4] — 2026-12-22 — Ícone novo, leitor de notas em tela cheia e site
