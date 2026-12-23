@@ -720,6 +720,8 @@ def test_a_filesystem_without_hardlinks_is_its_own_input_error(layout, tmp_path,
         raise OSError(errno.EPERM, "sem hardlink")
 
     monkeypatch.setattr(os, "link", unsupported)
+    # No macOS o clone da Apple resolveria (test_vault_sem_hardlink.py): esta pasta não tem nenhum.
+    monkeypatch.setattr(publish_module, "_clone", lambda *_: False)
     with pytest.raises(InputError) as caught:
         publish_document(layout, _note(), None)
     assert caught.value.code == "VAULT_FS_UNSUPPORTED" and caught.value.exit_code == 2

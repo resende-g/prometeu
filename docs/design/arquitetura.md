@@ -290,7 +290,7 @@ não exigem token: não contêm dados do vault.
 
 | Rota | Parâmetros | Resposta 200/202 (resumo) |
 | --- | --- | --- |
-| `GET /api/config` | — | `{vault,watch,limite_upload_bytes,versao,pode_trocar_vault}` |
+| `GET /api/config` | — | `{vault,watch,limite_upload_bytes,versao,pode_trocar_vault,movel}`; `movel` é verdadeiro no aplicativo de celular |
 | `GET /api/grafo` | `tipos`, `tipos_aresta`, `tag`, `intensidade_min` (0–1, passo 0,05), `foco`, `saltos≤3`, `limite_nos≤10000 (2000)` | `{nos:[{id,tipo,titulo,grau,peso}],arestas:[{origem,destino,tipo,ocorrencias,intensidade}],parcial,total_nos,total_arestas,geracao}` |
 | `GET /api/no/<id>` | `cursor` | `{no,atributos,texto≤4000,proxima_pagina,evidencias≤50,relacionados≤10}` |
 | `GET /api/nota/<id>` | — | `{id,titulo,tipo,caminho,tags,propriedades:[{nome,valor}],texto,links:[{alvo,id,titulo}],cortada}`: o Markdown do arquivo, para o leitor (`web/leitor.py`). O caminho vem do índice e é conferido (dentro do vault, `.md`, sem link simbólico nem junção); arquivo ausente ou ilegível é 404 `NOTE_UNAVAILABLE`; `texto` até 1 milhão de caracteres |
@@ -630,6 +630,7 @@ Seguem o padrão de `document/codes.py`; nada é registrado antes da aprovação
 | `MCP_UNAVAILABLE` | `InputError` (2) | `mcp serve` sem o extra `[mcp]` | H |
 | `WEB_UNAVAILABLE` | `InputError` (2) | Front não empacotado (instalação de desenvolvimento) | I |
 | `NOTE_CHANGED`, `NOTE_UNAVAILABLE`, `NOTE_HEADER_INVALID`, `NOTE_NOT_SAVED`, `VAULT_SWITCH_NOT_SUPPORTED` | só no corpo HTTP | Editor de notas e troca de vault (seção 3.6) | J |
+| `MOBILE_NOT_SUPPORTED`, `MOBILE_FAILED` | só no corpo HTTP; resposta ao aplicativo | Rota que o celular não faz; falha inesperada do motor no celular (`movel.py`) | — |
 | `WEB_TOKEN_INVALID`, `WEB_HOST_INVALID`, `WEB_ORIGIN_INVALID`, `WEB_REQUEST_INVALID`, `WEB_BUSY` | `InputError` (só no corpo HTTP) | Seção 3.6 | I |
 | `INDEX_NOTE_SKIPPED` | aviso | Nota com link, grande demais, não UTF-8, frontmatter ilegível | G |
 | `INDEX_FILE_CHANGED` | aviso | Arquivo mudou durante a leitura | G |

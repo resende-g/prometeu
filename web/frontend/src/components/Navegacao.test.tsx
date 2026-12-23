@@ -53,6 +53,18 @@ describe("Dock e painéis", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
+  it("no celular a dock não oferece enviar documentos nem conectar IA", () => {
+    render(<Navegacao atual="inicio" servidor={{ vault: "/x/Notas", versao: "1", movel: true }} />);
+    const dock = screen.getByRole("navigation", { name: "Principal" });
+    expect(within(dock).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Ver como cérebro",
+      "Ajustes do céu",
+      "Filtrar notas",
+      "Grafo detalhado",
+      "Configurações",
+    ]);
+  });
+
   it("um ícone só passa por universo, cérebro e árvore", async () => {
     const usuario = userEvent.setup();
     render(<Navegacao atual="inicio" />);

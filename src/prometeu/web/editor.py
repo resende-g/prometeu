@@ -500,5 +500,5 @@ class Editor:
             raise ErroWeb(409, erro.code, str(erro)) from None
         except OSError:
             raise ErroWeb(
-                500, "NOTE_NOT_SAVED", "O computador não deixou ler ou gravar a nota."
+                500, "NOTE_NOT_SAVED", "O sistema não deixou ler ou gravar a nota."
             ) from None

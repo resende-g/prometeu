@@ -189,6 +189,7 @@ export default function App() {
                 vault: config.dados.vault,
                 versao: config.dados.versao,
                 podeTrocarVault: config.dados.pode_trocar_vault,
+                movel: config.dados.movel,
               }
             : null
         }
@@ -205,7 +206,7 @@ export default function App() {
         {rota === "configuracoes" && (
           <Configuracoes estado={config} reduzirTransparencia={reduzir} aoAlternar={alternar} />
         )}
-        {rota === "termos" && <Termos />}
+        {rota === "termos" && <Termos movel={config.tipo === "pronto" && config.dados.movel} />}
         {rota === "erro-auth" && <ErroAuth aoFechar={() => window.close()} />}
       </main>
     </>

@@ -1,0 +1,485 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		29D336EC6558E395819633D3 /* Python.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = C637AB96978B334AEC12C4D7 /* Python.xcframework */; };
+		DF9BA0BBD20C12D0E71D1921 /* Python.xcframework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = C637AB96978B334AEC12C4D7 /* Python.xcframework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B26873350F5B42E0C1C7BBD0 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DE89EF89B25B144B59FAE7B7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BCA81E635C6CD378B5331F16;
+			remoteInfo = Prometeu;
+		};
+		A547E083B117D8F518C46BD1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = DE89EF89B25B144B59FAE7B7 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BCA81E635C6CD378B5331F16;
+			remoteInfo = Prometeu;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		FA2D62CF4779E92CA695B167 /* Embed Frameworks */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 10;
+			files = (
+				DF9BA0BBD20C12D0E71D1921 /* Python.xcframework in Embed Frameworks */,
+			);
+			name = "Embed Frameworks";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		C637AB96978B334AEC12C4D7 /* Python.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = Python.xcframework; path = embutido/Python.xcframework; sourceTree = "<group>"; };
+		8ABE89602D1FED7BAC7EA1E4 /* embutir_python.sh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = embutir_python.sh; sourceTree = "<group>"; };
+		D990396B25D2B376FFE6969D /* Prometeu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Prometeu.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7D44D751B092FB586A5DB5D /* PrometeuTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PrometeuTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		103D7D5AAA5B09E9067F2EAC /* PrometeuUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PrometeuUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		9E48D4FEFCDB26557F57EEAC /* Exceptions for "Prometeu" folder in "Prometeu" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = BCA81E635C6CD378B5331F16 /* Prometeu */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		4BA9A9F290AA7147594307FA /* Prometeu */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				9E48D4FEFCDB26557F57EEAC,
+			);
+			path = Prometeu;
+			sourceTree = "<group>";
+		};
+		B6E64595F72FDD3EE7BA26B9 /* PrometeuTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PrometeuTests;
+			sourceTree = "<group>";
+		};
+		479C25AAA13C46FD33E1C108 /* PrometeuUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PrometeuUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E98126B1DF3A336E63A17E18 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				29D336EC6558E395819633D3 /* Python.xcframework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B75066BE1A9F812D6D21F837 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A5BBE93156ACE0211F69A23B /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		B0878DADCDDE51389E275B54 /* raiz */ = {
+			isa = PBXGroup;
+			children = (
+				4BA9A9F290AA7147594307FA /* Prometeu */,
+				B6E64595F72FDD3EE7BA26B9 /* PrometeuTests */,
+				479C25AAA13C46FD33E1C108 /* PrometeuUITests */,
+				8ABE89602D1FED7BAC7EA1E4 /* embutir_python.sh */,
+				C637AB96978B334AEC12C4D7 /* Python.xcframework */,
+				5F2F40002FE4BD6489AB2148 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		5F2F40002FE4BD6489AB2148 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D990396B25D2B376FFE6969D /* Prometeu.app */,
+				A7D44D751B092FB586A5DB5D /* PrometeuTests.xctest */,
+				103D7D5AAA5B09E9067F2EAC /* PrometeuUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BCA81E635C6CD378B5331F16 /* Prometeu */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 798E063619CC5EFB20741A09;
+			buildPhases = (
+				614DC48F04F7839912AAB81F /* Sources */,
+				E98126B1DF3A336E63A17E18 /* Frameworks */,
+				0A6769961A2F7D7DCD29B522 /* Resources */,
+				FA2D62CF4779E92CA695B167 /* Embed Frameworks */,
+				108836F45A85FECBC2316430 /* Embutir o Python */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4BA9A9F290AA7147594307FA /* Prometeu */,
+			);
+			name = Prometeu;
+			productName = Prometeu;
+			productReference = D990396B25D2B376FFE6969D /* Prometeu.app */;
+			productType = "com.apple.product-type.application";
+		};
+		2376BA683198CA19689457F6 /* PrometeuTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6EC5A4B7F6F55EF408236EBF;
+			buildPhases = (
+				2C714D2946D6DF977E85D2C1 /* Sources */,
+				B75066BE1A9F812D6D21F837 /* Frameworks */,
+				3F018993DC0F2BB29C9C1FDF /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				19C2D3E268A6C6ECD1D7A686 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				B6E64595F72FDD3EE7BA26B9 /* PrometeuTests */,
+			);
+			name = PrometeuTests;
+			productName = PrometeuTests;
+			productReference = A7D44D751B092FB586A5DB5D /* PrometeuTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		B36F151B2EE5763F881DD1F6 /* PrometeuUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C8518A5A2F4E892B7AC23957;
+			buildPhases = (
+				0C4F3BD37D39FC3FD45F56F2 /* Sources */,
+				A5BBE93156ACE0211F69A23B /* Frameworks */,
+				0ECE5CEFCFB41C426D5A8DEC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				85C72551633836F39DB4C18F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				479C25AAA13C46FD33E1C108 /* PrometeuUITests */,
+			);
+			name = PrometeuUITests;
+			productName = PrometeuUITests;
+			productReference = 103D7D5AAA5B09E9067F2EAC /* PrometeuUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		DE89EF89B25B144B59FAE7B7 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				TargetAttributes = {
+					2376BA683198CA19689457F6 = {
+						TestTargetID = BCA81E635C6CD378B5331F16;
+					};
+					B36F151B2EE5763F881DD1F6 = {
+						TestTargetID = BCA81E635C6CD378B5331F16;
+					};
+				};
+			};
+			buildConfigurationList = CCE41A23EA4352799DE77682;
+			developmentRegion = "pt-BR";
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				"pt-BR",
+				Base,
+			);
+			mainGroup = B0878DADCDDE51389E275B54;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 5F2F40002FE4BD6489AB2148 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BCA81E635C6CD378B5331F16 /* Prometeu */,
+				2376BA683198CA19689457F6 /* PrometeuTests */,
+				B36F151B2EE5763F881DD1F6 /* PrometeuUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0A6769961A2F7D7DCD29B522 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3F018993DC0F2BB29C9C1FDF /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0ECE5CEFCFB41C426D5A8DEC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		108836F45A85FECBC2316430 /* Embutir o Python */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Embutir o Python";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$PROJECT_DIR/embutir_python.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		614DC48F04F7839912AAB81F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2C714D2946D6DF977E85D2C1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0C4F3BD37D39FC3FD45F56F2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		19C2D3E268A6C6ECD1D7A686 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BCA81E635C6CD378B5331F16 /* Prometeu */;
+			targetProxy = B26873350F5B42E0C1C7BBD0 /* PBXContainerItemProxy */;
+		};
+		85C72551633836F39DB4C18F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BCA81E635C6CD378B5331F16 /* Prometeu */;
+			targetProxy = A547E083B117D8F518C46BD1 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		770B56E4D776786ED05D2997 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = "DEBUG=1 $(inherited)";
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.3.4;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E8B347611C09ECFEBBBF4B01 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.3.4;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		813815F1C2C77852338641E6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				HEADER_SEARCH_PATHS = "$(BUILT_PRODUCTS_DIR)/Python.framework/Headers";
+				INFOPLIST_FILE = Prometeu/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.resende-g.prometeu";
+				PRODUCT_NAME = Prometeu;
+				SWIFT_OBJC_BRIDGING_HEADER = "Prometeu/Prometeu-Bridging-Header.h";
+			};
+			name = Debug;
+		};
+		5EAA4BA9B1C530903EF5A017 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				HEADER_SEARCH_PATHS = "$(BUILT_PRODUCTS_DIR)/Python.framework/Headers";
+				INFOPLIST_FILE = Prometeu/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.resende-g.prometeu";
+				PRODUCT_NAME = Prometeu;
+				SWIFT_OBJC_BRIDGING_HEADER = "Prometeu/Prometeu-Bridging-Header.h";
+			};
+			name = Release;
+		};
+		CA45C7EBDA709DB1D3EFD2B6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.resende-g.prometeu.testes";
+				PRODUCT_NAME = PrometeuTests;
+				SWIFT_OBJC_BRIDGING_HEADER = "Prometeu/Prometeu-Bridging-Header.h";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Prometeu.app/Prometeu";
+			};
+			name = Debug;
+		};
+		5F875958428A961B122E0C5D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.resende-g.prometeu.testes";
+				PRODUCT_NAME = PrometeuTests;
+				SWIFT_OBJC_BRIDGING_HEADER = "Prometeu/Prometeu-Bridging-Header.h";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Prometeu.app/Prometeu";
+			};
+			name = Release;
+		};
+		6A0F09A82E7A5E605FEBBC76 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.resende-g.prometeu.telas";
+				PRODUCT_NAME = PrometeuUITests;
+				TEST_TARGET_NAME = Prometeu;
+			};
+			name = Debug;
+		};
+		10948C5D1BE9E6E350E00F84 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "io.github.resende-g.prometeu.telas";
+				PRODUCT_NAME = PrometeuUITests;
+				TEST_TARGET_NAME = Prometeu;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CCE41A23EA4352799DE77682 /* Build configuration list for "Prometeu (projeto)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				770B56E4D776786ED05D2997 /* Debug */,
+				E8B347611C09ECFEBBBF4B01 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		798E063619CC5EFB20741A09 /* Build configuration list for "Prometeu" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				813815F1C2C77852338641E6 /* Debug */,
+				5EAA4BA9B1C530903EF5A017 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6EC5A4B7F6F55EF408236EBF /* Build configuration list for "PrometeuTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CA45C7EBDA709DB1D3EFD2B6 /* Debug */,
+				5F875958428A961B122E0C5D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		C8518A5A2F4E892B7AC23957 /* Build configuration list for "PrometeuUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A0F09A82E7A5E605FEBBC76 /* Debug */,
+				10948C5D1BE9E6E350E00F84 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+	};
+	rootObject = DE89EF89B25B144B59FAE7B7 /* Project object */;
+}

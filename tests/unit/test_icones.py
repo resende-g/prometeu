@@ -7,6 +7,7 @@ from PIL import Image
 
 _RAIZ = Path(__file__).resolve().parents[2]
 _WEB = _RAIZ / "web" / "frontend" / "public"
+_IPHONE = _RAIZ / "apps" / "ios" / "Prometeu" / "Assets.xcassets"
 _DESKTOP = _RAIZ / "apps" / "desktop" / "src-tauri" / "icons"
 
 
@@ -46,3 +47,16 @@ def test_ico_tem_todos_os_tamanhos_com_fundo_transparente(caminho: Path, lados: 
             imagem.load()
             assert imagem.size == (lado, lado)
             assert _canto_vazio(imagem)
+
+
+@pytest.mark.parametrize(
+    ("caminho", "lado"),
+    [
+        (_WEB / "apple-touch-icon.png", 180),
+        (_IPHONE / "AppIcon.appiconset" / "icone-1024.png", 1024),
+    ],
+    ids=lambda v: v.name if isinstance(v, Path) else str(v),
+)
+def test_icone_do_iphone_nao_tem_transparencia(caminho: Path, lado: int) -> None:
+    with Image.open(caminho) as imagem:
+        assert (imagem.size, imagem.mode) == ((lado, lado), "RGB")

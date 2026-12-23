@@ -9,6 +9,7 @@ nomes simples (sem separador, ``..``, unidade, NUL, nome reservado do Windows).
 import os
 import re
 import stat
+import sys
 import time
 import unicodedata
 from contextlib import suppress
@@ -150,6 +151,28 @@ def is_link(info: os.stat_result) -> bool:
     return stat.S_ISLNK(info.st_mode) or bool(attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
 
 
+def caminho_real(caminho: Path) -> Path:
+    """``resolve(strict=True)``, que também funciona na pasta que o iOS empresta ao aplicativo.
+
+    O sistema deixa ler o que está dentro da pasta escolhida, mas pode negar o ``lstat`` das que
+    ficam acima dela, de que o ``resolve`` precisa. Aí quem responde é o próprio sistema, pelo
+    arquivo aberto (``F_GETPATH``), já sem nenhum link no caminho.
+    """
+    try:
+        return caminho.resolve(strict=True)
+    except PermissionError:
+        if sys.platform == "win32" or sys.platform == "linux":  # o mypy lê esta forma
+            raise
+        import fcntl
+
+        fd = os.open(caminho, os.O_RDONLY | os.O_NOFOLLOW)
+        try:
+            bruto = fcntl.fcntl(fd, fcntl.F_GETPATH, bytes(1024))
+        finally:
+            os.close(fd)
+        return Path(os.fsdecode(bruto.split(b"\0", 1)[0]))
+
+
 class VaultLayout:
     def __init__(self, root: Path) -> None:
         self.root = Path(root)
@@ -215,8 +238,7 @@ class VaultLayout:
                 info = os.lstat(current)
             if is_link(info) or not stat.S_ISDIR(info.st_mode):
                 raise _outside()
-        base = self.root.resolve(strict=True)
-        if not current.resolve(strict=True).is_relative_to(base):
+        if not caminho_real(current).is_relative_to(caminho_real(self.root)):
             raise _outside()
         return current
 

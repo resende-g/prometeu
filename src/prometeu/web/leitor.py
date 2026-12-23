@@ -31,6 +31,7 @@ from prometeu.graph.indexer import (
 from prometeu.graph.modelo import LimitesIndice
 from prometeu.graph.parser import _decodificar, _separar_frontmatter
 from prometeu.markdown.exporter import SENTINEL, USER_HEADING
+from prometeu.vault.layout import caminho_real
 from prometeu.web.middleware import ErroWeb
 
 __all__ = ["LinkDaNota", "NotaAberta", "Propriedade", "abrir_nota"]
@@ -103,7 +104,7 @@ def _arquivo_seguro(vault: Path, caminho: str) -> Path:
         if _eh_link(atual):
             raise _indisponivel()
     try:
-        if not atual.resolve(strict=True).is_relative_to(vault.resolve(strict=True)):
+        if not caminho_real(atual).is_relative_to(caminho_real(vault)):
             raise _indisponivel()
     except OSError:
         raise _indisponivel() from None

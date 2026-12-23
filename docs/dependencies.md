@@ -121,6 +121,13 @@ O Python embutido é o pacote NuGet oficial `python` 3.13.17, com SHA-256 fixado
 `apps/windows/montar.ps1`; o instalador é compilado pelo Inno Setup 6 no workflow
 `app-windows`. Todas as actions dos workflows são fixadas por SHA.
 
+## Aplicativo do iPhone — 2026-12-23
+
+Nenhum pacote novo: o motor do celular usa só a biblioteca padrão. O aplicativo embute o
+`Python.xcframework` 3.15.3 publicado por python.org (licença PSF-2.0), com SHA-256 fixado em
+`apps/ios/montar.sh` e sem os módulos `_ssl` e `_hashlib`. `pdfplumber` e as demais dependências
+não vão no aplicativo.
+
 ## Desktop — 2026-09-13
 
 Dependências separadas em apps/desktop; opcionais para usuários da CLI. Nenhuma

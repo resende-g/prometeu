@@ -6,7 +6,8 @@ import time
 import pytest
 
 from prometeu.document.contracts import InputError
-from prometeu.vault.layout import FOLDERS, VaultLayout
+from prometeu.vault import layout as modulo_layout
+from prometeu.vault.layout import FOLDERS, VaultLayout, caminho_real
 
 
 def test_ensure_creates_the_prometeu_tree_and_the_hidden_index_dir(tmp_path):
@@ -207,3 +208,33 @@ def test_ensure_sweeps_old_orphan_temporaries_and_nothing_else(tmp_path):
     layout.ensure()
     assert not any(path.exists() for path in old)
     assert all(path.exists() for path in keep)
+
+
+def _sem_ler_as_pastas_de_cima(monkeypatch):
+    """Como o iOS numa pasta emprestada: abrir pode, ``lstat`` das pastas de cima não."""
+
+    def negar(self, strict=False):
+        raise PermissionError(1, "Operation not permitted")
+
+    monkeypatch.setattr(modulo_layout.Path, "resolve", negar)
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="F_GETPATH só existe nos sistemas da Apple")
+def test_the_real_path_comes_from_the_open_file_when_ios_denies_the_parents(tmp_path, monkeypatch):
+    real = tmp_path.resolve() / "real"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real)
+    _sem_ler_as_pastas_de_cima(monkeypatch)
+    assert caminho_real(tmp_path / "real") == real
+    with pytest.raises(OSError):
+        caminho_real(tmp_path / "link")
+    layout = VaultLayout(tmp_path)
+    layout.ensure()
+    assert layout.directory("prometeu", "normas") == tmp_path / "prometeu" / "normas"
+
+
+@pytest.mark.skipif(sys.platform in ("darwin", "ios"), reason="ali há o F_GETPATH")
+def test_the_real_path_is_refused_when_the_parents_cannot_be_read(tmp_path, monkeypatch):
+    _sem_ler_as_pastas_de_cima(monkeypatch)
+    with pytest.raises(PermissionError):
+        caminho_real(tmp_path)

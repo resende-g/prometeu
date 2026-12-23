@@ -178,6 +178,23 @@ a pessoa digita. Exige o token e confere `Host` e `Origin`, como as outras, e s�
 nenhum, a pasta é escolhida na janela do sistema, e a troca não acontece durante a leitura de um
 documento. No servidor aberto pelo terminal a rota responde 409.
 
+## Aplicativo do iPhone
+
+O servidor é o mesmo: só `127.0.0.1`, com token novo a cada abertura e conferência de `Host` e
+`Origin`. Outros aplicativos do aparelho alcançam a porta, mas não têm o token.
+
+- O acesso às notas é o que o iOS concede à pasta escolhida no seletor do sistema. O aplicativo
+  guarda só o marcador dessa pasta.
+- Enviar documentos, conectar IA, atualizar e a pasta de entrada respondem 409
+  (`MOBILE_NOT_SUPPORTED`). Não há subprocessos: o leitor de documentos hostis não roda no iPhone.
+- A tela só abre endereços do próprio servidor; link externo vai para o Safari. O aplicativo não
+  leva o OpenSSL nem faz pedidos à internet.
+- Se a pasta não aceita hardlink, a publicação usa o clone de arquivo da Apple e confere o conteúdo
+  pelo resumo criptográfico, já que o clone é outro arquivo.
+- O iCloud Drive e outros serviços podem gravar na pasta ao mesmo tempo. O editor recusa salvar por
+  cima de uma nota que mudou, como no computador; o aplicativo não usa a coordenação de arquivos do
+  iOS.
+
 ## Ingestão (PDF, EPUB, DOCX) e vault
 
 Desde a 0.2.0 o `prometeu ingest` lê PDF, EPUB e DOCX hostis e publica notas Markdown

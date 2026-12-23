@@ -3,6 +3,7 @@
   position: fixed;
   inset: 0;
   z-index: 24; /* acima da dock e do leitor */
+  padding-top: env(safe-area-inset-top);
   display: flex;
   flex-direction: column;
   background: #0b0a0a;

@@ -193,7 +193,7 @@
     top: auto;
     bottom: calc(5.4rem + env(safe-area-inset-bottom));
     max-height: calc(100vh - 9.6rem);
-    max-height: calc(100dvh - 9.6rem - env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 9.6rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   }
   @keyframes abrir-painel {
     from {

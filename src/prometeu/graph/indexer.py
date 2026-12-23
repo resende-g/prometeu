@@ -156,6 +156,39 @@ _FLAGS_LEITURA: Final = (
 
 _agora = time.monotonic  # trocável nos testes do orçamento de tempo
 
+# --- onde o índice mora ------------------------------------------------------------------------
+
+_fora: dict[Path, Path] = {}  # vault -> pasta do índice, quando ela não é ``.prometeu/``
+
+
+def guardar_indice_fora(vault: Path, pasta: Path | None) -> None:
+    """Põe o índice e a trava de ``vault`` em ``pasta``; ``None`` volta para ``.prometeu/``.
+
+    No celular o vault pode estar numa pasta sincronizada (iCloud Drive): o mesmo SQLite aberto
+    por dois aparelhos se corrompe. O índice é derivado das notas, então cada aparelho tem o seu.
+    Só o aplicativo do celular chama isto, com uma pasta dele; as cópias de segurança e o
+    ``ignorar`` continuam em ``.prometeu/``.
+    """
+    if pasta is None:
+        _fora.pop(Path(vault), None)
+    else:
+        _fora[Path(vault)] = Path(pasta)
+
+
+def caminho_do_indice(vault: Path) -> Path:
+    """Arquivo do índice de ``vault``; não cria nada."""
+    return _fora.get(Path(vault), Path(vault) / INDEX_FOLDER) / NOME_INDICE
+
+
+def _pasta_do_indice(vault: Path) -> Path:
+    fora = _fora.get(Path(vault))
+    if fora is None:
+        return VaultLayout(vault).directory(INDEX_FOLDER, create=True)
+    if not Path(vault).is_dir():
+        raise InputError("VAULT_NOT_FOUND", "A pasta do vault não existe.")
+    fora.mkdir(parents=True, exist_ok=True)
+    return fora
+
 
 # --- passo 1: trava ----------------------------------------------------------------------------
 
@@ -197,8 +230,7 @@ class TravaIndice:
     def adquirir(self) -> None:
         if self._fd is not None:
             raise RuntimeError("Esta trava já está em posse deste objeto.")
-        pasta = VaultLayout(self._vault).directory(INDEX_FOLDER, create=True)
-        caminho = pasta / NOME_TRAVA
+        caminho = _pasta_do_indice(self._vault) / NOME_TRAVA
         try:
             if is_link(os.lstat(caminho)):
                 raise InputError("VAULT_PATH_OUTSIDE", "Caminho fora do vault ou não permitido.")
@@ -1084,8 +1116,7 @@ def _indexar(
     somente: Mapping[str, Assinatura] | None,
 ) -> ResultadoIndexacao:
     verificar_fts5_disponivel()
-    pasta = VaultLayout(raiz).directory(INDEX_FOLDER, create=True)
-    db = pasta / NOME_INDICE
+    db = _pasta_do_indice(raiz) / NOME_INDICE
     regras = _montar_regras(limites)
     mapa = _mapa_de_regras(regras)
     indice, destino, reconstruido, criado = _abrir_indice(db, mapa, reconstruir=reconstruir)

@@ -11,6 +11,7 @@ export interface InfoServidor {
   vault: string;
   versao: string;
   podeTrocarVault?: boolean;
+  movel?: boolean;
 }
 
 const PORTFOLIO = "https://resende-g.github.io/";
@@ -28,14 +29,17 @@ export function PainelConfiguracoes({
   aoAlternarTransparencia: (valor: boolean) => void;
 }) {
   const termos = useRef<HTMLDialogElement>(null);
+  const movel = servidor?.movel ?? false;
 
   return (
     <div className="painel painel--config">
-      {servidor && <SecaoVault vault={servidor.vault} podeTrocar={servidor.podeTrocarVault ?? false} />}
+      {servidor && (
+        <SecaoVault vault={servidor.vault} podeTrocar={servidor.podeTrocarVault ?? false} movel={movel} />
+      )}
 
-      {entrada && <SecaoEntrada entrada={entrada} />}
+      {!movel && entrada && <SecaoEntrada entrada={entrada} />}
 
-      <SecaoAtualizacoes />
+      {!movel && <SecaoAtualizacoes />}
 
       <section aria-labelledby="cfg-aparencia">
         <h2 id="cfg-aparencia">Aparência</h2>
@@ -72,7 +76,7 @@ export function PainelConfiguracoes({
       </a>
 
       <dialog ref={termos} className="chapa painel__dialogo" aria-label="Termos e privacidade">
-        <Termos />
+        <Termos movel={movel} />
         <form method="dialog">
           <button type="submit" className="painel__acao">
             Fechar

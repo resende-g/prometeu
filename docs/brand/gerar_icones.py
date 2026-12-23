@@ -7,7 +7,8 @@ Saídas:
 - ``web/frontend/public/``: ``favicon.ico`` (16, 32, 48), ``icone-192.png``, ``icone-512.png`` e
   ``apple-touch-icon.png`` (180), copiados pelo Vite para a raiz da interface;
 - ``apps/desktop/src-tauri/icons/``: ``32x32.png``, ``128x128.png``, ``128x128@2x.png``,
-  ``icon.png`` (512) e ``icon.ico``.
+  ``icon.png`` (512) e ``icon.ico``;
+- ``apps/ios/Prometeu/Assets.xcassets/``: o ícone do iPhone (1024) e o busto das telas de abertura.
 
 Com ``--assistente <pasta>``, grava só as imagens das telas do instalador do Windows, em BMP (o
 formato que o Inno Setup aceita em qualquer versão 6). ``apps/windows/montar.ps1`` chama assim; elas
@@ -15,8 +16,8 @@ não ficam no repositório.
 
 O fundo é transparente: nenhum quadrado atrás do busto. Até ``FIO_ATE`` px, o rosto clareia, os
 olhos crescem e a silhueta ganha um fio cinza: sem ele, o cabelo branco some em fundo branco e o
-queixo preto some na barra de tarefas escura do Windows. Só o ``apple-touch-icon`` tem fundo
-(preto): o iOS não aceita transparência.
+queixo preto some na barra de tarefas escura do Windows. Só o ``apple-touch-icon`` e o ícone do
+iPhone têm fundo (preto): o iOS não aceita transparência.
 """
 
 import sys
@@ -28,6 +29,7 @@ RAIZ = Path(__file__).resolve().parents[2]
 FONTE = RAIZ / "docs" / "brand" / "assets" / "icone-fonte.webp"
 WEB = RAIZ / "web" / "frontend" / "public"
 DESKTOP = RAIZ / "apps" / "desktop" / "src-tauri" / "icons"
+IPHONE = RAIZ / "apps" / "ios" / "Prometeu" / "Assets.xcassets"
 BRASA = (236, 32, 36)  # #ec2024, o vermelho da marca
 FIO = (120, 120, 122)  # cinza que aparece tanto no branco quanto no preto
 FIO_ATE = 48  # px; acima disso o desenho se sustenta sozinho
@@ -105,6 +107,13 @@ def assistente(base: Image.Image, pasta: Path) -> None:
         tela.convert("RGB").save(pasta / f"lateral-{largura}.bmp")
 
 
+def com_fundo(base: Image.Image, lado: int) -> Image.Image:
+    """O busto sobre preto, para o iOS."""
+    tela = Image.new("RGBA", (lado, lado), (0, 0, 0, 255))
+    tela.alpha_composite(icone(base, lado))
+    return tela.convert("RGB")
+
+
 def main() -> None:
     base = Image.open(FONTE).convert("RGBA")
     if len(sys.argv) == 3 and sys.argv[1] == "--assistente":
@@ -112,9 +121,9 @@ def main() -> None:
         return
     for lado in (192, 512):
         salvar(icone(base, lado), WEB / f"icone-{lado}.png")
-    ios = Image.new("RGBA", (180, 180), (0, 0, 0, 255))
-    ios.alpha_composite(icone(base, 180))
-    salvar(ios.convert("RGB"), WEB / "apple-touch-icon.png")
+    salvar(com_fundo(base, 180), WEB / "apple-touch-icon.png")
+    salvar(com_fundo(base, 1024), IPHONE / "AppIcon.appiconset" / "icone-1024.png")
+    salvar(icone(base, 504), IPHONE / "Busto.imageset" / "busto.png")
     salvar_ico(base, WEB / "favicon.ico", (16, 32, 48))
     for nome, lado in (("32x32.png", 32), ("128x128.png", 128), ("128x128@2x.png", 256)):
         salvar(icone(base, lado), DESKTOP / nome)

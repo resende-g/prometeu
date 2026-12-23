@@ -467,20 +467,20 @@
 @media (max-width: 720px) {
   /* Só a busca em cima; a dock ocupa o pé da tela. */
   .universo__topo {
-    top: 0.75rem;
+    top: calc(0.75rem + env(safe-area-inset-top));
     width: calc(100% - 1.5rem);
   }
   .universo__rodape {
     padding-bottom: calc(5.6rem + env(safe-area-inset-bottom));
   }
   .universo__busto {
-    top: 3.9rem;
+    top: calc(3.9rem + env(safe-area-inset-top));
     left: 0.9rem;
     width: 2rem;
     height: 2rem;
   }
   .criar {
-    top: 6.4rem;
+    top: calc(6.4rem + env(safe-area-inset-top));
     left: 0.65rem;
   }
   .zoom {
@@ -489,12 +489,12 @@
     bottom: calc(13.5rem + env(safe-area-inset-bottom));
   }
   .universo__estado {
-    top: 4.2rem;
+    top: calc(4.2rem + env(safe-area-inset-top));
   }
   .universo__selecao {
     left: 0.75rem;
     width: calc(100% - 1.5rem);
-    top: 4.2rem;
+    top: calc(4.2rem + env(safe-area-inset-top));
     bottom: calc(5.4rem + env(safe-area-inset-bottom));
   }
   .universo__nucleo--neural {
@@ -506,6 +506,13 @@
   }
   .universo__nucleo {
     top: calc(54% + 11.5vw);
+  }
+}
+
+/* Sem teclado físico, a dica da tecla "/" não serve. */
+@media (pointer: coarse) {
+  .universo__busca kbd {
+    display: none;
   }
 }
 

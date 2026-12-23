@@ -45,6 +45,24 @@ describe("Configurações", () => {
     expect(await screen.findByText("Há um documento sendo lido.")).toBeInTheDocument();
   });
 
+  it("no celular mostra só o nome da pasta e esconde atualizações e pasta de entrada", () => {
+    render(
+      <PainelConfiguracoes
+        servidor={{ vault: "/private/var/mobile/Containers/X/Minhas notas", versao: "1", podeTrocarVault: true, movel: true }}
+        entrada={{ estado: null, erro: null, ligar: vi.fn() } as never}
+        reduzirTransparencia={false}
+        aoAlternarTransparencia={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Minhas notas")).toBeInTheDocument();
+    expect(screen.queryByText(/Containers/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Mudar de vault" })).toBeInTheDocument();
+    expect(screen.queryByText("Atualizações")).toBeNull();
+    expect(screen.queryByText(/Pasta de entrada/i)).toBeNull();
+    expect(screen.getByText(/O aplicativo não usa a internet/)).toBeInTheDocument();
+    expect(screen.queryByText(/GitHub/)).toBeNull();
+  });
+
   it("no navegador, explica como abrir outro vault", () => {
     render(painel(false));
     expect(screen.queryByRole("button", { name: "Mudar de vault" })).toBeNull();
