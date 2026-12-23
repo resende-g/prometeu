@@ -22,7 +22,7 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 </p>
 
 > [!NOTE]
-> **Estado atual (2026-12-22):** este repositório está na versão **0.3.4**. O instalador para Windows está na [release mais recente](https://github.com/resende-g/prometeu/releases/latest). O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
+> **Estado atual (2026-12-23):** este repositório está na versão **0.3.5**. O instalador para Windows está na [release mais recente](https://github.com/resende-g/prometeu/releases/latest). O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
 
 ## Começar
 
@@ -74,7 +74,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (gate G, 0.3.0) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
 | Interface web | Universo, Cérebro e Árvore, grafo navegável e envio de vários documentos, em `127.0.0.1` | Funciona (gates I e J; interface em vidro na 0.3.3) |
-| Notas de texto e canvas | Escreva e desenhe no próprio Prometeu, sempre em Markdown, em `prometeu/notas/` | Funciona; ainda não lançado |
+| Notas de texto e canvas | Escreva e desenhe no próprio Prometeu, sempre em Markdown, em `prometeu/notas/` | Funciona (0.3.5) |
 | Pasta de entrada | Com o Prometeu aberto, documento novo em `prometeu/_entrada/` vira nota sozinho | Funciona (0.3.3); desligada por padrão |
 | Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Funciona (gate J, 0.3.1) |
 | `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Funciona (gate J, 0.3.1) |

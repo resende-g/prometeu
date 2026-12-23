@@ -79,7 +79,15 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] Ícone novo (busto), de fundo transparente, no aplicativo, no instalador e no site
 - [x] Site do projeto no GitHub Pages
 
-## Depois da 0.3.4
+## Versão 0.3.5
+
+- [x] Notas de texto e canvas escritos no próprio Prometeu, sempre em Markdown
+- [x] Vista Árvore, zoom por botões e aviso de carregando
+- [x] Mudar de vault no aplicativo do Windows, sem janelas de terminal
+- [x] PDF: parágrafos e hífens refeitos melhor; aviso de notas e de colunas
+- [x] EPUB: frações, expoentes, versos e notas de rodapé
+
+## Depois da 0.3.5
 
 - [ ] Aplicativo para iPhone: feito e testado no simulador; falta conferir no aparelho e publicar
 - [ ] Aplicativo para Android
