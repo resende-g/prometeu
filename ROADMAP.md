@@ -81,6 +81,8 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 
 ## Depois da 0.3.4
 
+- [ ] Aplicativo para iPhone: feito e testado no simulador; falta conferir no aparelho e publicar
+- [ ] Aplicativo para Android
 - [ ] (proposta) `.canvas` e `.base` do Obsidian gerados a partir do mapa
 - [ ] (proposta) OCR local e opcional para PDF digitalizado
 

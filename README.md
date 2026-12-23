@@ -37,6 +37,10 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 
 A partir da 0.3.3, as versões seguintes chegam pelo próprio aplicativo: **Configurações → Procurar atualizações → Atualizar agora**. Detalhes em [apps/windows/README.md](apps/windows/README.md).
 
+### iPhone
+
+A primeira versão do aplicativo está em teste: abre a pasta de notas que você escolher, com o Universo, a busca, o leitor e o editor. Ainda não está na App Store. Como instalar e o que falta: [apps/ios/README.md](apps/ios/README.md).
+
 ### Linux, macOS ou linha de comando
 
 Veja [Instalar pela linha de comando](#instalar-pela-linha-de-comando).
@@ -75,6 +79,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Funciona (gate J, 0.3.1) |
 | `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Funciona (gate J, 0.3.1) |
 | Aplicativo do Windows | Instalador com Python próprio, a interface numa janela e atualização em um clique | Funciona (0.3.3); sem assinatura digital |
+| Aplicativo do iPhone (`apps/ios`) | O motor e a interface dentro do iPhone, na pasta de notas que você escolher | Em teste; conferido só no simulador, ainda não lançado |
 | Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
 
 ## Documentação
@@ -92,6 +97,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 - [docs/design/ui-ux.md](docs/design/ui-ux.md): design aprovado da interface web.
 - [docs/design/universo.md](docs/design/universo.md): design do Universo, do mapa e da integração (gate J).
 - [apps/windows/README.md](apps/windows/README.md): aplicativo do Windows: instalar, atualizar e montar.
+- [apps/ios/README.md](apps/ios/README.md): aplicativo do iPhone: instalar, limites e montar.
 - [docs/plans/2026-12-14-gates-g-h-i.md](docs/plans/2026-12-14-gates-g-h-i.md): plano TDD dos gates G, H e I.
 - [docs/architecture.md](docs/architecture.md): contratos do caminho `convert`.
 - [docs/dependencies.md](docs/dependencies.md): dependências e decisões.
