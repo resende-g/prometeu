@@ -394,3 +394,71 @@ def test_links_with_whitespace_runs_and_neighbours_still_round_trip():
     for document in (_doc(Paragraph("p", runs)), _doc(Table("t", 1, cells))):
         result = _validate(_note(document), document)
         assert result.status is ValidationStatus.PASSED, result.diagnostics
+
+
+# --- quebra de linha -----------------------------------------------------------------------
+
+
+def _verse():
+    return (
+        Inline(" "),
+        Inline("\n"),
+        Inline("A barca saiu "),
+        Inline("\n"),
+        Inline(" de manhã", italic=True),
+        Inline("\n"),
+        Inline("\n"),
+        Inline("- e voltou"),
+        Inline("\n"),
+    )
+
+
+def test_line_break_becomes_br_in_every_block_and_is_validated():
+    document = _doc(
+        Paragraph("p", _verse()),
+        ListBlock("l", False, (ListItem("i", _verse()),)),
+        Table("t", 1, ((Cell(_verse()),), (Cell((Inline("x"),)),))),
+        Table("m", 1, ((Cell(_verse(), colspan=2),), (Cell(_verse()), Cell(_verse())))),
+    )
+    note = _note(document)
+    assert _validate(note, document).status is ValidationStatus.PASSED
+    assert "A barca saiu<br>*de manhã*<br><br>- e voltou ^p-0001" in note.text
+    assert "- A barca saiu<br>*de manhã*<br><br>- e voltou ^i-0001" in note.text
+    assert "| A barca saiu<br>*de manhã*<br><br>- e voltou |" in note.text
+    assert "A barca saiu<br><em>de manhã</em><br><br>- e voltou</td>" in note.text
+
+
+@pytest.mark.parametrize("old, new", [("<br>", " "), ("saiu", "sa<br>iu")])
+@pytest.mark.parametrize("merged", [False, True])
+def test_lost_or_invented_line_break_is_a_text_mismatch(old, new, merged):
+    cells = ((Cell(_verse(), colspan=2),), (Cell((Inline("x"),)), Cell((Inline("y"),))))
+    document = _doc(Table("m", 1, cells) if merged else Paragraph("p", _verse()))
+    assert "MARKDOWN_TEXT_MISMATCH" in _codes(
+        _validate(_tamper(_note(document), old, new), document)
+    )
+
+
+def test_newline_inside_a_text_run_is_still_a_space():
+    document = _doc(_para("um\ndois"))
+    note = _note(document)
+    assert "um dois ^p-0001" in note.text and "<br>" not in note.text
+    assert _validate(note, document).status is ValidationStatus.PASSED
+
+
+def test_hostile_texts_around_line_breaks_stay_valid():
+    rng = random.Random(13)
+    for index in range(300):
+        runs = tuple(
+            Inline("\n")
+            if rng.random() < 0.4
+            else Inline(
+                "".join(rng.choice(ALPHABET) for _ in range(rng.randint(1, 8))),
+                bold=rng.random() < 0.3,
+                italic=rng.random() < 0.3,
+            )
+            for _ in range(rng.randint(1, 8))
+        )
+        merged = Table("m", 1, ((Cell(runs, colspan=2),), (Cell(runs), Cell(runs))))
+        document = _doc(Heading("h", 2, runs), Paragraph("p", runs), merged)
+        result = _validate(_note(document), document)
+        assert result.status is ValidationStatus.PASSED, (index, runs, result.diagnostics)

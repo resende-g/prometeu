@@ -162,6 +162,9 @@ class FootnoteRef:
             raise ValueError("Referência de nota exige ID.")
 
 
+LINE_BREAK = "\n"  # um ``Inline`` com exatamente este texto é uma quebra de linha
+
+
 @dataclass(frozen=True, slots=True)
 class Inline:
     text: str

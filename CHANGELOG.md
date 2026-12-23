@@ -24,6 +24,9 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - PDF: a primeira linha recuada virava um parágrafo separado do resto do texto. Agora fica no mesmo parágrafo; título centralizado, assinatura e linha curta continuam separados.
 - PDF: um cabeçalho, rodapé ou número de página no meio da frase não separa mais o parágrafo que continua na página seguinte.
 - PDF: palavras cortadas no fim da linha continuavam cortadas ("emba- lagem") com frequência. Nos documentos que repetem o hífen na linha seguinte quando ele é da palavra ("guarda-" / "-chuva"), as demais quebras passam a ser desfeitas, exceto em páginas com sinal de texto fora de ordem, como as de duas colunas. Nos outros, basta a palavra inteira aparecer mais vezes que a forma com hífen.
+- EPUB: o inteiro de uma fração mista se juntava ao numerador e mudava o número ("3 1/2" virava "31/2"). Agora ficam separados.
+- EPUB: versos, endereços e outras linhas quebradas com `<br>` viravam uma linha só. Agora a nota mantém as quebras, também em listas, tabelas e notas de rodapé.
+- EPUB: a nota de rodapé começava com o próprio número repetido quando o link de volta não tinha marca. Agora ele é reconhecido pelo destino.
 
 ### Alterado
 - `README.md` e `SECURITY.md` indicam o canal privado do GitHub (**Security → Report a vulnerability**) para relatar falhas de segurança, no lugar do aviso de que não havia canal.

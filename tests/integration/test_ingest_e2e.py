@@ -45,6 +45,30 @@ def test_text_in_is_text_out_for_the_three_formats(tmp_path: Path):
         assert positions == sorted(positions) and "^p-" in body
 
 
+def test_epub_fraction_verse_and_note_reach_the_published_note(tmp_path: Path):
+    epub = write_epub(
+        tmp_path / "poema.epub",
+        [
+            EpubChapter(
+                "c1.xhtml",
+                "<h1>O farol</h1><p>Levou 3<sup>1</sup>/<sub>2</sub> horas.</p>"
+                '<p>A barca saiu<br/>de manhã<a epub:type="noteref" id="r1" href="#n1">1</a></p>'
+                '<aside epub:type="footnote" id="n1"><p><a href="#r1">1</a> Era cedo.</p></aside>',
+            )
+        ],
+    )
+
+    vault, result = _ingest(tmp_path, epub)
+
+    assert result.exit_code == 0
+    note = result.files[0].note
+    assert note is not None
+    _, body = parse((vault / note).read_text("utf-8"))
+    assert "Levou 3\u00a01/2 horas. ^p-0001" in body
+    assert "A barca saiu<br>de manhã[^1] ^p-0002" in body
+    assert "[^1]: Era cedo.\n" in body
+
+
 def test_image_only_pdf_drm_epub_and_corrupt_docx_are_refused_with_codes(tmp_path: Path):
     scan = write_image_only_pdf(tmp_path / "scan.pdf")
     drm = write_hostile_epub(tmp_path / "drm.epub", "encryption")

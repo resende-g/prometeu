@@ -25,6 +25,7 @@ from prometeu.document.contracts import (
 )
 from prometeu.document.ingest import NotaMarkdown, is_safe_attachment_name
 from prometeu.document.model import (
+    LINE_BREAK,
     Block,
     Heading,
     Image,
@@ -51,7 +52,7 @@ _ANCHOR = "MARKDOWN_ANCHOR_INVALID"
 _MAX_REPORTED = 10
 
 _RAW_FORBIDDEN = frozenset("`]>|~^%=$#!&_")  # o exportador sempre escapa estes no texto
-_MARKS = re.compile(r"</?(?:strong|em)>")
+_MARKS = re.compile(r"</?(?:strong|em)>|<br>")
 _FOOTNOTE_REF = re.compile(r"\[\^([0-9]{1,9})\]")
 _HREF = re.compile(r"(?:%[0-9A-Fa-f]{2}|[^%\s<>\\|\[\]()\"`])*")
 _HEADING = re.compile(r"(#{1,6}) (.+)")
@@ -69,6 +70,7 @@ _HTML_RAW_AUTOLINK = re.compile(r":(?=//)|www\.", re.IGNORECASE)
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _STEM = re.compile(r"[a-z0-9-]+-[0-9a-f]{8}")
 _SPACES = re.compile(r" +")
+_AROUND_BREAK = re.compile(r" ?\n ?")
 _HTML_TAGS = frozenset(
     {"table", "thead", "tbody", "tr", "th", "td", "a", "br", "strong", "em", "sup"}
 )
@@ -87,11 +89,18 @@ class _Bad(Exception):
 
 
 def _squash(text: str) -> str:
-    return _SPACES.sub(" ", text).strip(" ")
+    """Espaços juntos viram um; quebras de linha ficam, sem espaço em volta nem nas pontas."""
+    return _AROUND_BREAK.sub(LINE_BREAK, _SPACES.sub(" ", text)).strip(f" {LINE_BREAK}")
 
 
 def _runs_text(runs: Iterable[Inline]) -> str:
-    return _squash("".join(normalize_text(run.text) for run in runs if run.note is None))
+    return _squash(
+        "".join(
+            LINE_BREAK if run.text == LINE_BREAK else normalize_text(run.text)
+            for run in runs
+            if run.note is None
+        )
+    )
 
 
 def _rich(runs: Iterable[Inline], *, html: bool = False) -> Rich:
@@ -140,6 +149,8 @@ def _read_inline(
             match = _MARKS.match(source, i)
             if match is None:
                 raise _Bad(_TEXT, "HTML fora do subconjunto emitido no texto da nota.")
+            if match.group() == "<br>":
+                out.append(LINE_BREAK)
             tail = ""
             i = match.end()
             continue
@@ -301,6 +312,8 @@ class _HtmlTable(HTMLParser):
             self._links.append((values.get("href") or "", values.get("title") or ""))
         elif tag == "sup":
             self._sup = []
+        elif tag == "br":
+            self._text.append(LINE_BREAK)
         if tag != "br":
             self.stack.append(tag)
 
@@ -323,6 +336,8 @@ class _HtmlTable(HTMLParser):
     def _accept(self, text: str, raw: str) -> None:
         if self.stack and self.stack[-1] == "sup":
             self._sup.append(text)
+        elif LINE_BREAK in raw and ("td" in self.stack or "th" in self.stack):
+            raise self._bad()  # dentro da célula o exportador só quebra linha com <br>
         elif "td" in self.stack or "th" in self.stack:
             self._text.append(text)
             self._raw.append(raw)

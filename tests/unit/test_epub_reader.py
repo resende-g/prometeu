@@ -1,5 +1,6 @@
 import hashlib
 import json
+import time
 import zipfile
 
 import pytest
@@ -362,3 +363,150 @@ def _rewrite(path, name, transform):
     with zipfile.ZipFile(path, "w") as target:
         for info, data in entries:
             target.writestr(info, transform(data) if info.filename == name else data)
+
+
+def _text(tmp_path, body):
+    return _doc(tmp_path, f"<h1>T</h1><p>{body}</p>").chapters[0].blocks[0].text
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        "Levou 3<sup>1</sup>/<sub>2</sub> horas",
+        "Levou 3<sup>1</sup>\u2044<sub>2</sub> horas",
+        "Levou 3<span><sup>1</sup>/<sub>2</sub></span> horas",
+        "Levou <b>3</b><sup><small>1</small>/</sup>2 horas",
+    ],
+)
+def test_mixed_number_keeps_the_whole_part_apart(tmp_path, body):
+    text = _text(tmp_path, body).replace("\u2044", "/")
+    assert text == "Levou 3\u00a01/2 horas"
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("Metade é <sup>1</sup>/<sub>2</sub>", "Metade é 1/2"),
+        ("São 3 <sup>1</sup>/<sub>2</sub>", "São 3 1/2"),
+        ("São 3\u00a0<sup>1</sup>/<sub>2</sub>", "São 3\u00a01/2"),
+        ("Em 12/10 choveu", "Em 12/10 choveu"),
+        ("O 4<sup>o</sup> dia", "O 4o dia"),
+    ],
+)
+def test_other_numbers_are_left_alone(tmp_path, body, expected):
+    assert _text(tmp_path, body) == expected
+
+
+def test_mixed_number_is_kept_in_headings_lists_cells_and_notes(tmp_path):
+    mixed = "3<sup>1</sup>/<sub>2</sub>"
+    doc = _doc(
+        tmp_path,
+        f"<h1>{mixed}</h1><ul><li>{mixed}</li></ul><table><tr><td>{mixed}</td></tr></table>"
+        f'<p><a epub:type="noteref" href="#n">1</a></p>'
+        f'<aside epub:type="footnote" id="n"><p>{mixed}</p></aside>',
+    )
+    listed, table, _ = doc.chapters[0].blocks
+    runs = [
+        doc.chapters[0].heading.runs,
+        listed.items[0].runs,
+        table.rows[0][0].runs,
+        doc.footnotes[0].blocks[0].runs,
+    ]
+    assert ["".join(run.text for run in item) for item in runs] == ["3\u00a01/2"] * 4
+
+
+def test_line_breaks_are_kept_as_their_own_run(tmp_path):
+    doc = _doc(
+        tmp_path,
+        "<h1>O farol<br/>da ilha</h1>"
+        "<p>\n <br/>A barca saiu <br/>\n <em>de manhã,</em><br/><br/>e voltou.<br/> </p>"
+        "<ul><li>um<br/>dois</li></ul><table><tr><td>a<br/>b</td></tr></table><p><br/></p>",
+    )
+    chapter = doc.chapters[0]
+    assert chapter.heading.text == "O farol da ilha"
+    poem, listed, table = chapter.blocks
+    assert poem.text == "A barca saiu\nde manhã,\n\ne voltou."
+    assert [run.text for run in poem.runs].count("\n") == 3
+    assert [run.text for run in listed.items[0].runs] == ["um", "\n", "dois"]
+    assert [run.text for run in table.rows[0][0].runs] == ["a", "\n", "b"]
+
+
+def _note(tmp_path, note, call='<a epub:type="noteref" id="r1" href="#n1">1</a>'):
+    doc = _doc(
+        tmp_path,
+        f'<h1 id="cap">N</h1><p id="p1">Texto{call}.</p><p id="p2">Outro.</p>'
+        f'<aside epub:type="footnote" id="n1">{note}</aside>',
+    )
+    return " | ".join(block.text for block in doc.footnotes[0].blocks)
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        '<p><a href="#r1">1</a> Nota um.</p>',
+        '<p><a href="#r1">1.</a> Nota um.</p>',
+        '<p>[<a href="c1.xhtml#r1">1</a>] Nota um.</p>',
+        '<p><sup><a href="#p1">1</a></sup>. Nota um.</p>',
+        '<p><a epub:type="backlink" href="#r1">1</a>. Nota um.</p>',
+        '<p>Nota um. <a href="#r1">\u21a9</a></p>',
+        '<p>Nota um.</p><p><a href="#r1">\u21a9</a></p>',
+    ],
+)
+def test_backlink_without_a_mark_does_not_repeat_the_number(tmp_path, note):
+    assert _note(tmp_path, note) == "Nota um."
+
+
+@pytest.mark.parametrize(
+    ("note", "expected"),
+    [
+        ('<p>Ver <a href="#r1">o trecho</a>.</p>', "Ver o trecho."),
+        ('<p>Ver capítulo <a href="#cap">1</a>.</p>', "Ver capítulo 1."),
+        ('<p>Ver parágrafo <a href="#p2">1</a>.</p>', "Ver parágrafo 1."),
+        ('<p>Ver nota <a href="#r1">2</a>.</p>', "Ver nota 2."),
+        ('<p><a href="#r1">1</a>... e fim.</p>', "... e fim."),
+        ("<p>1. Item.</p>", "1. Item."),
+    ],
+)
+def test_other_links_and_numbers_in_a_note_are_content(tmp_path, note, expected):
+    assert _note(tmp_path, note) == expected
+
+
+def test_backlink_to_a_call_in_another_file(tmp_path):
+    chapters = [
+        EpubChapter(
+            "c1.xhtml", '<h1>A</h1><p>x<a id="r" epub:type="noteref" href="n.xhtml#n1">*</a></p>'
+        ),
+        EpubChapter(
+            "n.xhtml",
+            '<h1>B</h1><aside epub:type="endnote" id="n1">'
+            '<p><a href="c1.xhtml#r">*</a> Nota.</p></aside>',
+        ),
+    ]
+    doc = _read(write_epub(tmp_path / "a.epub", chapters), tmp_path).document
+    assert doc.footnotes[0].blocks[0].text == "Nota."
+
+
+def test_number_link_outside_notes_is_kept(tmp_path):
+    doc = _doc(
+        tmp_path,
+        '<h1>N</h1><p id="p1">Ver <a href="#p1">1</a><a epub:type="noteref" href="#n1">1</a></p>'
+        '<aside epub:type="footnote" id="n1"><p>Nota.</p></aside>',
+    )
+    assert doc.chapters[0].blocks[0].text == "Ver 1"
+
+
+def test_many_fractions_breaks_and_backlinks_are_read_in_linear_time(tmp_path):
+    many = 15_000
+    call = '<a epub:type="noteref" href="#n1">1</a>'
+    back = '<a href="#p1">2</a>'
+    # sem texto variado, o limite de compressão do ZIP recusa o arquivo antes da leitura
+    filler = "".join(hashlib.sha256(str(n).encode()).hexdigest() for n in range(1000))
+    body = (
+        f'<h1>N</h1><p id="p1">{call * many}</p><p>{"1<sup>1</sup>" * many}</p>'
+        f"<p>{filler}</p><p>{'<br/> ' * many}fim</p>"
+        f'<aside epub:type="footnote" id="n1"><p>{back * many}</p></aside>'
+    )
+    start = time.process_time()
+    doc = _doc(tmp_path, body)
+    assert time.process_time() - start < 15
+    assert doc.chapters[0].blocks[-1].text == "fim"

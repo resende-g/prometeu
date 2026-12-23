@@ -29,6 +29,7 @@ from prometeu.document.contracts import (
 )
 from prometeu.document.ingest import ReadResult
 from prometeu.document.model import (
+    LINE_BREAK,
     Block,
     Cell,
     Chapter,
@@ -123,6 +124,11 @@ _HEADINGS = {f"h{level}": level for level in range(1, 7)}
 # em contexto de texto corrido estas marcas só separam palavras
 _BLOCKISH = _CONTAINERS | _PARAGRAPHS | frozenset({"ul", "ol", "table", "thead", "tbody", "tfoot"})
 _NOTE_TYPES = frozenset({"footnote", "endnote", "rearnote"})
+# numerador sobrescrito, colado ao inteiro, seguido da barra e do denominador
+_FRACTION = re.compile(r"(\d{1,9}) ?[/\u2044] ?\d")
+# o que sobra depois do número da nota quando o link de volta sai: "[1] ", "1. "
+_AFTER_MARK = re.compile(r"[\])]?[.:)]?(?!\s*\.)")
+_CALL_TYPES = frozenset({"noteref", "doc-noteref"})
 _NODES_MESSAGE = "EPUB excede o número máximo de elementos."
 _IMAGE_WARNING = ("IMAGE_UNSUPPORTED", "Imagem não suportada; o texto alternativo foi mantido.")
 _MAGIC: dict[str, Callable[[bytes], bool]] = {
@@ -195,6 +201,7 @@ class _Fmt:
     italic: bool = False
     link: Link | None = None
     pre: bool = False
+    raised: bool = False
 
 
 @dataclass(slots=True)
@@ -202,6 +209,48 @@ class _Piece:
     text: str
     fmt: _Fmt = field(default_factory=_Fmt)
     note: FootnoteRef | None = None
+    line_break: bool = False
+    backlink: bool = False  # lugar de um link de volta removido; sem texto
+
+
+def _separate_fractions(pieces: list[_Piece]) -> None:
+    """Separa o inteiro da fração: ``3<sup>1</sup>/<sub>2</sub>`` vira "3 1/2", não "31/2"."""
+    text = "".join(LINE_BREAK if p.note or p.line_break else p.text for p in pieces)
+    start = 0
+    index = 0
+    while index < len(pieces):
+        first, begin = index, start
+        while index < len(pieces) and pieces[index].fmt.raised == pieces[first].fmt.raised:
+            piece = pieces[index]
+            start += 1 if piece.note or piece.line_break else len(piece.text)
+            index += 1
+        if not pieces[first].fmt.raised or not begin or not text[begin - 1].isdecimal():
+            continue
+        match = _FRACTION.match(text, begin)
+        if match is not None and match.end(1) <= start:
+            pieces[first].text = f"\u00a0{pieces[first].text}"
+
+
+def _mark(text: str) -> str:
+    """Só letras e números: "[1]" e "1." são a mesma marca; "↩" é vazia."""
+    return "".join(char for char in text.casefold() if char.isalnum())
+
+
+def _trim_mark(pieces: list[_Piece]) -> None:
+    """Tira a pontuação que cercava o número da nota quando ela começa pelo link de volta."""
+    index = next((i for i, piece in enumerate(pieces) if piece.backlink), None)
+    if index is None or "".join(p.text for p in pieces[:index]).strip() not in ("", "[", "("):
+        return
+    for piece in pieces[:index]:
+        piece.text = ""
+    for piece in pieces[index + 1 :]:
+        if piece.note is not None:
+            return
+        if piece.text.strip():
+            text = piece.text.lstrip()
+            match = _AFTER_MARK.match(text)
+            piece.text = text[match.end() :].lstrip() if match else text
+            return
 
 
 @dataclass(slots=True)
@@ -254,6 +303,12 @@ class _Run:
         self._footnotes: list[Footnote] = []
         self._note_ids: dict[tuple[str, str], str] = {}
         self._file_notes: dict[str, list[str]] = {}
+        # para achar links de volta sem marca: o bloco de cada id e, por nota (arquivo, id),
+        # os blocos que a chamam com o texto da chamada
+        self._blocks: dict[tuple[str, str], int] = {}
+        self._calls: dict[tuple[str, str], set[tuple[int, str]]] = {}
+        self._note_key = ("", "")
+        self._block_count = 0
         self._warnings: dict[str, tuple[str, int]] = {}
         self._declared: set[str | None] = set()
         self._itemref_properties: list[frozenset[str]] = []
@@ -496,7 +551,9 @@ class _Run:
 
     def _collect_notes(self, spine: int, item: _Item) -> None:
         ids: list[str] = []
-        for element in self._body(item).iter():
+        body = self._body(item)
+        self._collect_calls(item, body)
+        for element in body.iter():
             identifier = element.get("id")
             if identifier and self._is_note(element):
                 note_id = f"epub-{spine}-n{len(ids) + 1}"
@@ -504,6 +561,27 @@ class _Run:
                 # id repetido no arquivo: uma nota por ocorrência; a referência vai à primeira
                 self._note_ids.setdefault((item.href, identifier), note_id)
         self._file_notes[item.href] = ids
+
+    def _collect_calls(self, item: _Item, body: Element) -> None:
+        """Percorre o arquivo guardando a que bloco de texto pertence cada id e cada chamada."""
+        self._path = item.href
+        stack: list[tuple[Element, int]] = [(body, 0)]
+        while stack:
+            element, current = stack.pop()
+            tag = _local(element.tag)
+            if tag in _BLOCKISH or tag in _HEADINGS:
+                self._block_count += 1
+                current = self._block_count
+            identifier = element.get("id")
+            if identifier:
+                self._blocks.setdefault((item.href, identifier), current)
+            if tag == "a" and self._kinds(element) & _CALL_TYPES:
+                target = self._target((element.get("href") or "").strip())
+                if target is not None:
+                    label = _mark("".join(element.itertext()))
+                    # a marca vazia aceita o link de volta que é só um símbolo ("↩")
+                    self._calls.setdefault(target, set()).update({(current, label), (current, "")})
+            stack.extend((child, current) for child in reversed(element))
 
     # ---------- conversão (passada 2) ----------
     def _next_id(self, prefix: str = "") -> str:
@@ -524,6 +602,7 @@ class _Run:
 
     def _convert_note(self, note_id: str, element: Element) -> None:
         self._note_mode, self._note_paragraphs = True, []
+        self._note_key = (self._path, element.get("id") or "")
         pieces: list[_Piece] = []
         self._flow(element, pieces)
         self._flush(pieces)
@@ -537,13 +616,29 @@ class _Run:
         if self._characters > self._limits.max_characters:
             raise _limit("Documento excede o limite de caracteres.")
 
+    @staticmethod
+    def _break_line(runs: list[Inline]) -> None:
+        while runs and runs[-1].note is None:
+            text = runs[-1].text.rstrip(" ")
+            if text:
+                runs[-1] = replace(runs[-1], text=text)
+                break
+            runs.pop()
+        if runs:  # quebra no início do bloco não separa nada
+            runs.append(Inline(LINE_BREAK))
+
     def _runs(self, pieces: list[_Piece]) -> tuple[Inline, ...]:
+        _separate_fractions(pieces)
         runs: list[Inline] = []
         last_space, last_pre = True, False
         for piece in pieces:
             if piece.note is not None:
                 runs.append(Inline("", note=piece.note))
                 last_space = False
+                continue
+            if piece.line_break:
+                self._break_line(runs)
+                last_space, last_pre = True, False
                 continue
             text = piece.text
             if not piece.fmt.pre:
@@ -557,7 +652,7 @@ class _Run:
             fmt = piece.fmt
             # um trecho por nó de texto: as fronteiras de elemento ficam visíveis no modelo
             runs.append(Inline(text, fmt.bold, fmt.italic, link=fmt.link))
-        while runs and runs[-1].note is None and not runs[-1].text.strip(" "):
+        while runs and runs[-1].note is None and not runs[-1].text.strip(f" {LINE_BREAK}"):
             runs.pop()
         if runs and runs[-1].note is None and not last_pre:
             runs[-1] = replace(runs[-1], text=runs[-1].text.rstrip(" "))
@@ -568,6 +663,8 @@ class _Run:
         return any(run.note is not None or run.text.strip() for run in runs)
 
     def _flush(self, pieces: list[_Piece]) -> None:
+        if self._note_mode:
+            _trim_mark(pieces)
         runs = self._runs(pieces)
         pieces.clear()
         if not self._has_content(runs):
@@ -622,7 +719,8 @@ class _Run:
     def _heading(self, level: int, element: Element) -> None:
         pieces: list[_Piece] = []
         self._children(element, pieces, _Fmt(), sink=False)
-        runs = self._runs(pieces)
+        # título é uma linha só: a quebra vira espaço
+        runs = self._runs([_Piece(" ", p.fmt) if p.line_break else p for p in pieces])
         if not self._has_content(runs):
             return
         self._count(runs)
@@ -646,7 +744,7 @@ class _Run:
         if tag in _SKIPPED or self._is_note(element):
             return
         if tag == "br":
-            pieces.append(_Piece("\n" if fmt.pre else " ", fmt))
+            pieces.append(_Piece("", fmt, line_break=True))
         elif tag == "img":
             self._inline_image(element, pieces, fmt, sink=sink)
         elif tag == "a":
@@ -655,6 +753,8 @@ class _Run:
             self._children(element, pieces, replace(fmt, bold=True), sink=sink)
         elif tag in ("em", "i"):
             self._children(element, pieces, replace(fmt, italic=True), sink=sink)
+        elif tag == "sup":
+            self._children(element, pieces, replace(fmt, raised=True), sink=sink)
         elif tag in _BLOCKISH or tag in _HEADINGS:
             pieces.append(_Piece(" ", fmt))
             self._children(element, pieces, replace(fmt, pre=fmt.pre or tag == "pre"), sink=False)
@@ -662,18 +762,35 @@ class _Run:
         else:
             self._children(element, pieces, fmt, sink=sink)
 
-    def _note_target(self, href: str) -> str | None:
+    @staticmethod
+    def _kinds(element: Element) -> frozenset[str]:
+        return _tokens(element.get(_EPUB_TYPE)) | _tokens(element.get("role"))
+
+    def _target(self, href: str) -> tuple[str, str] | None:
+        """``(arquivo, id)`` de um link interno do livro."""
         file = href.partition("#")[0]
         path = self._path if not file else _resolve(self._path.rpartition("/")[0], file)
-        return self._note_ids.get((path, _fragment(href))) if path else None
+        return (path, _fragment(href)) if path else None
+
+    def _is_backlink(self, element: Element, href: str) -> bool:
+        """Link de volta sem marca: dentro da nota, aponta para o bloco que a chama e só repete
+        o texto da chamada ou um símbolo. Com qualquer outro texto, o link é conteúdo."""
+        target = self._target(href) if self._note_mode else None
+        block = self._blocks.get(target) if target else None
+        if block is None:
+            return False
+        mark = _mark("".join(element.itertext()))
+        return (block, mark) in self._calls.get(self._note_key, ())
 
     def _anchor(self, element: Element, pieces: list[_Piece], fmt: _Fmt, *, sink: bool) -> None:
-        kinds = _tokens(element.get(_EPUB_TYPE)) | _tokens(element.get("role"))
+        kinds = self._kinds(element)
         href = (element.get("href") or "").strip()
-        if kinds & {"backlink", "doc-backlink"}:
+        if kinds & {"backlink", "doc-backlink"} or self._is_backlink(element, href):
+            pieces.append(_Piece("", fmt, backlink=True))
             return
-        if kinds & {"noteref", "doc-noteref"}:
-            note_id = self._note_target(href)
+        if kinds & _CALL_TYPES:
+            target = self._target(href)
+            note_id = self._note_ids.get(target) if target else None
             if note_id is not None:
                 pieces.append(_Piece("", fmt, FootnoteRef(note_id)))
                 return
