@@ -36,21 +36,21 @@ static NSString *iniciarPython(void) {
         NSString *casa = [recursos stringByAppendingPathComponent:@"python"];
         estado = PyConfig_SetBytesString(&config, &config.home, casa.fileSystemRepresentation);
     }
-    if (!PyStatus_Exception(estado)) estado = PyConfig_Read(&config);
-    if (!PyStatus_Exception(estado)) {
-        NSString *app = [recursos stringByAppendingPathComponent:@"app"];
-        wchar_t *caminho = Py_DecodeLocale(app.fileSystemRepresentation, NULL);
-        estado = PyWideStringList_Insert(&config.module_search_paths, 0, caminho);
-        PyMem_RawFree(caminho);
-    }
     if (!PyStatus_Exception(estado)) estado = Py_InitializeFromConfig(&config);
     PyConfig_Clear(&config);
     if (PyStatus_Exception(estado)) {
         return [NSString stringWithFormat:@"O motor do Prometeu não iniciou (%s).",
                                           estado.err_msg ?: "sem detalhe"];
     }
+    // Só depois de iniciar: antes, o Python recalcula o sys.path e descarta o que foi posto nele.
+    NSString *app = [recursos stringByAppendingPathComponent:@"app"];
+    PyObject *caminho = PyUnicode_DecodeFSDefault(app.fileSystemRepresentation);
+    PyObject *caminhos = PySys_GetObject("path"); // emprestado
+    BOOL posto = caminho != NULL && caminhos != NULL && PyList_Insert(caminhos, 0, caminho) == 0;
+    Py_XDECREF(caminho);
+    if (!posto) PyErr_Clear();
     PyEval_SaveThread(); // solta a trava do Python para as threads do servidor
-    return nil;
+    return posto ? nil : @"O motor do Prometeu não foi encontrado no aplicativo.";
 }
 
 static NSString *executar(NSString *nome, NSString *argumento) {

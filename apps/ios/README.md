@@ -9,8 +9,8 @@ com o motor rodando dentro do iPhone. Precisa do iOS 17 ou mais novo.
 ## Usar
 
 Na primeira abertura, toque em **Escolher pasta** e aponte a pasta das suas notas Markdown: em *No
-Meu iPhone*, no iCloud Drive ou em outro serviço que apareça no aplicativo Arquivos. O Prometeu
-lembra dela. Para mudar, vá em **Configurações → Mudar de vault**.
+Meu iPhone*, no iCloud Drive ou em outro serviço que apareça no aplicativo Arquivos. Se o seletor
+abrir em *Recentes*, vá em **Explorar**, entre na pasta e toque em **Abrir**. O Prometeu lembra dela. Para mudar, vá em **Configurações → Mudar de vault**.
 
 - As notas ficam onde estão. O Prometeu grava só em `prometeu/` e `.prometeu/`, dentro da pasta.
 - O índice da busca fica no aplicativo, não na pasta. Se o iOS o apagar, ele é refeito.
