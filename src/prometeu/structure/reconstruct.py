@@ -6,6 +6,7 @@ from prometeu.cleaning.normalize import (
     body_font_size,
     pagination_origins,
     repeated_marginal_origins,
+    repeats_hyphen,
 )
 from prometeu.document.contracts import ReconstructionResult
 from prometeu.document.model import (
@@ -29,17 +30,24 @@ class ParagraphReconstructor:
         separate_line_ids: set[str] | None = None,
     ) -> tuple[Paragraph, ...]:
         groups: list[list[PhysicalLine]] = []
+        body: list[PhysicalLine] = []  # parágrafo aberto; margens não o fecham
         for line in lines:
             if not line.text.strip():
                 continue
-            previous = groups[-1][-1] if groups else None
+            if separate_line_ids and line.id in separate_line_ids:
+                groups.append([line])
+                continue
+            previous = body[-1] if body else None
             new_paragraph = previous is None or previous.page != line.page
             if previous is not None and previous.page == line.page:
                 height = max(previous.bbox.bottom - previous.bbox.top, 1.0)
                 new_paragraph = (
                     line.bbox.top - previous.bbox.bottom > height * 0.8
                     or line.bbox.top < previous.bbox.top
-                    or abs(line.bbox.x0 - previous.bbox.x0) > height * 0.8
+                    or (
+                        abs(line.bbox.x0 - previous.bbox.x0) > height * 0.8
+                        and not _follows_first_line_indent(body, line)
+                    )
                     or not _same_style(previous, line)
                 )
             elif previous is not None and page_heights:
@@ -49,19 +57,17 @@ class ParagraphReconstructor:
                     and previous.bbox.bottom >= page_heights[previous.page] * 0.8
                     and line.bbox.top <= page_heights[line.page] * 0.2
                     and previous.text.rstrip()[-1] not in ".!?…:;"
-                    and line.text.lstrip()[0].islower()
-                    and abs(line.bbox.x0 - previous.bbox.x0) <= 12
+                    and (line.text.lstrip()[0].islower() or repeats_hyphen(previous, line))
+                    and (
+                        abs(line.bbox.x0 - previous.bbox.x0) <= 12
+                        or _follows_first_line_indent(body, line)
+                    )
                     and _same_style(previous, line)
                 )
-            if (
-                previous is not None
-                and separate_line_ids
-                and (previous.id in separate_line_ids or line.id in separate_line_ids)
-            ):
-                new_paragraph = True
             if new_paragraph:
-                groups.append([])
-            groups[-1].append(line)
+                body = []
+                groups.append(body)
+            body.append(line)
         paragraphs = []
         for group in groups:
             runs: list[Inline] = []
@@ -89,6 +95,19 @@ class ParagraphReconstructor:
                 )
             )
         return tuple(paragraphs)
+
+
+def _follows_first_line_indent(group: list[PhysicalLine], line: PhysicalLine) -> bool:
+    """A linha volta à margem depois da primeira linha, recuada, do mesmo parágrafo.
+
+    A primeira linha precisa chegar perto da margem direita: título centralizado,
+    assinatura e verso curto continuam separados do texto que vem depois.
+    """
+    if len(group) != 1:
+        return False
+    first = group[0].bbox
+    height = max(first.bottom - first.top, 1.0)
+    return 0 < first.x0 - line.bbox.x0 <= height * 4 and first.x1 >= line.bbox.x1 - height * 3
 
 
 def _same_style(previous: PhysicalLine, line: PhysicalLine) -> bool:

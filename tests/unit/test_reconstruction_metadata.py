@@ -24,8 +24,8 @@ from prometeu.document.model import (
 from prometeu.structure.reconstruct import reconstruct
 
 
-def line(page, index, text, top, size=12, bold=False):
-    box = BoundingBox(72, top, 500, top + size)
+def line(page, index, text, top, size=12, bold=False, left=72, right=500):
+    box = BoundingBox(left, top, right, top + size)
     name = f"p{page}-l{index}"
     return PhysicalLine(
         name,
@@ -260,6 +260,155 @@ def test_dehyphenation_requires_a_corroborated_physical_line_break():
     assert result.dehyphenations == 1
 
 
+def texts(original):
+    semantic = reconstruct(original, Metadata("Título", "urn:test")).document
+    document = normalize(semantic, original).document
+    return [block.text for chapter in document.chapters for block in chapter.blocks]
+
+
+def test_first_line_indent_does_not_split_the_paragraph():
+    original = physical(
+        (
+            line(1, 1, "A maré subiu antes do", 100, left=92),
+            line(1, 2, "previsto e cobriu o cais", 115),
+            line(1, 3, "inteiro.", 130, right=120),
+            line(1, 4, "Os barcos ficaram soltos", 145, left=92),
+            line(1, 5, "até a manhã.", 160, right=150),
+        ),
+    )
+
+    assert texts(original) == [
+        "A maré subiu antes do previsto e cobriu o cais inteiro.",
+        "Os barcos ficaram soltos até a manhã.",
+    ]
+
+
+@pytest.mark.parametrize(
+    "left,right",
+    [
+        (250, 320),  # linha curta centralizada
+        (92, 300),  # recuada, mas termina longe da margem direita
+        (300, 500),  # assinatura à direita: recuo grande demais para primeira linha
+    ],
+)
+def test_short_or_far_indented_line_stays_apart_from_the_text_below(left, right):
+    original = physical(
+        (
+            line(1, 1, "Linha avulsa", 100, left=left, right=right),
+            line(1, 2, "Texto na margem esquerda.", 115),
+        ),
+    )
+
+    assert texts(original) == ["Linha avulsa", "Texto na margem esquerda."]
+
+
+def test_first_line_indent_and_repeated_margins_across_pages():
+    original = physical(
+        (
+            line(1, 1, "O farol acendeu e a", 760, left=92),
+            line(1, 2, "Diário do porto", 800),
+        ),
+        (
+            line(2, 1, "tripulação desembarcou.", 100),
+            line(2, 2, "Diário do porto", 800),
+        ),
+    )
+
+    assert texts(original) == ["O farol acendeu e a tripulação desembarcou."]
+
+
+def test_repeated_hyphen_belongs_to_the_word_and_is_kept_once():
+    original = physical(
+        (line(1, 1, "Trouxe o guarda-", 100), line(1, 2, "-chuva azul.", 115)),
+    )
+
+    assert texts(original) == ["Trouxe o guarda-chuva azul."]
+
+
+def test_repeating_hyphens_makes_other_breaks_on_a_corroborated_page_plain():
+    original = physical(
+        (
+            line(1, 1, "Trouxe o guarda-", 100),
+            line(1, 2, "-chuva e o porta-", 115),
+            line(1, 3, "-malas para a emba-", 130),
+            line(1, 4, "lagem do arma-", 145),
+            line(1, 5, "zém.", 160),
+            line(1, 6, "O armazém fechou.", 200),
+        ),
+    )
+
+    assert texts(original) == [
+        "Trouxe o guarda-chuva e o porta-malas para a embalagem do armazém.",
+        "O armazém fechou.",
+    ]
+
+
+def test_uncorroborated_page_keeps_its_hyphens_even_if_the_document_repeats_them():
+    # Duas colunas intercaladas: a linha seguinte não continua a palavra cortada.
+    original = physical(
+        (
+            line(1, 1, "Trouxe o guarda-", 100),
+            line(1, 2, "-chuva e o porta-", 115),
+            line(1, 3, "-malas.", 130),
+        ),
+        (
+            line(2, 1, "a coluna da esquerda e a emba-", 300),
+            line(2, 2, "da outra coluna, que fala do arma-", 315),
+            line(2, 3, "por fim.", 330),
+        ),
+    )
+
+    assert texts(original)[1:] == [
+        "a coluna da esquerda e a emba- da outra coluna, que fala do arma- por fim."
+    ]
+
+
+def test_single_repeated_hyphen_is_not_enough_to_join_unknown_words():
+    original = physical(
+        (
+            line(1, 1, "Trouxe o guarda-", 100),
+            line(1, 2, "-chuva para a emba-", 115),
+            line(1, 3, "lagem do arma-", 130),
+            line(1, 4, "zém.", 145),
+            line(1, 5, "O armazém fechou.", 200),
+        ),
+    )
+
+    assert texts(original)[0] == "Trouxe o guarda-chuva para a emba- lagem do armazém."
+
+
+@pytest.mark.parametrize(
+    "evidence,expected",
+    [
+        ("Embalagem, embalagem e emba-lagem.", "Outra embalagem."),
+        ("Embalagem e emba-lagem.", "Outra emba- lagem."),
+    ],
+)
+def test_joined_word_must_outnumber_the_hyphenated_form(evidence, expected):
+    original = physical(
+        (
+            line(1, 1, evidence, 100),
+            line(1, 2, "Outra emba-", 140),
+            line(1, 3, "lagem.", 155),
+        ),
+    )
+
+    assert texts(original) == [evidence, expected]
+
+
+def test_repeated_header_between_the_halves_does_not_hide_the_hyphen_break():
+    original = physical(
+        (
+            line(1, 1, "Cabeçalho", 20),
+            line(1, 2, "Embalagem nova.", 100),
+            line(1, 3, "Outra emba-", 760),
+        ),
+        (line(2, 1, "Cabeçalho", 20), line(2, 2, "lagem aberta.", 100)),
+    )
+
+    assert texts(original) == ["Embalagem nova.", "Outra embalagem aberta."]
+
+
 def test_normalization_removes_only_simple_pagination_at_page_margins():
     original = physical(
         (
@@ -419,7 +568,7 @@ def test_title_matching_a_repeated_footer_remains_a_heading():
     assert result.removed_lines == 2
 
 
-def test_repeated_header_does_not_merge_with_body_across_pages():
+def test_repeated_header_neither_merges_with_body_nor_splits_the_sentence():
     original = physical(
         (line(1, 1, "texto continua", 770),),
         (line(2, 1, "cabeçalho", 20), line(2, 2, "corpo dois.", 100)),
@@ -429,8 +578,7 @@ def test_repeated_header_does_not_merge_with_body_across_pages():
     result = normalize(reconstruct(original, Metadata("Título", "urn:test")).document, original)
 
     assert [block.text for chapter in result.document.chapters for block in chapter.blocks] == [
-        "texto continua",
-        "corpo dois.",
+        "texto continua corpo dois.",
         "corpo três.",
     ]
     assert result.removed_lines == 2
