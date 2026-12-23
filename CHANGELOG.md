@@ -2,7 +2,9 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
-## [Não lançado]
+## [0.3.5] — 2026-12-23 — Notas de texto e canvas, Árvore, zoom e leitura melhor de PDF e EPUB
+
+As correções de PDF e EPUB valem para o que for lido a partir desta versão. Uma nota já criada só muda quando você lê o arquivo de novo.
 
 ### Adicionado
 - **Lápis embaixo do busto**, no Universo: cria uma nota de texto ou um canvas. As duas ficam em `prometeu/notas/`, em arquivos Markdown comuns, e salvam sozinhas.
@@ -13,7 +15,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - **Árvore**, terceira vista do cosmos: o vault é o caule, cada pasta é um galho, cada subpasta um galho menor e cada nota uma folha. Leis, tags e afins que não têm nota no vault ficam como folhas no chão.
 - Zoom com os botões **+** e **−** no universo, no cérebro e na árvore; também com a roda do mouse, com as teclas `+`, `-` e `0`, e arrastando o fundo para mover. No universo, pontos pequenos continuam nítidos ao aproximar.
 - **Mudar de vault** em Configurações, no aplicativo do Windows: escolhe outra pasta e reabre nela, sem reinstalar nem editar arquivo. No navegador, a tela mostra o comando equivalente.
-- **Aplicativo para iPhone** (`apps/ios`), primeira versão em teste: pede a pasta das notas na primeira abertura, pelo seletor do iOS, e traz o Universo, a busca, o leitor e o editor, com o motor rodando no próprio aparelho. O índice fica no aplicativo, fora da pasta das notas. Não lê documentos nem conecta IA. O workflow `app-ios` gera o `.ipa` e o testa num simulador de iPhone 16e.
+- **Aplicativo para iPhone** (`apps/ios`), primeira versão em teste: pede a pasta das notas na primeira abertura, pelo seletor do iOS, e traz o Universo, a busca, o leitor e o editor, com o motor rodando no próprio aparelho. O índice fica no aplicativo, fora da pasta das notas. Não lê documentos nem conecta IA. O workflow `app-ios` gera o `.ipa` e o testa num simulador de iPhone 16e. Ainda não foi conferido num iPhone e não faz parte dos arquivos desta release.
 - Zoom com dois dedos no universo, no cérebro, na árvore e no canvas, em telas de toque.
 - **Portfólio** no fim das Configurações: abre <https://resende-g.github.io/> no navegador.
 - PDF: `convert` e `ingest` avisam quando há sinais de notas (`PDF_NOTES_NOT_LINKED`) ou de texto em colunas (`PDF_COLUMNS_NOT_SEPARATED`) e dizem em que páginas. O texto continua saindo como antes: notas sem ligação e colunas que podem se misturar.

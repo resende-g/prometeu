@@ -167,6 +167,10 @@
   position: absolute;
   top: 4.1rem;
   left: 1.25rem;
+  /* Embaixo da lista da busca, que no celular desce até aqui; só o menu aberto fica por cima. */
+  z-index: 1;
+}
+.criar:has([aria-expanded="true"]) {
   z-index: 4;
 }
 .criar__botao {
