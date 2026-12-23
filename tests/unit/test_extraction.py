@@ -1,4 +1,5 @@
 import os
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
@@ -71,6 +72,38 @@ def test_inspection_enforces_limits(limits: ConversionLimits, code: str) -> None
         PdfPlumberExtractor().inspect(path, limits)
 
     assert caught.value.code == code
+
+
+def test_page_limit_is_checked_before_any_page_is_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path = write_pdf(tmp_path / "longo.pdf", [[TextLine("Texto.", 72, 700)]] * 3)
+    limits = asdict(ConversionLimits(max_pages=2))
+
+    def unexpected(*_: object) -> None:
+        raise AssertionError("Página lida antes de conferir o limite.")
+
+    monkeypatch.setattr(pdfplumber_adapter, "_iter_pages", unexpected)
+    with path.open("rb") as stream, pytest.raises(pdfplumber_adapter._WorkerFailure) as caught:
+        pdfplumber_adapter._worker_inspect(stream.fileno(), limits)
+
+    assert caught.value.code == "PDF_TOO_MANY_PAGES"
+    assert "2 páginas" in str(caught.value)
+
+
+def test_page_limit_counts_the_pages_and_not_the_declared_total(tmp_path: Path) -> None:
+    path = write_pdf(tmp_path / "total.pdf", [[TextLine("Texto.", 72, 700)]] * 3)
+    original = path.read_bytes()
+    assert original.count(b"/Count 3") == 1
+    limits = ConversionLimits(max_pages=3, timeout_seconds=10)
+
+    path.write_bytes(original.replace(b"/Count 3", b"/Count 9"))
+    assert PdfPlumberExtractor().inspect(path, limits).page_count == 3
+
+    path.write_bytes(original.replace(b"/Count 3", b"/Count 1"))
+    with pytest.raises(InputError) as caught:
+        PdfPlumberExtractor().inspect(path, replace(limits, max_pages=2))
+    assert caught.value.code == "PDF_TOO_MANY_PAGES"
 
 
 def test_extraction_rechecks_character_limit() -> None:

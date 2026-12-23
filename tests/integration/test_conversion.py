@@ -509,3 +509,28 @@ def test_real_pipeline_warns_about_notes_and_columns_it_cannot_keep(tmp_path: Pa
         for item in result.diagnostics
         if item.severity is Severity.WARNING and item.code.startswith("PDF_")
     ] == [("PDF_NOTES_NOT_LINKED", "1."), ("PDF_COLUMNS_NOT_SEPARATED", "2.")]
+
+
+def test_real_pipeline_warns_about_tables_and_a_doubtful_language(tmp_path: Path) -> None:
+    sentence = "O vento chegou de noite e os pescadores não saíram para o mar com a barca."
+    prose = tuple(TextLine(sentence, 72, 740 - index * 16) for index in range(20))
+    table = tuple(
+        TextLine(text, x, 740 - index * 16)
+        for index in range(5)
+        for text, x in (("Barca", 72), ("12", 220), ("30", 340))
+    )
+    source = write_pdf(tmp_path / "avisos.pdf", (prose, table), language="en-GB")
+
+    result = ConversionPipeline().run(ConversionRequest(source, tmp_path / "avisos.epub"))
+
+    assert result.success
+    assert {
+        item.code: item.message
+        for item in result.diagnostics
+        if item.severity is Severity.WARNING and item.code.startswith("PDF_")
+    } == {
+        "PDF_LANGUAGE_MISMATCH": "O PDF declara inglês, mas o texto parece estar em português. "
+        "O idioma declarado foi mantido; no convert, --language informa outro.",
+        "PDF_TABLES_FLATTENED": "Há sinais de tabelas: as células saem em sequência, como texto "
+        "corrido. Páginas do PDF com sinais: 2.",
+    }

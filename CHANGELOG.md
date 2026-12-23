@@ -2,6 +2,14 @@
 
 Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da tag `v0.1.0` e das versões do `pyproject.toml`. Este arquivo não substitui o histórico Git; as evidências de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md).
 
+## [Não lançado]
+
+### Adicionado
+- PDF: `convert` e `ingest` avisam também quando há sinais de tabelas (`PDF_TABLES_FLATTENED`), que saem como texto corrido, e quando o idioma declarado no arquivo não parece ser o do texto (`PDF_LANGUAGE_MISMATCH`). O idioma declarado é mantido; no `convert`, `--language` informa outro.
+
+### Alterado
+- PDF: o limite de páginas é conferido antes da leitura. Um livro acima do limite é recusado logo no começo, e a mensagem diz qual é o limite.
+
 ## [0.3.5] — 2026-12-23 — Notas de texto e canvas, Árvore, zoom e leitura melhor de PDF e EPUB
 
 As correções de PDF e EPUB valem para o que for lido a partir desta versão. Uma nota já criada só muda quando você lê o arquivo de novo.
