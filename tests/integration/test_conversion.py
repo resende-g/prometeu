@@ -479,3 +479,33 @@ def test_invalid_xml_character_is_preserved_physically_and_rejected_before_expor
     assert "XML_CHARACTER" in {diagnostic.code for diagnostic in result.diagnostics}
     assert source.read_bytes() == input_before
     assert not output.exists()
+
+
+def test_real_pipeline_warns_about_notes_and_columns_it_cannot_keep(tmp_path: Path) -> None:
+    left, right = "o vento virou a barca na entrada", "do porto e ninguem viu o farol"
+    notes = tuple(
+        item
+        for index, mark in enumerate("123")
+        for item in (
+            TextLine("A barca entrou", 72, 740 - index * 40),
+            TextLine(mark, 154, 744 - index * 40, 7),
+        )
+    )
+    columns = tuple(
+        item
+        for index in range(10)
+        for item in (
+            TextLine(left, 60, 740 - index * 16),
+            TextLine(right, 300, 740 - index * 16),
+        )
+    )
+    source = write_pdf(tmp_path / "avisos.pdf", (notes, columns))
+
+    result = ConversionPipeline().run(ConversionRequest(source, tmp_path / "avisos.epub"))
+
+    assert result.success
+    assert [
+        (item.code, item.message.rsplit(": ", 1)[-1])
+        for item in result.diagnostics
+        if item.severity is Severity.WARNING and item.code.startswith("PDF_")
+    ] == [("PDF_NOTES_NOT_LINKED", "1."), ("PDF_COLUMNS_NOT_SEPARATED", "2.")]

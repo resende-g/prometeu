@@ -74,6 +74,9 @@ NEW_WARNING_CODES: frozenset[str] = frozenset(
         "LINK_DROPPED",
         "IMAGE_UNSUPPORTED",
         "VAULT_BACKUP_SAVED",
+        # PDF: conteúdo que a reconstrução não preserva (structure/signals.py)
+        "PDF_NOTES_NOT_LINKED",
+        "PDF_COLUMNS_NOT_SEPARATED",
         # parser de nota do grafo (gate G, G2): o `LeitorNota` os levanta como `ExtractionError`
         # quando a nota inteira fica de fora, e os devolve como `Diagnostic` quando só parte.
         "INDEX_LIMIT",

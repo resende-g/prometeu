@@ -20,6 +20,7 @@ from prometeu.document.model import (
     SemanticDocument,
     SourceReference,
 )
+from prometeu.structure.signals import layout_warnings
 
 
 class ParagraphReconstructor:
@@ -198,5 +199,6 @@ def reconstruct(physical: PhysicalDocument, metadata: Metadata) -> Reconstructio
             physical.id,
             metadata,
             tuple(chapters),
-        )
+        ),
+        layout_warnings(physical),
     )

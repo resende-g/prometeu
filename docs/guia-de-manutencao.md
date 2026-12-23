@@ -28,9 +28,11 @@ conversão. Há duas portas de entrada:
   (Rust), que chama o mesmo núcleo Python.
 
 O que ele **não** faz, de propósito, nesta versão: OCR, PDFs digitalizados,
-multicoluna, imagens/capa, notas de rodapé, IA. Um PDF fora desse perfil é
-**recusado com código de erro**, nunca convertido pela metade. Essa é a filosofia
-central: *conservador* — é melhor recusar do que perder conteúdo em silêncio.
+multicoluna, imagens/capa, notas de rodapé, IA. Um PDF digitalizado ou com página
+só de imagem é **recusado com código de erro**. Notas e colunas não impedem a conversão:
+o texto sai, com o aviso `PDF_NOTES_NOT_LINKED` ou `PDF_COLUMNS_NOT_SEPARATED`. Essa
+é a filosofia central: *conservador* — é melhor recusar ou avisar do que perder
+conteúdo em silêncio.
 
 ## 2. Mapa do repositório
 
@@ -58,6 +60,7 @@ prometeu/
 │   │   ├── pdfplumber_adapter.py supervisor + worker isolado que lê o PDF
 │   │   └── _worker.py            ponto de entrada do subprocesso
 │   ├── structure/reconstruct.py  físico → semântico (parágrafos, headings, capítulos)
+│   ├── structure/signals.py      avisos do que se perde no PDF (notas, colunas)
 │   ├── cleaning/normalize.py     limpeza (margens, paginação, hífen, espaços, NFC)
 │   ├── epub/builder.py           semântico → arquivo EPUB 3
 │   └── validation/internal.py    reabre o EPUB e confere o perfil gerado
@@ -208,6 +211,8 @@ números abaixo estão no código; mude um de cada vez e sempre com teste.
 | Negrito / itálico | nome da fonte contém `bold`, `black`, `heavy`, `semibold` / `italic`, `oblique` | `_style` |
 | Novo parágrafo (mesma página) | espaço vertical > 0,8 × altura da linha, recuo diferente > 0,8 × altura, linha acima da anterior ou mudança de estilo. Exceção: a volta à margem depois da primeira linha recuada (recuo ≤ 4 × altura e primeira linha perto da margem direita) não quebra o parágrafo | `ParagraphReconstructor.reconstruct` |
 | Parágrafo continua na página seguinte | anterior termina nos 20% finais, próxima começa nos 20% iniciais, sem pontuação final, começa com minúscula ou com o hífen repetido, mesmo recuo (≤ 12 pt) ou volta da primeira linha recuada, e mesmo estilo; margens repetidas e paginação entre as duas não contam | idem |
+| Aviso de notas | três ou mais números elevados (≤ 0,8 × o corpo anterior, base ≥ 0,15 × acima; arábicos, romanos ou sobrescritos Unicode) em sequência a partir de 1, podendo recomeçar (os romanos minúsculos precisam chegar a iii); ou números colados em ao menos cinco palavras diferentes, também em sequência a partir de 1 | `layout_warnings` |
+| Aviso de colunas | faixa vertical vazia (≥ metade do corpo) na metade central da página, em oito ou mais linhas seguidas com letras dos dois lados. Tabela com texto dos dois lados também pode avisar | `_has_columns` |
 | Tamanho do corpo | `median_low` dos tamanhos de spans não negritos | `body_font_size` |
 | Heading | parágrafo de uma linha, todo em negrito, fonte > 1,05 × corpo; tamanhos distintos viram níveis; o maior só é H1 se > 1,3 × corpo | `_heading_levels` |
 | Margem | cabeçalho: base da linha nos 10% superiores; rodapé: topo nos 10% inferiores | `_margin` |
@@ -314,7 +319,8 @@ Códigos novos da ingestão (`NEW_ERROR_CODES` e `NEW_WARNING_CODES` em
   `INPUT_EXTENSION_MISMATCH`, `LINK_DROPPED`, `IMAGE_UNSUPPORTED`,
   `VAULT_BACKUP_SAVED`, `INDEX_LIMIT`, `INDEX_NOTE_SKIPPED`, `INDEX_FILE_CHANGED`,
   `INDEX_ID_DUPLICATE`, `LINK_TARGET_AMBIGUOUS`, `INDEX_ENTITY_NOTE_EDITED`,
-  `INDEX_ENTITY_ORPHAN`, `SUBJECT_RULES_INVALID`.
+  `INDEX_ENTITY_ORPHAN`, `SUBJECT_RULES_INVALID`, `PDF_NOTES_NOT_LINKED`,
+  `PDF_COLUMNS_NOT_SEPARATED`.
 
 Assuntos (`application/assuntos.py`, gate J): a ingestão põe a nota nova em
 `prometeu/documentos/<assunto>/` quando as normas citadas e as palavras-chave de uma área

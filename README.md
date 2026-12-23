@@ -314,7 +314,7 @@ prometeu convert entrada.pdf -o saida.epub --title "Título" --language pt-BR
 
 Saída existente é recusada por padrão. `--force` permite substituí-la depois da validação; entrada, seus hardlinks e destinos symlink são rejeitados. Em diretórios com escritores concorrentes, prefira saída distinta: `--force` não oferece comparação e troca atômica contra mudanças após a última verificação.
 
-OCR, notas de rodapé, layouts multicoluna e imagens ficam fora do `convert`. O MVP foi verificado com dados sintéticos em macOS e Linux, Python 3.11–3.13, EPUBCheck 5.3.0 e Kindle Previewer 4.0.0; as heurísticas são conservadoras e a validação interna aceita somente o perfil produzido pelo builder. EPUBCheck e Kindle continuam sendo verificações externas distintas. Evidências em [docs/execution-status.md](docs/execution-status.md) e [docs/gates.md](docs/gates.md).
+OCR, notas de rodapé, layouts multicoluna e imagens ficam fora do `convert`. Quando há sinais de notas ou de colunas no PDF, `convert` e `ingest` avisam e dizem em que páginas. O MVP foi verificado com dados sintéticos em macOS e Linux, Python 3.11–3.13, EPUBCheck 5.3.0 e Kindle Previewer 4.0.0; as heurísticas são conservadoras e a validação interna aceita somente o perfil produzido pelo builder. EPUBCheck e Kindle continuam sendo verificações externas distintas. Evidências em [docs/execution-status.md](docs/execution-status.md) e [docs/gates.md](docs/gates.md).
 
 ### Desenvolvimento
 
