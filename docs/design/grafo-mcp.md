@@ -262,6 +262,8 @@ seção do usuário), mas ela não é exibida nem contada como documento: ver
 - **O texto do documento nunca é alterado pela indexação.** As ligações ficam
   nas notas de entidade, não dentro do texto.
 - Notas de rodapé usam `[^1]`.
+- Quebra de linha do documento (verso, endereço) sai como `<br>`: o bloco continua em
+  uma linha só, com uma âncora só. Vale para o `<br>` do EPUB; em título, vira espaço.
 - Tabela com célula mesclada vira HTML, com o aviso `TABLE_AS_HTML`.
 - Imagens de EPUB e DOCX são extraídas para `anexos/<doc>/` (com limite de
   tamanho e quantidade) e embutidas com `![[...]]`. `<doc>` é o **nome do

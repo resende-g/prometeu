@@ -10,7 +10,8 @@ e não imita a sentinela da seção do usuário. As garantias, em ordem de forç
    U+FFFD e caractere de formatação (categoria ``Cf``: bidi como U+202E, U+200B, U+FEFF,
    hífen opcional U+00AD, marcas de tag) é **removido**, não trocado: remover não deixa
    resíduo no meio de palavras (hífen opcional de PDF) e não cria U+FFFD. Cada bloco vira,
-   portanto, **uma única linha**;
+   portanto, **uma única linha**. A quebra de linha do documento é um ``Inline`` com
+   exatamente ``LINE_BREAK`` e sai como ``<br>``, ainda na mesma linha da nota;
 2. o texto é escrito com ``escape_text`` (``\\`` antes da pontuação que tem significado,
    e de ``:`` em ``://``, ``.`` em ``www.`` e ``@`` para nada virar autolink), o que
    desfaz-se por inteiro com a regra de escape do CommonMark;
@@ -40,6 +41,7 @@ from prometeu.document.ingest import (
     is_safe_attachment_name,
 )
 from prometeu.document.model import (
+    LINE_BREAK,
     Block,
     Chapter,
     Heading,
@@ -190,12 +192,19 @@ class _Piece:
     link: Link | None = None
     label: int | None = None  # rótulo de nota de rodapé; então `text` é vazio
 
+    @property
+    def is_break(self) -> bool:
+        return self.text == LINE_BREAK
+
 
 def _pieces(runs: Iterable[Inline], labels: Mapping[str, int]) -> list[_Piece]:
     merged: list[_Piece] = []
     for run in runs:
         if run.note is not None:
             merged.append(_Piece("", label=labels[run.note.note_id]))
+            continue
+        if run.text == LINE_BREAK:
+            merged.append(_Piece(LINE_BREAK))
             continue
         text = normalize_text(run.text)
         if not text:
@@ -204,6 +213,7 @@ def _pieces(runs: Iterable[Inline], labels: Mapping[str, int]) -> list[_Piece]:
         if (
             last is not None
             and last.label is None
+            and not last.is_break
             and (last.bold, last.italic, last.link) == (run.bold, run.italic, run.link)
         ):
             merged[-1] = replace(last, text=last.text + text)
@@ -214,19 +224,28 @@ def _pieces(runs: Iterable[Inline], labels: Mapping[str, int]) -> list[_Piece]:
         if piece.label is not None:
             pieces.append(piece)
             continue
+        if piece.is_break:
+            _trim_end(pieces, " ")
+            if pieces:
+                pieces.append(piece)
+            continue
         text = _SPACES.sub(" ", piece.text)
         previous = pieces[-1] if pieces else None
-        if previous is None or (previous.label is None and previous.text.endswith(" ")):
+        if previous is None or (previous.label is None and previous.text[-1] in f" {LINE_BREAK}"):
             text = text.lstrip(" ")
         if text:
             pieces.append(replace(piece, text=text))
+    _trim_end(pieces, f" {LINE_BREAK}")
+    return pieces
+
+
+def _trim_end(pieces: list[_Piece], chars: str) -> None:
     while pieces and pieces[-1].label is None:
-        trimmed = pieces[-1].text.rstrip(" ")
+        trimmed = pieces[-1].text.rstrip(chars)
         if trimmed:
             pieces[-1] = replace(pieces[-1], text=trimmed)
             break
         pieces.pop()
-    return pieces
 
 
 def _split_edges(text: str) -> tuple[str, str, str]:
@@ -267,6 +286,10 @@ def _markdown_inline(
             out.append(f"[^{piece.label}]")
             starred = False
             continue
+        if piece.is_break:
+            out.append("<br>")
+            starred = False
+            continue
         lead, core, trail = _split_edges(piece.text)
         if not core:
             out.append(piece.text)
@@ -302,6 +325,9 @@ def _html_inline(runs: Iterable[Inline], labels: Mapping[str, int]) -> str:
     for piece in _pieces(runs, labels):
         if piece.label is not None:
             out.append(f"<sup>{piece.label}</sup>")
+            continue
+        if piece.is_break:
+            out.append("<br>")
             continue
         text = _html_text(piece.text)
         if piece.link is not None:

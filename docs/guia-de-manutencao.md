@@ -224,6 +224,16 @@ números abaixo estão no código; mude um de cada vez e sempre com teste.
 Cada `ponytail:` no código marca uma simplificação consciente com limite conhecido
 e o caminho de evolução (`grep -rn "ponytail:" src apps`).
 
+### Leitura de EPUB
+
+`conversion/epub_reader.py` lê a marcação e aplica três regras próprias:
+
+| Decisão | Regra | Onde |
+|---|---|---|
+| Fração mista | `<sup>` numérico colado a um número e seguido de `/` ou `⁄` e de outro número: entra um espaço não separável antes do numerador ("3 1/2", não "31/2") | `_separate_fractions` |
+| Quebra de linha | `<br>` vira um `Inline` só com `LINE_BREAK` e sai na nota como `<br>`, sem abrir outro bloco. Em título vira espaço | `_break_line` |
+| Link de volta sem marca | link, dentro da nota, para o bloco que a chama, e cujo texto só repete o da chamada ou é um símbolo. Depende de a chamada estar marcada como `noteref`; com outro texto, é conteúdo | `_is_backlink` |
+
 ## 7. Regras que não se quebram
 
 Estas garantias são o motivo de o código parecer "cuidadoso demais" em alguns
