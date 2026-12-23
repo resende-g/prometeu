@@ -62,7 +62,7 @@ def test_raised_numbers_in_sequence_are_reported_with_their_pages():
     assert warning.code == "PDF_NOTES_NOT_LINKED"
     assert warning.severity is Severity.WARNING
     assert warning.count == 2
-    assert warning.message.endswith("Páginas do PDF: 1, 3.")
+    assert warning.message.endswith("Páginas do PDF com sinais: 1, 3.")
     assert "farol" not in warning.message
 
 
@@ -125,7 +125,7 @@ def test_columns_are_reported_with_page_ranges():
     (warning,) = layout_warnings(PhysicalDocument("digest", tuple(pages)))
 
     assert (warning.code, warning.count) == ("PDF_COLUMNS_NOT_SEPARATED", 4)
-    assert warning.message.endswith("Páginas do PDF: 2–4, 6.")
+    assert warning.message.endswith("Páginas do PDF com sinais: 2–4, 6.")
 
 
 def test_page_list_is_cut_but_the_count_is_complete():
@@ -134,7 +134,7 @@ def test_page_list_is_cut_but_the_count_is_complete():
     (warning,) = layout_warnings(PhysicalDocument("digest", tuple(pages)))
 
     assert warning.count == 8
-    assert warning.message.endswith("Páginas do PDF: 1, 3, 5, 7, 9….")
+    assert warning.message.endswith("Páginas do PDF com sinais: 1, 3, 5, 7, 9….")
 
 
 def chars(text, x, bottom, size=10.0, width=5.0):

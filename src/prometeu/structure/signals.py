@@ -118,7 +118,7 @@ def layout_warnings(physical: PhysicalDocument) -> tuple[Diagnostic, ...]:
             Diagnostic(
                 "PDF_NOTES_NOT_LINKED",
                 "Há sinais de notas de rodapé ou de fim: o número e o texto delas ficam no "
-                f"meio do texto, sem ligação. Páginas do PDF: {_listed(notes)}.",
+                f"meio do texto, sem ligação. Páginas do PDF com sinais: {_listed(notes)}.",
                 count=len(notes),
             )
         )
@@ -127,7 +127,7 @@ def layout_warnings(physical: PhysicalDocument) -> tuple[Diagnostic, ...]:
             Diagnostic(
                 "PDF_COLUMNS_NOT_SEPARATED",
                 "Há sinais de texto em colunas: as linhas de colunas vizinhas podem sair "
-                f"misturadas. Páginas do PDF: {_listed(columns)}.",
+                f"misturadas. Páginas do PDF com sinais: {_listed(columns)}.",
                 count=len(columns),
             )
         )
