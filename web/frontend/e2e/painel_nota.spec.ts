@@ -112,6 +112,25 @@ test("em nenhuma largura o lápis e o zoom ficam embaixo de outra coisa", async 
   expect(cobertas).toEqual([]);
 });
 
+test("no celular, o lápis não cobre o que a busca acha, e o menu dele abre por cima", async ({ page }) => {
+  await abrirPainel(page);
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await page.setViewportSize({ width: 390, height: 700 });
+  const lapis = page.getByRole("button", { name: "Criar nota" });
+  const noMeio = () =>
+    lapis.evaluate((b) => {
+      const c = b.getBoundingClientRect();
+      return b.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2));
+    });
+  expect(await noMeio()).toBe(true);
+  await page.getByRole("searchbox").fill("9.999");
+  await expect(page.getByRole("list", { name: "Notas encontradas" })).toBeVisible();
+  expect(await noMeio()).toBe(false);
+  await page.getByRole("searchbox").fill("");
+  await lapis.click();
+  await page.getByRole("menuitem", { name: /Canvas/ }).click({ trial: true });
+});
+
 test("em nenhuma largura a dock encosta no painel da nota", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 768 });
   await abrirPainel(page);
