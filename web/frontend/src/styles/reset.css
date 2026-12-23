@@ -23,6 +23,20 @@ body {
   outline-offset: 2px;
 }
 
+/* No toque: campo com letra menor que 16 px faz o iPhone dar zoom na página ao focar, e o realce
+   cinza do toque não combina com botões que já respondem. */
+@media (pointer: coarse) {
+  /* O título da nota já é maior, e o texto do canvas acompanha o zoom do desenho. */
+  input:not([type="checkbox"], [type="radio"], [type="range"], .ed-titulo),
+  textarea:not(.cv-campo),
+  select {
+    font-size: 16px !important;
+  }
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

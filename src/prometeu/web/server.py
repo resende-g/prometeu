@@ -9,6 +9,7 @@ partir de ``web/static/``: nenhum arquivo é escolhido pelo caminho da URL.
 import json
 import select
 import socket
+import sys
 import threading
 import time
 import webbrowser
@@ -60,6 +61,8 @@ _ROTA_ATUALIZAR = "/api/atualizacoes/instalar"
 _ROTA_ENTRADA = "/api/entrada-automatica"
 _ROTA_EDITOR = "/api/editor"
 _ROTA_TROCAR_VAULT = "/api/vault/trocar"
+# Dependem de processo separado, de outro programa no aparelho ou de trocar o próprio aplicativo.
+_FORA_DO_CELULAR = (_ROTA_UPLOAD, _ROTA_INTEGRACOES, "/api/atualizacoes", _ROTA_ENTRADA + "/")
 _ACOES_ENTRADA = {
     _ROTA_ENTRADA + "/ligar": EntradaAutomatica.ligar,
     _ROTA_ENTRADA + "/desligar": EntradaAutomatica.desligar,
@@ -211,7 +214,9 @@ class _Leitor:
 class _Http(ThreadingHTTPServer):
     daemon_threads = True
     block_on_close = False
-    allow_reuse_address = False  # no Windows, reutilizar deixaria outro processo ocupar a porta
+    # No Windows, reutilizar deixaria outro processo ocupar a porta. No POSIX só dispensa a espera
+    # do TIME_WAIT, e é o que deixa ``retomar`` voltar à mesma porta.
+    allow_reuse_address = sys.platform != "win32"
     request_queue_size = 32
 
     def __init__(self, web: "ServidorWeb") -> None:
@@ -369,11 +374,20 @@ class _Tratador(BaseHTTPRequestHandler):
 
     def _rotear_api(self, caminho: str, query: str) -> None:
         web = self.server.web
+        if web.movel and caminho.startswith(_FORA_DO_CELULAR):
+            raise ErroWeb(
+                409, "MOBILE_NOT_SUPPORTED", "O aplicativo do celular ainda não faz isto."
+            )
         if caminho == "/api/config":
             if self.command not in ("GET", "HEAD"):
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
             corpo = json.dumps(
-                config(web.vault, watch=web.watch, pode_trocar=web.trocar_vault is not None),
+                config(
+                    web.vault,
+                    watch=web.watch,
+                    pode_trocar=web.trocar_vault is not None,
+                    movel=web.movel,
+                ),
                 ensure_ascii=False,
                 separators=(",", ":"),
             ).encode("utf-8")
@@ -546,6 +560,7 @@ class ServidorWeb:
         atualizador: Atualizador | None = None,
         intervalo_entrada_s: float = INTERVALO_S,
         trocar_vault: Callable[[], bool] | None = None,
+        movel: bool = False,
     ) -> None:
         self.estaticos = _montar_estaticos(_PASTA_ESTATICA)
         if not vault.is_dir():
@@ -561,6 +576,7 @@ class ServidorWeb:
         self.upload = ServicoUpload(vault, ingestor=ingestor)
         self.atualizador = atualizador
         self.trocar_vault = trocar_vault
+        self.movel = movel
         self.entrada = EntradaAutomatica(
             vault, self.upload.ingestoes, ingestor=ingestor, intervalo_s=intervalo_entrada_s
         )
@@ -578,7 +594,37 @@ class ServidorWeb:
             target=self._http.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True
         )
         self._thread.start()
-        self.entrada.iniciar()
+        if not self.movel:
+            self.entrada.iniciar()
+
+    def retomar(self) -> bool:
+        """Religa a escuta se o sistema a derrubou; ``True`` se a página precisa ser recarregada.
+
+        O iOS suspende o aplicativo em segundo plano e pode fechar o socket. A porta e o token
+        continuam os mesmos quando dá, para quem estava escrevendo não perder nada.
+        """
+        if self._http is not None and self._responde():
+            return False
+        porta = self.porta
+        self._desligar_escuta()
+        for pedida in (porta, 0):
+            self.porta_pedida = pedida
+            try:
+                self.iniciar()
+            except OSError:
+                continue
+            return self.porta != porta
+        raise ErroWeb(503, "WEB_UNAVAILABLE", "Não foi possível religar o servidor local.")
+
+    def _responde(self) -> bool:
+        try:
+            with socket.create_connection((HOST_LOOPBACK, self.porta), timeout=1) as conexao:
+                conexao.settimeout(2)
+                pedido = f"HEAD / HTTP/1.1\r\nHost: {HOST_LOOPBACK}:{self.porta}\r\n\r\n"
+                conexao.sendall(pedido.encode("ascii"))
+                return conexao.recv(12) == b"HTTP/1.1 200"
+        except OSError:
+            return False
 
     def pedir_troca_de_vault(self) -> bool:
         """Abre o seletor de pasta do aplicativo; ``False`` se a pessoa cancelou.
@@ -606,6 +652,9 @@ class ServidorWeb:
 
     def parar(self) -> None:
         self.entrada.parar()
+        self._desligar_escuta()
+
+    def _desligar_escuta(self) -> None:
         if self._http is not None:
             self._http.parar()
             self._http = None

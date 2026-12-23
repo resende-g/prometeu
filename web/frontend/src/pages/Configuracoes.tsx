@@ -7,6 +7,8 @@ export interface ConfigServidor {
   limite_upload_bytes: number;
   versao: string;
   pode_trocar_vault?: boolean;
+  /** Aplicativo de celular: não lê documentos, não conecta IA e não se atualiza sozinho. */
+  movel?: boolean;
 }
 
 interface Props {

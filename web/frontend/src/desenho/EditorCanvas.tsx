@@ -38,6 +38,7 @@ import {
   type Ordem,
   type Ponto,
 } from "./cena";
+import { Pinca } from "../universo/pinca";
 import { escreverCanvas, lerCanvas } from "./formato";
 import { enquadrar, pintarCena, type Janela } from "./traco";
 
@@ -149,6 +150,7 @@ export function EditorCanvas({ texto, ref, aoMudar, aoMudarLigacoes, aoPedirNota
   const tela = useRef<HTMLCanvasElement>(null);
   const campo = useRef<HTMLTextAreaElement>(null);
   const gesto = useRef<Gesto | null>(null);
+  const pinca = useRef(new Pinca());
   const copiados = useRef<readonly Elemento[]>([]);
   const enquadrado = useRef(false);
   const escrevendo = useRef(false);
@@ -347,7 +349,14 @@ export function EditorCanvas({ texto, ref, aoMudar, aoMudarLigacoes, aoPedirNota
   };
 
   const aoDescer = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (aberto === null || gesto.current !== null) return;
+    if (aberto === null) return;
+    if (pinca.current.descer(e.pointerId, { x: e.clientX, y: e.clientY })) {
+      // Segundo dedo: o traço que mal começou é desfeito e a tela passa a andar com os dois.
+      area.current?.setPointerCapture?.(e.pointerId);
+      aoCancelar();
+      return;
+    }
+    if (gesto.current !== null) return;
     if (escrita !== null) {
       e.preventDefault();
       fecharEscrita();
@@ -437,6 +446,13 @@ export function EditorCanvas({ texto, ref, aoMudar, aoMudarLigacoes, aoPedirNota
   };
 
   const aoMover = (e: React.PointerEvent<HTMLDivElement>) => {
+    const passo = pinca.current.mover(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (passo !== null) {
+      const c = area.current!.getBoundingClientRect();
+      setJanela((j) => ({ ...j, x: j.x - passo.dx / j.zoom, y: j.y - passo.dy / j.zoom }));
+      darZoom(passo.fator, passo.x - c.left, passo.y - c.top);
+      return;
+    }
     const g = gesto.current;
     const p = pontoDe(e);
     if (g === null) {
@@ -513,6 +529,7 @@ export function EditorCanvas({ texto, ref, aoMudar, aoMudarLigacoes, aoPedirNota
   };
 
   const aoSoltar = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (pinca.current.soltar(e.pointerId)) return;
     const g = gesto.current;
     gesto.current = null;
     if (g === null) return;
@@ -740,7 +757,10 @@ export function EditorCanvas({ texto, ref, aoMudar, aoMudarLigacoes, aoPedirNota
         onPointerDown={aoDescer}
         onPointerMove={aoMover}
         onPointerUp={aoSoltar}
-        onPointerCancel={aoCancelar}
+        onPointerCancel={(e) => {
+          pinca.current.soltar(e.pointerId);
+          aoCancelar();
+        }}
         onDoubleClick={(e) => {
           if (ferramenta !== "selecionar") return;
           const p = pontoDe(e);

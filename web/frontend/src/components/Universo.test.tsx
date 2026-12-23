@@ -1,4 +1,4 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { GRAFO_EXEMPLO } from "../grafo/exemplo";
@@ -51,6 +51,20 @@ describe("Universo", () => {
     expect(container.querySelector(".universo__busto")).toBeInTheDocument();
     await usuario.type(screen.getByRole("searchbox"), "processo{Enter}");
     expect(container.querySelector(".universo__busto")).toBeNull();
+  });
+
+  it("dois dedos aproximam o cosmos, e soltar um deles não vale como toque", () => {
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
+    const ceu = screen.getByRole("img", { name: /12 estrelas/ });
+    ceu.setPointerCapture = vi.fn(); // o jsdom só conhece o ponteiro do mouse
+    const dedo = (pointerId: number, clientX: number) => ({ pointerId, clientX, clientY: 0, button: 0 });
+    fireEvent.pointerDown(ceu, dedo(1, 100));
+    fireEvent.pointerDown(ceu, dedo(2, 200));
+    fireEvent.pointerMove(ceu, dedo(2, 300));
+    expect(screen.getByRole("group", { name: /zoom/i })).toHaveTextContent("200%");
+    fireEvent.pointerUp(ceu, dedo(2, 300));
+    fireEvent.pointerUp(ceu, dedo(1, 100));
+    expect(screen.queryByRole("complementary", { name: "Estrela selecionada" })).toBeNull();
   });
 
   it("busca sem resultado orienta", async () => {

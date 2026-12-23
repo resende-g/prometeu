@@ -11,6 +11,9 @@ __pycache__/
 .ruff_cache/
 build/
 dist/
+# Python para iOS e motor, montados por apps/ios/montar.sh
+/apps/ios/embutido/
+xcuserdata/
 *.epub
 .DS_Store
 # Fontes locais preexistentes: licença de redistribuição não presumida.

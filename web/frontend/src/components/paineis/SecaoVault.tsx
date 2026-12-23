@@ -5,7 +5,16 @@ import { Icone } from "../Icone";
 import { Situacao, type Acao } from "./Situacao";
 
 /** Configurações: mostra a pasta de notas aberta e troca por outra. */
-export function SecaoVault({ vault, podeTrocar }: { vault: string; podeTrocar: boolean }) {
+export function SecaoVault({
+  vault,
+  podeTrocar,
+  movel = false,
+}: {
+  vault: string;
+  podeTrocar: boolean;
+  /** No celular o caminho inteiro é interno do sistema: só o nome da pasta diz algo. */
+  movel?: boolean;
+}) {
   const [acao, setAcao] = useState<Acao>({ tipo: "ocioso" });
   const trocar = () => {
     setAcao({ tipo: "trabalhando", texto: "Escolha a pasta na janela que abriu…" });
@@ -25,7 +34,7 @@ export function SecaoVault({ vault, podeTrocar }: { vault: string; podeTrocar: b
       <h2 id="cfg-vault">
         <Icone nome="pasta" size={18} /> Vault
       </h2>
-      <p className="painel__caminho">{vault}</p>
+      <p className="painel__caminho">{movel ? vault.split("/").filter(Boolean).at(-1) : vault}</p>
       {podeTrocar ? (
         <div className="painel__linha">
           <button type="button" className="painel__acao" onClick={trocar} disabled={acao.tipo === "trabalhando"}>

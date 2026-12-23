@@ -19,7 +19,7 @@ import prometeu
 from prometeu.document.contracts import GraphIndexError, InputError
 from prometeu.document.ingest import is_safe_attachment_name
 from prometeu.graph.consultas import ConsultasGrafo, ConsultasSQLite, FiltroGrafo
-from prometeu.graph.indexer import NOME_INDICE
+from prometeu.graph.indexer import caminho_do_indice
 from prometeu.graph.limites import (
     LIMITE_MAPA_DOCUMENTOS_PADRAO,
     LIMITE_NOS_GRAFO_PADRAO,
@@ -27,7 +27,7 @@ from prometeu.graph.limites import (
     TETO_RESPOSTA_WEB_BYTES,
 )
 from prometeu.graph.modelo import TipoAresta, TipoNo
-from prometeu.vault.layout import INDEX_FOLDER, ROOT_FOLDER
+from prometeu.vault.layout import ROOT_FOLDER, caminho_real
 from prometeu.web.leitor import abrir_nota
 from prometeu.web.middleware import ErroWeb, verificar_csrf, verificar_host
 from prometeu.web.token import comparar_token
@@ -89,14 +89,17 @@ def verificar_host_estatico(host: str | None, porta: int) -> None:
     verificar_host(host, porta)
 
 
-def config(vault: Path, *, watch: bool, pode_trocar: bool = False) -> dict[str, object]:
-    """``GET /api/config``: só leitura."""
+def config(
+    vault: Path, *, watch: bool, pode_trocar: bool = False, movel: bool = False
+) -> dict[str, object]:
+    """``GET /api/config``: só leitura. ``movel``: a interface esconde o que o celular não faz."""
     return {
         "vault": str(vault),
         "watch": watch,
         "limite_upload_bytes": LIMITE_UPLOAD_BYTES,
         "versao": prometeu.__version__,
         "pode_trocar_vault": pode_trocar,
+        "movel": movel,
     }
 
 
@@ -143,7 +146,7 @@ def ler_anexo(vault: Path, resto: str) -> RespostaApi:
     try:
         if any(_eh_link(p) for p in (vault / ROOT_FOLDER, raiz, pasta, arquivo)):
             raise _nao_encontrado()
-        contido = arquivo.resolve(strict=True).is_relative_to(raiz.resolve(strict=True))
+        contido = caminho_real(arquivo).is_relative_to(caminho_real(raiz))
         if not contido or not arquivo.is_file() or arquivo.stat().st_size > TAMANHO_MAXIMO_ANEXO:
             raise _nao_encontrado()
         dados = arquivo.read_bytes()
@@ -257,7 +260,7 @@ class LeituraGrafo:
         consultas: ConsultasGrafo | None = None,
     ) -> None:
         self._vault = vault
-        self._db = vault / INDEX_FOLDER / NOME_INDICE
+        self._db = caminho_do_indice(vault)
         self._prazo_s = prazo_s
         self._teto_bytes = teto_bytes
         self._consultas = consultas

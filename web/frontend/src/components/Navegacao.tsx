@@ -76,6 +76,7 @@ export function Navegacao({
   const { vista, tiposOcultos } = useAjustes();
   const cabecalho = useRef<HTMLElement>(null);
   const base = useId();
+  const movel = servidor?.movel ?? false;
   const idPainel = `${base}-painel`;
 
   useEffect(() => {
@@ -168,8 +169,8 @@ export function Navegacao({
               Grafo detalhado
             </span>
           </li>
-          {botao("envio", "upload")}
-          {botao("ia", "conectar-ia")}
+          {!movel && botao("envio", "upload")}
+          {!movel && botao("ia", "conectar-ia")}
           {botao("configuracoes", "configuracoes")}
         </ul>
       </nav>

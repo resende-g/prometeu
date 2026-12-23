@@ -65,6 +65,9 @@ _BINARY = getattr(os, "O_BINARY", 0)
 _NOFOLLOW = getattr(os, "O_NOFOLLOW", 0)
 _NONBLOCK = getattr(os, "O_NONBLOCK", 0)
 _WINDOWS = sys.platform == "win32"
+# Respostas de quem não faz hardlink: sandbox, sistema de arquivos sem suporte ou outro volume.
+_NO_HARDLINK = frozenset({errno.EPERM, errno.EACCES, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EXDEV})
+_NO_FOLLOW = 1  # CLONE_NOFOLLOW
 _REPLACE_ATTEMPTS = 8
 _REPLACE_DELAY = 0.016  # dobra a cada tentativa: 7 esperas somam ~2 s
 _ATTEMPTS = 2
@@ -175,6 +178,28 @@ def _ensure_fits(paths: Iterable[Path], *, windows: bool | None = None) -> None:
     if all(len(str(path)) <= _WINDOWS_PATH_LIMIT for path in paths) or _long_paths_enabled():
         return
     raise _too_long()
+
+
+def _clone(source_fd: int, source: str, target_fd: int, target: str) -> bool:
+    """``clonefileat`` da Apple; ``False`` onde ele não existe ou a pasta também não o aceita."""
+    if sys.platform not in ("darwin", "ios"):
+        return False
+    import ctypes
+
+    function = ctypes.CDLL(None, use_errno=True).clonefileat
+    function.argtypes = (
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_int,
+        ctypes.c_char_p,
+        ctypes.c_uint32,
+    )
+    if function(source_fd, os.fsencode(source), target_fd, os.fsencode(target), _NO_FOLLOW) == 0:
+        return True
+    code = ctypes.get_errno()
+    if code in (errno.EEXIST, errno.ENOENT):
+        raise OSError(code, os.strerror(code))
+    return False
 
 
 class _Pinned:
@@ -324,21 +349,33 @@ class _Pinned:
         os.close(fd)
         return name
 
-    def link(self, source: str, destination: str, *, into: "_Pinned | None" = None) -> None:
-        """Hardlink de ``source`` (nesta pasta) para ``destination`` (em ``into``, se dado)."""
+    def link(self, source: str, destination: str, *, into: "_Pinned | None" = None) -> bool:
+        """Hardlink de ``source`` (nesta pasta) para ``destination`` (em ``into``, se dado).
+
+        ``False`` se virou um clone: nos sistemas da Apple, uma pasta que não aceita hardlink
+        (como as de outro aplicativo no iPhone) recebe uma cópia feita pelo sistema de arquivos,
+        também atômica e que também falha se o destino já existe, mas é outro arquivo."""
         target = into or self
         if sys.platform == "win32":
             self._verify()
             target._verify()
             os.link(self.path / source, target.path / destination)
         else:
-            os.link(
-                source,
-                destination,
-                src_dir_fd=self.fd,
-                dst_dir_fd=target.fd,
-                follow_symlinks=False,
-            )
+            try:
+                os.link(
+                    source,
+                    destination,
+                    src_dir_fd=self.fd,
+                    dst_dir_fd=target.fd,
+                    follow_symlinks=False,
+                )
+            except OSError as error:
+                if error.errno not in _NO_HARDLINK or self.fd is None or target.fd is None:
+                    raise
+                if not _clone(self.fd, source, target.fd, destination):
+                    raise
+                return False
+        return True
 
     def replace(self, source: str, destination: str) -> None:
         if sys.platform == "win32":
@@ -793,7 +830,7 @@ def _commit(
         raise _read_only()  # o hardlink de um arquivo somente leitura nem poderia ser removido
     held = f".{name}.{secrets.token_hex(6)}.tmp"
     try:
-        folder.link(name, held, into=index)
+        same = folder.link(name, held, into=index)
     except FileNotFoundError:
         return "redecide"
     except OSError as error:
@@ -802,13 +839,17 @@ def _commit(
         current = index.read_with_mode(held)
         if current is None or current[0] != plan.existing:
             return "redecide"
+        base = hashlib.sha256(plan.existing).hexdigest()
+
+        def unchanged() -> bool:
+            # Um clone não tem a identidade do original: aí quem responde é o conteúdo.
+            return _same_file(folder, name, index, held) if same else folder.digest(name) == base
+
         temporary = folder.write_temporary(name, plan.data, current[1])
         try:
             if plan.backup:
                 backups.append(_save_backup(layout, name, plan.existing))
-            if not _replace_with_retry(
-                folder, temporary, name, lambda: _same_file(folder, name, index, held)
-            ):
+            if not _replace_with_retry(folder, temporary, name, unchanged):
                 return "redecide"
         finally:
             folder.discard(temporary)

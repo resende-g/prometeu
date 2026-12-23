@@ -25,6 +25,7 @@ import {
 } from "../universo/cena";
 import { pintarFundo, pintarQuadro, pintarQuadroArvore, pintarQuadroNeural } from "../universo/desenho";
 import { useAjustes, type Vista } from "../universo/estado";
+import { Pinca } from "../universo/pinca";
 import { avancarMolas, type Deslocamento } from "../universo/mola";
 import { gerarCerebro, geometriaNeural, posicoesNeurais } from "../universo/neural";
 import { BotaoCriar, type TipoNovo } from "./BotaoCriar";
@@ -139,6 +140,7 @@ export function Universo({
   const segurada = useRef<{ id: string; inicioX: number; inicioY: number; base: Projecao; moveu: boolean } | null>(null);
   const destaque = useMemo(() => new Set(achadas.map((e) => e.id)), [achadas]);
   const passeando = useRef<{ x: number; y: number; moveu: boolean } | null>(null);
+  const pinca = useRef(new Pinca());
   const coberto = lendo !== null || cobertoPorFora;
   const quadro = useRef({ ativo, selecionado, destaque, rotulos, ajustes, ocultas, coberto, alvoCamera });
   // O laço de desenho lê o estado mais recente por ref, sem recriar o requestAnimationFrame.
@@ -359,6 +361,15 @@ export function Universo({
         style={{ cursor: arrastando ? "grabbing" : hover === null ? "default" : "grab" }}
         onPointerDown={(e) => {
           tocar();
+          if (pinca.current.descer(e.pointerId, { x: e.clientX, y: e.clientY })) {
+            // Segundo dedo: a nota segurada volta com a mola e o passeio de um dedo termina.
+            segurada.current = null;
+            passeando.current = null;
+            setArrastando(false);
+            setHover(null);
+            e.currentTarget.setPointerCapture?.(e.pointerId);
+            return;
+          }
           const id = ponto(e);
           const base = id === null ? undefined : posicoes.current.get(id);
           if (id === null || base === undefined) {
@@ -381,6 +392,15 @@ export function Universo({
         }}
         onPointerMove={(e) => {
           tocar();
+          const passo = pinca.current.mover(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (passo !== null) {
+            const { left, top, width, height } = e.currentTarget.getBoundingClientRect();
+            const [largura, altura] = [width || 1, height || 1];
+            setAlvoCamera((c) =>
+              zoomEm(mover(c, passo.dx, passo.dy, largura, altura), passo.fator, passo.x - left, passo.y - top, largura, altura),
+            );
+            return;
+          }
           const s = segurada.current;
           if (s !== null) {
             const caixa = e.currentTarget.getBoundingClientRect();
@@ -410,6 +430,7 @@ export function Universo({
           if (id !== hover) setHover(id);
         }}
         onPointerUp={(e) => {
+          if (pinca.current.soltar(e.pointerId)) return;
           const s = segurada.current;
           segurada.current = null;
           setArrastando(false);
@@ -420,6 +441,12 @@ export function Universo({
           if (s === null) selecionar(ponto(e));
           else if (!s.moveu) selecionar(s.id);
           // arrastou: ao soltar, a mola leva a nota de volta (avancarMolas, a cada quadro)
+        }}
+        onPointerCancel={(e) => {
+          pinca.current.soltar(e.pointerId);
+          segurada.current = null;
+          passeando.current = null;
+          setArrastando(false);
         }}
         onPointerLeave={() => setHover(null)}
       />
