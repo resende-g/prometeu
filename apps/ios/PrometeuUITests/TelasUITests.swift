@@ -16,7 +16,24 @@ final class TelasUITests: XCTestCase {
         add(anexo)
     }
 
+    /// Pelo nome acessível: o iOS o mostra em maiúsculas quando o CSS faz isso, e o tipo varia.
+    private func naPagina(_ nome: String) -> XCUIElement {
+        app.webViews.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS[c] %@", nome)).firstMatch
+    }
+
+    func testLembraDaPastaNaAberturaSeguinte() {
+        app.launchArguments += ["-pastaDeTeste", "YES"]
+        app.launch()
+        XCTAssertTrue(naPagina("notas em").waitForExistence(timeout: 180))
+        app.terminate()
+        app.launchArguments.removeLast(2)
+        app.launch()
+        XCTAssertTrue(naPagina("notas em").waitForExistence(timeout: 180))
+    }
+
     func testPrimeiraAberturaPedeAPasta() {
+        app.launchArguments += ["-pasta-de-notas", "nenhuma"] // esquece a pasta dos outros testes
         app.launch()
         let escolher = app.buttons["Escolher pasta"]
         XCTAssertTrue(escolher.waitForExistence(timeout: 60))
@@ -44,19 +61,19 @@ final class TelasUITests: XCTestCase {
         XCTAssertFalse(app.webViews.staticTexts["Atualizações"].exists)
         foto("4-configuracoes")
 
-        app.webViews.buttons["Mudar de vault"].tap()
-        sleep(5)
+        naPagina("Mudar de vault").tap()
+        let explorar = app.descendants(matching: .any)["Explorar"].firstMatch
+        XCTAssertTrue(explorar.waitForExistence(timeout: 60), "o seletor do iOS não apareceu")
         foto("5-mudar-de-pasta")
     }
 
     func testEscreveUmaNotaComOTeclado() {
         app.launchArguments += ["-pastaDeTeste", "YES"]
         app.launch()
-        let criar = app.webViews.buttons["Criar nota"]
+        let criar = naPagina("Criar nota")
         XCTAssertTrue(criar.waitForExistence(timeout: 180))
         criar.tap()
-        let texto = app.webViews.descendants(matching: .any)
-            .matching(NSPredicate(format: "label BEGINSWITH 'Nota de texto'")).firstMatch
+        let texto = naPagina("Nota de texto")
         XCTAssertTrue(texto.waitForExistence(timeout: 10))
         texto.tap()
         let titulo = app.webViews.textFields.firstMatch
@@ -65,8 +82,7 @@ final class TelasUITests: XCTestCase {
         titulo.typeText("Nota do iPhone")
         foto("6-editor-com-teclado")
         app.webViews.buttons["Salvar"].tap()
-        let salva = app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Salvo em Markdown'"))
-        XCTAssertTrue(salva.firstMatch.waitForExistence(timeout: 30))
+        XCTAssertTrue(naPagina("Salvo em Markdown").waitForExistence(timeout: 30))
         foto("7-nota-salva")
     }
 }
