@@ -52,14 +52,19 @@ preparar() {
 }
 
 testar() {
-  xcrun simctl list devices available | grep -q "$SIMULADOR (" || xcrun simctl create "$SIMULADOR" "$SIMULADOR"
+  # Um aparelho só destes testes, com o iOS mais novo que o Xcode tiver.
+  local aparelho
+  xcrun simctl delete "Prometeu ($SIMULADOR)" 2>/dev/null || true
+  aparelho="$(xcrun simctl create "Prometeu ($SIMULADOR)" "$SIMULADOR")"
+  xcrun simctl list devices | grep -B 40 "$aparelho" | grep -E "^--|$aparelho" | tail -2
   rm -rf "${saida:?}/testes.xcresult" "${saida:?}/telas"
   local certo=0
   xcodebuild test -project "$aqui/Prometeu.xcodeproj" -scheme Prometeu \
-    -destination "platform=iOS Simulator,name=$SIMULADOR,arch=arm64" \
+    -destination "platform=iOS Simulator,id=$aparelho" \
     -derivedDataPath "$saida/dd" -resultBundlePath "$saida/testes.xcresult" \
     -parallel-testing-enabled NO "$@" || certo=$?
   xcrun xcresulttool export attachments --path "$saida/testes.xcresult" --output-path "$saida/telas" || true
+  xcrun simctl delete "$aparelho" || true
   return "$certo"
 }
 

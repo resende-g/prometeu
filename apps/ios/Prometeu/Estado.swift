@@ -16,6 +16,7 @@ final class Estado: ObservableObject {
     private let seletor = SeletorDePasta()
     private var comecou = false
     private var emSegundoPlano = false
+    private var gravacao = UIBackgroundTaskIdentifier.invalid
     /// Pasta com o acesso do iOS ligado; e a última que se tentou abrir, para tentar de novo.
     private var comAcesso: URL?
     private var pretendida: URL?
@@ -55,15 +56,20 @@ final class Estado: ObservableObject {
     /// Dá alguns segundos para a gravação automática terminar antes de o iOS pausar o aplicativo.
     func foiParaSegundoPlano() {
         emSegundoPlano = true
-        let aplicativo = UIApplication.shared
-        var tarefa = UIBackgroundTaskIdentifier.invalid
-        let encerrar = {
-            guard tarefa != .invalid else { return }
-            aplicativo.endBackgroundTask(tarefa)
-            tarefa = .invalid
+        terminarGravacao()
+        gravacao = UIApplication.shared.beginBackgroundTask(withName: "gravar") { [weak self] in
+            MainActor.assumeIsolated { self?.terminarGravacao() }
         }
-        tarefa = aplicativo.beginBackgroundTask(withName: "gravar", expirationHandler: encerrar)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: encerrar)
+        Task {
+            try? await Task.sleep(for: .seconds(5))
+            terminarGravacao()
+        }
+    }
+
+    private func terminarGravacao() {
+        guard gravacao != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(gravacao)
+        gravacao = .invalid
     }
 
     /// O iOS pode ter fechado o servidor local enquanto o aplicativo estava pausado.
