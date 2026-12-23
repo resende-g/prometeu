@@ -206,14 +206,14 @@ números abaixo estão no código; mude um de cada vez e sempre com teste.
 |---|---|---|
 | Caracteres na mesma linha | sobreposição vertical ≥ 50% da menor altura, ou baselines a ≤ 2 pt | `_same_line` |
 | Negrito / itálico | nome da fonte contém `bold`, `black`, `heavy`, `semibold` / `italic`, `oblique` | `_style` |
-| Novo parágrafo (mesma página) | espaço vertical > 0,8 × altura da linha, recuo diferente > 0,8 × altura, linha acima da anterior ou mudança de estilo | `ParagraphReconstructor.reconstruct` |
-| Parágrafo continua na página seguinte | anterior termina nos 20% finais, próxima começa nos 20% iniciais, sem pontuação final, começa com minúscula, mesmo recuo (≤ 12 pt) e estilo | idem |
+| Novo parágrafo (mesma página) | espaço vertical > 0,8 × altura da linha, recuo diferente > 0,8 × altura, linha acima da anterior ou mudança de estilo. Exceção: a volta à margem depois da primeira linha recuada (recuo ≤ 4 × altura e primeira linha perto da margem direita) não quebra o parágrafo | `ParagraphReconstructor.reconstruct` |
+| Parágrafo continua na página seguinte | anterior termina nos 20% finais, próxima começa nos 20% iniciais, sem pontuação final, começa com minúscula ou com o hífen repetido, mesmo recuo (≤ 12 pt) ou volta da primeira linha recuada, e mesmo estilo; margens repetidas e paginação entre as duas não contam | idem |
 | Tamanho do corpo | `median_low` dos tamanhos de spans não negritos | `body_font_size` |
 | Heading | parágrafo de uma linha, todo em negrito, fonte > 1,05 × corpo; tamanhos distintos viram níveis; o maior só é H1 se > 1,3 × corpo | `_heading_levels` |
 | Margem | cabeçalho: base da linha nos 10% superiores; rodapé: topo nos 10% inferiores | `_margin` |
 | Texto marginal repetido | mesmo texto, mesma margem, em mais de uma página | `repeated_marginal_origins` |
 | Paginação | `12`, `- 12 -`, `[12]`, `página 12`, numa margem, formando sequência coerente com o número da página em ≥ 2 páginas; número grande e negrito no topo é preservado (pode ser título) | `pagination_origins` |
-| Deshifenização | linha termina em `-` ASCII, a seguinte começa com minúscula, a palavra unida aparece em outro ponto do documento e a forma com hífen não aparece | `normalize` |
+| Deshifenização | linha termina em `-` ASCII, a seguinte começa com minúscula, e a palavra unida aparece no documento mais vezes que a forma com hífen. Hífen repetido no início da linha seguinte (`forma-` / `-valor`) é da palavra e fica uma vez só; com duas ou mais repetições no documento, o hífen não repetido também sai em palavra que só ocorre ali, se o vocabulário confirmar ao menos metade das quebras da página (colunas intercaladas não passam nesse teste). Margens repetidas e paginação entre as linhas não contam | `_confirmed_breaks` |
 | Título inferido | primeira linha não vazia da página 1, 4–160 caracteres, sem pontuação final, nos 30% superiores, fonte > 1,3 × mediana das demais linhas da página | `resolve_metadata` |
 
 Cada `ponytail:` no código marca uma simplificação consciente com limite conhecido

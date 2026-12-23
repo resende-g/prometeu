@@ -18,6 +18,9 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 ### Corrigido
 - Aplicativo do Windows: janelas pretas de terminal apareciam enquanto o Prometeu estava aberto, a cada documento lido e a cada consulta do painel **Conectar com IA**. Os programas que ele chama agora abrem sem janela.
 - Nada indicava que algo estava carregando: o ícone de carregamento ficava parado quando o sistema pede menos movimento, e várias esperas não tinham aviso. Agora um aviso com o que está acontecendo aparece em toda espera de mais de um quarto de segundo, inclusive na leitura de documentos e na abertura do aplicativo.
+- PDF: a primeira linha recuada virava um parágrafo separado do resto do texto. Agora fica no mesmo parágrafo; título centralizado, assinatura e linha curta continuam separados.
+- PDF: um cabeçalho, rodapé ou número de página no meio da frase não separa mais o parágrafo que continua na página seguinte.
+- PDF: palavras cortadas no fim da linha continuavam cortadas ("emba- lagem") com frequência. Nos documentos que repetem o hífen na linha seguinte quando ele é da palavra ("guarda-" / "-chuva"), as demais quebras passam a ser desfeitas, exceto em páginas com sinal de texto fora de ordem, como as de duas colunas. Nos outros, basta a palavra inteira aparecer mais vezes que a forma com hífen.
 
 ### Alterado
 - `README.md` e `SECURITY.md` indicam o canal privado do GitHub (**Security → Report a vulnerability**) para relatar falhas de segurança, no lugar do aviso de que não havia canal.

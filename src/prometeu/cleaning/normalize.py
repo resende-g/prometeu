@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from collections import Counter
 from dataclasses import replace
 from statistics import median_low
 from typing import cast
@@ -144,32 +145,66 @@ def _normalize_runs(
     return tuple(run for run in runs if run.text), dehyphenations
 
 
+def repeats_hyphen(left: PhysicalLine, right: PhysicalLine) -> bool:
+    """Hífen da própria palavra, repetido no início da linha seguinte ("forma-" / "-valor")."""
+    return bool(re.search(r"[^\W\d_]-\s*$", left.text) and re.match(r"\s*-[^\W\d_]", right.text))
+
+
+def _confirmed_breaks(
+    physical: PhysicalDocument, removable: set[tuple[int, str]]
+) -> set[tuple[int, str, int, str]]:
+    """Quebras de linha em que o hífen final sai do texto.
+
+    A palavra unida precisa aparecer no documento mais vezes do que a forma com hífen.
+    Se o documento repete na linha seguinte o hífen que é da palavra, um hífen não
+    repetido é translineação mesmo em palavra que só ocorre ali. Isso vale apenas na
+    página em que o vocabulário confirma ao menos metade das quebras: com colunas
+    intercaladas, a linha seguinte não é a continuação e quase nenhuma se confirma.
+    """
+    lines = tuple(
+        line
+        for page in physical.pages
+        for line in page.lines
+        if (page.number, line.id) not in removable and line.text.strip()
+    )
+    words = Counter(
+        word.casefold() for line in lines for word in re.findall(r"[^\W\d_]+", line.text)
+    )
+    hyphenated = Counter(
+        word.casefold() for line in lines for word in re.findall(r"[^\W\d_]+-[^\W\d_]+", line.text)
+    )
+    pairs = tuple(zip(lines, lines[1:], strict=False))
+    confirmed: set[tuple[int, str, int, str]] = set()
+    uncertain: dict[int, set[tuple[int, str, int, str]]] = {}
+    corroborated: Counter[int] = Counter()
+    repeated = 0
+    for left, right in pairs:
+        origin = (left.page, left.id, right.page, right.id)
+        if repeats_hyphen(left, right):
+            confirmed.add(origin)
+            repeated += 1
+            continue
+        prefix = re.search(r"([^\W\d_]+)-\s*$", left.text)
+        suffix = re.match(r"\s*([^\W\d_]+)", right.text)
+        if not prefix or not suffix or not suffix[1][0].islower():
+            continue
+        joined = (prefix[1] + suffix[1]).casefold()
+        if words[joined] > hyphenated[f"{prefix[1]}-{suffix[1]}".casefold()]:
+            confirmed.add(origin)
+            corroborated[left.page] += 1
+        else:
+            uncertain.setdefault(left.page, set()).add(origin)
+    if repeated > 1:
+        for page, origins in uncertain.items():
+            if corroborated[page] >= len(origins):
+                confirmed |= origins
+    return confirmed
+
+
 def normalize(document: SemanticDocument, physical: PhysicalDocument) -> NormalizationResult:
     """Normaliza whitespace e remove paginação ou texto marginal recorrente."""
-    lines = tuple(line for page in physical.pages for line in page.lines)
-    words = {
-        word.casefold()
-        for line in lines
-        for word in re.findall(r"[^\W\d_]+", line.text, flags=re.UNICODE)
-    }
-    hyphenated = {
-        word.casefold()
-        for line in lines
-        for word in re.findall(r"[^\W\d_]+-[^\W\d_]+", line.text, flags=re.UNICODE)
-    }
-    confirmed_breaks: set[tuple[int, str, int, str]] = set()
-    for left, right in zip(lines, lines[1:], strict=False):
-        prefix = re.search(r"([^\W\d_]+)-\s*$", left.text, flags=re.UNICODE)
-        suffix = re.match(r"\s*([^\W\d_]+)", right.text, flags=re.UNICODE)
-        if (
-            prefix
-            and suffix
-            and suffix[1][0].islower()
-            and (prefix[1] + suffix[1]).casefold() in words
-            and (prefix[1] + "-" + suffix[1]).casefold() not in hyphenated
-        ):
-            confirmed_breaks.add((left.page, left.id, right.page, right.id))
     removable = pagination_origins(physical) | repeated_marginal_origins(physical)
+    confirmed_breaks = _confirmed_breaks(physical, removable)
     removed: set[tuple[int, str]] = set()
     dehyphenations = 0
 
