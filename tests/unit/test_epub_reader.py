@@ -397,6 +397,37 @@ def test_other_numbers_are_left_alone(tmp_path, body, expected):
     assert _text(tmp_path, body) == expected
 
 
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("São 10<sup>6</sup> grãos", "São 10⁶ grãos"),
+        ("São 10<sup>-6</sup> e 10<sup>\u22123</sup>", "São 10⁻⁶ e 10⁻³"),
+        ("São 10<sup><i>1</i>2 </sup>grãos", "São 10¹² grãos"),
+        ("Área de 20 m<sup>2</sup>, (a+b)<sup>3</sup>", "Área de 20 m², (a+b)³"),
+        ("O íon Ca<sup>2+</sup>", "O íon Ca²⁺"),
+        ('Em 1867<sup><a href="#n3">3</a></sup> choveu', "Em 1867³ choveu"),
+        ("Choveu.<sup>3</sup> Depois", "Choveu.³ Depois"),
+        ("São 10<sup>6</sup>; 3<sup>1</sup>/<sub>2</sub>", "São 10⁶; 3\u00a01/2"),
+    ],
+)
+def test_raised_number_does_not_join_the_text_before_it(tmp_path, body, expected):
+    assert _text(tmp_path, body) == expected
+
+
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ("<sup>3</sup> Observação", "3 Observação"),
+        ("Nota <sup>3</sup> e (<sup>4</sup>)", "Nota 3 e (4)"),
+        ("Razão (<sup>1</sup>/<sup>2</sup>)", "Razão (1/2)"),
+        ("O 1<sup>o</sup> e a 2<sup>a</sup>", "O 1o e a 2a"),
+        ("Água é H<sub>2</sub>O", "Água é H2O"),
+    ],
+)
+def test_other_raised_text_stays_as_it_is(tmp_path, body, expected):
+    assert _text(tmp_path, body) == expected
+
+
 def test_mixed_number_is_kept_in_headings_lists_cells_and_notes(tmp_path):
     mixed = "3<sup>1</sup>/<sub>2</sub>"
     doc = _doc(

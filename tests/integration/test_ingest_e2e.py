@@ -51,7 +51,8 @@ def test_epub_fraction_verse_and_note_reach_the_published_note(tmp_path: Path):
         [
             EpubChapter(
                 "c1.xhtml",
-                "<h1>O farol</h1><p>Levou 3<sup>1</sup>/<sub>2</sub> horas.</p>"
+                "<h1>O farol</h1><p>Levou 3<sup>1</sup>/<sub>2</sub> horas "
+                "e 10<sup>6</sup> ondas.</p>"
                 '<p>A barca saiu<br/>de manhã<a epub:type="noteref" id="r1" href="#n1">1</a></p>'
                 '<aside epub:type="footnote" id="n1"><p><a href="#r1">1</a> Era cedo.</p></aside>',
             )
@@ -64,7 +65,7 @@ def test_epub_fraction_verse_and_note_reach_the_published_note(tmp_path: Path):
     note = result.files[0].note
     assert note is not None
     _, body = parse((vault / note).read_text("utf-8"))
-    assert "Levou 3\u00a01/2 horas. ^p-0001" in body
+    assert "Levou 3\u00a01/2 horas e 10⁶ ondas. ^p-0001" in body
     assert "A barca saiu<br>de manhã[^1] ^p-0002" in body
     assert "[^1]: Era cedo.\n" in body
 
