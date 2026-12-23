@@ -87,6 +87,7 @@ class PhysicalPage:
     lines: tuple[PhysicalLine, ...]
     image_count: int = 0
     has_visual_content: bool = False
+    has_columns: bool = False
 
     def __post_init__(self) -> None:
         if self.number < 1 or not all(isfinite(v) and v > 0 for v in (self.width, self.height)):

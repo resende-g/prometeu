@@ -14,6 +14,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - Zoom com os botões **+** e **−** no universo, no cérebro e na árvore; também com a roda do mouse, com as teclas `+`, `-` e `0`, e arrastando o fundo para mover. No universo, pontos pequenos continuam nítidos ao aproximar.
 - **Mudar de vault** em Configurações, no aplicativo do Windows: escolhe outra pasta e reabre nela, sem reinstalar nem editar arquivo. No navegador, a tela mostra o comando equivalente.
 - **Portfólio** no fim das Configurações: abre <https://resende-g.github.io/> no navegador.
+- PDF: `convert` e `ingest` avisam quando há sinais de notas (`PDF_NOTES_NOT_LINKED`) ou de texto em colunas (`PDF_COLUMNS_NOT_SEPARATED`) e dizem em que páginas. O texto continua saindo como antes: notas sem ligação e colunas que podem se misturar.
 
 ### Corrigido
 - Aplicativo do Windows: janelas pretas de terminal apareciam enquanto o Prometeu estava aberto, a cada documento lido e a cada consulta do painel **Conectar com IA**. Os programas que ele chama agora abrem sem janela.

@@ -17,6 +17,7 @@ import sys
 from dataclasses import asdict
 from functools import cache, reduce
 from pathlib import Path
+from statistics import median_low
 from typing import Any, NoReturn
 
 from prometeu.document.contracts import (
@@ -45,6 +46,9 @@ from prometeu.supervision import select_supervisor
 
 _MAX_IPC_BYTES = MAX_IPC_BYTES
 _PAGE_GROUPS = ("text_pages", "visual_only_pages", "blank_pages")
+_COLUMN_GRID = 600
+_MIN_COLUMN_ROWS = 8
+_MAX_COLUMN_ROWS = 1000
 
 
 class PdfPlumberExtractor:
@@ -205,6 +209,7 @@ def _page(value: dict[str, Any]) -> PhysicalPage:
         lines=tuple(_line(item) for item in value["lines"]),
         image_count=int(value["image_count"]),
         has_visual_content=bool(value["has_visual_content"]),
+        has_columns=bool(value.get("has_columns", False)),
     )
 
 
@@ -430,7 +435,8 @@ def _worker_extract(fd: int, inspection: dict[str, Any], limits: dict[str, Any])
             if characters > int(limits["max_characters"]):
                 _fail("input", "PDF_TOO_MANY_CHARACTERS", "PDF excede o limite de caracteres.")
             has_visual = _classify_page(page, chars, observed)
-            lines = _physical_lines(page.page_number, chars)
+            rows = _char_rows(chars)
+            lines = _physical_lines(page.page_number, rows)
             budget += 256 + page_chars * 4 + len(lines) * 256
             budget += sum(len(line["spans"]) * 192 for line in lines)
             if budget > _MAX_IPC_BYTES // 2:
@@ -443,6 +449,7 @@ def _worker_extract(fd: int, inspection: dict[str, Any], limits: dict[str, Any])
                     "lines": lines,
                     "image_count": len(page.objects.get("image", ())),
                     "has_visual_content": has_visual,
+                    "has_columns": _has_columns(rows, width),
                 }
             )
     finally:
@@ -466,7 +473,8 @@ def _worker_extract(fd: int, inspection: dict[str, Any], limits: dict[str, Any])
     }
 
 
-def _physical_lines(page_number: int, chars: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _char_rows(chars: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Caracteres agrupados por linha, de cima para baixo e da esquerda para a direita."""
     prepared = [_prepared_char(char) for char in chars if _char_text(char)]
     prepared.sort(key=lambda char: (char["bottom"], char["x0"]))
     groups: list[dict[str, Any]] = []
@@ -489,10 +497,75 @@ def _physical_lines(page_number: int, chars: list[dict[str, Any]]) -> list[dict[
             )
 
     groups.sort(key=lambda group: (group["top"], min(char["x0"] for char in group["chars"])))
+    rows: list[list[dict[str, Any]]] = [group["chars"] for group in groups]
+    for row in rows:
+        row.sort(key=lambda char: (char["x0"], char["top"]))
+    return rows
+
+
+def _has_columns(rows: list[list[dict[str, Any]]], page_width: float) -> bool:
+    """Faixa vertical vazia no meio da página, com texto dos dois lados em linhas seguidas.
+
+    Espaços entre palavras não se alinham por tantas linhas. Exigir letras dos dois
+    lados deixa de fora a maioria das tabelas, em que um dos lados é numérico.
+    """
+    inked = (
+        [
+            char
+            for char in row
+            if char["text"].strip() and char["x1"] > 0 and char["x0"] < page_width
+        ]
+        for row in rows
+    )
+    visible = [row for row in inked if row]
+    if not _MIN_COLUMN_ROWS <= len(visible) <= _MAX_COLUMN_ROWS:
+        return False
+    scale = _COLUMN_GRID / page_width
+    size = median_low([char["size"] for row in visible for char in row])
+    gutter = max(1, math.ceil(size / 2 * scale))
+
+    def cell(x: float) -> int:
+        return min(max(int(x * scale), 0), _COLUMN_GRID)
+
+    # Um inteiro por linha: bit ligado é célula da grade coberta por algum caractere.
+    masks: list[int] = []
+    for row in visible:
+        mask = 0
+        for char in row:
+            start, end = cell(char["x0"]), cell(char["x1"]) + 1
+            mask |= ((1 << (end - start)) - 1) << start
+        masks.append(mask)
+    left = min(cell(row[0]["x0"]) for row in visible)
+    right = max(mask.bit_length() for mask in masks)
+    quarter = (right - left) // 4
+    best: tuple[int, int, int, int] = (0, 0, 0, 0)
+    for start in range(left + quarter, right - quarter - gutter):
+        strip = ((1 << gutter) - 1) << start
+        before = after = first = 0
+        for index, mask in enumerate(masks):
+            if mask & strip:
+                before = after = 0
+                first = index + 1
+                continue
+            before += bool(mask & ((1 << start) - 1))
+            after += bool(mask >> start)
+            if min(before, after) > best[0]:
+                best = (min(before, after), start, first, index + 1)
+    count, start, first, last = best
+    if count < _MIN_COLUMN_ROWS:
+        return False
+    sides = [0, 0]
+    for row in visible[first:last]:
+        letters = [cell(char["x0"]) > start for char in row if char["text"].isalpha()]
+        on_right = sum(letters)
+        sides[0] += len(letters) - on_right >= 3
+        sides[1] += on_right >= 3
+    return min(sides) >= _MIN_COLUMN_ROWS
+
+
+def _physical_lines(page_number: int, rows: list[list[dict[str, Any]]]) -> list[dict[str, Any]]:
     lines: list[dict[str, Any]] = []
-    for line_index, group_info in enumerate(groups, 1):
-        group = group_info["chars"]
-        group.sort(key=lambda char: (char["x0"], char["top"]))
+    for line_index, group in enumerate(rows, 1):
         line_id = f"p{page_number}-l{line_index}"
         spans: list[dict[str, Any]] = []
         for char in group:
