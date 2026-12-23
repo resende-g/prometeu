@@ -126,6 +126,9 @@ _BLOCKISH = _CONTAINERS | _PARAGRAPHS | frozenset({"ul", "ol", "table", "thead",
 _NOTE_TYPES = frozenset({"footnote", "endnote", "rearnote"})
 # numerador sobrescrito, colado ao inteiro, seguido da barra e do denominador
 _FRACTION = re.compile(r"(\d{1,9}) ?[/\u2044] ?\d")
+# expoente, carga de íon ou chamada de nota sem marca: "6", "-6", "2+"
+_RAISED_NUMBER = re.compile(r"[+\-\u2212]?[0-9]+[+\-\u2212]?\s*")
+_SUPERSCRIPTS = str.maketrans("0123456789+-\u2212", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁻")
 # o que sobra depois do número da nota quando o link de volta sai: "[1] ", "1. "
 _AFTER_MARK = re.compile(r"[\])]?[.:)]?(?!\s*\.)")
 _CALL_TYPES = frozenset({"noteref", "doc-noteref"})
@@ -213,8 +216,12 @@ class _Piece:
     backlink: bool = False  # lugar de um link de volta removido; sem texto
 
 
-def _separate_fractions(pieces: list[_Piece]) -> None:
-    """Separa o inteiro da fração: ``3<sup>1</sup>/<sub>2</sub>`` vira "3 1/2", não "31/2"."""
+def _keep_raised_numbers(pieces: list[_Piece]) -> None:
+    """Impede que um número sobrescrito se junte ao que vem antes e mude o valor.
+
+    ``3<sup>1</sup>/<sub>2</sub>`` vira "3 1/2", não "31/2"; ``10<sup>6</sup>`` vira "10⁶",
+    não "106". Só números: não há sobrescrito Unicode para tudo, e "1<sup>o</sup>" é ordinal.
+    """
     text = "".join(LINE_BREAK if p.note or p.line_break else p.text for p in pieces)
     start = 0
     index = 0
@@ -224,11 +231,23 @@ def _separate_fractions(pieces: list[_Piece]) -> None:
             piece = pieces[index]
             start += 1 if piece.note or piece.line_break else len(piece.text)
             index += 1
-        if not pieces[first].fmt.raised or not begin or not text[begin - 1].isdecimal():
+        if not pieces[first].fmt.raised or not begin:
             continue
-        match = _FRACTION.match(text, begin)
-        if match is not None and match.end(1) <= start:
-            pieces[first].text = f"\u00a0{pieces[first].text}"
+        before = text[begin - 1]
+        fraction = _FRACTION.match(text, begin)
+        if fraction is not None and fraction.end(1) <= start:
+            if before.isdecimal():
+                pieces[first].text = f"\u00a0{pieces[first].text}"
+        elif _glues(before) and _RAISED_NUMBER.fullmatch(text, begin, start):
+            for piece in pieces[first:index]:
+                piece.text = piece.text.translate(_SUPERSCRIPTS)
+
+
+def _glues(before: str) -> bool:
+    """O número vem colado a texto; depois de espaço, barra ou abertura, ele já está separado."""
+    return not (
+        before.isspace() or before in "/\u2044" or unicodedata.category(before) in ("Ps", "Pi")
+    )
 
 
 def _mark(text: str) -> str:
@@ -628,7 +647,7 @@ class _Run:
             runs.append(Inline(LINE_BREAK))
 
     def _runs(self, pieces: list[_Piece]) -> tuple[Inline, ...]:
-        _separate_fractions(pieces)
+        _keep_raised_numbers(pieces)
         runs: list[Inline] = []
         last_space, last_pre = True, False
         for piece in pieces:

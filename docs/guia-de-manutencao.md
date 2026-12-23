@@ -230,7 +230,8 @@ e o caminho de evolução (`grep -rn "ponytail:" src apps`).
 
 | Decisão | Regra | Onde |
 |---|---|---|
-| Fração mista | `<sup>` numérico colado a um número e seguido de `/` ou `⁄` e de outro número: entra um espaço não separável antes do numerador ("3 1/2", não "31/2") | `_separate_fractions` |
+| Fração mista | `<sup>` numérico colado a um número e seguido de `/` ou `⁄` e de outro número: entra um espaço não separável antes do numerador ("3 1/2", não "31/2") | `_keep_raised_numbers` |
+| Expoente | outro `<sup>` só com número (com ou sem sinal), colado ao texto anterior: vira sobrescrito Unicode ("10⁶", não "106"). Vale também para chamada de nota sem marca. Letras, vírgulas e `<sub>` ficam como estão | `_keep_raised_numbers` |
 | Quebra de linha | `<br>` vira um `Inline` só com `LINE_BREAK` e sai na nota como `<br>`, sem abrir outro bloco. Em título vira espaço | `_break_line` |
 | Link de volta sem marca | link, dentro da nota, para o bloco que a chama, e cujo texto só repete o da chamada ou é um símbolo. Depende de a chamada estar marcada como `noteref`; com outro texto, é conteúdo | `_is_backlink` |
 
