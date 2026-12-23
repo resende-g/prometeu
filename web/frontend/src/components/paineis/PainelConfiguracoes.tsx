@@ -2,15 +2,20 @@ import { useRef } from "react";
 import type { EntradaAutomatica } from "../../hooks/useEntradaAutomatica";
 import { Termos } from "../../pages/Termos";
 import { Icone } from "../Icone";
+import { MarcaResende } from "../MarcaResende";
 import { SecaoAtualizacoes } from "./SecaoAtualizacoes";
 import { SecaoEntrada } from "./SecaoEntrada";
+import { SecaoVault } from "./SecaoVault";
 
 export interface InfoServidor {
   vault: string;
   versao: string;
+  podeTrocarVault?: boolean;
 }
 
-/** Painel Configurações: pasta de entrada, atualizações, aparência, sobre e termos. */
+const PORTFOLIO = "https://resende-g.github.io/";
+
+/** Painel Configurações: vault, pasta de entrada, atualizações, aparência, sobre e portfólio. */
 export function PainelConfiguracoes({
   servidor,
   entrada = null,
@@ -26,6 +31,8 @@ export function PainelConfiguracoes({
 
   return (
     <div className="painel painel--config">
+      {servidor && <SecaoVault vault={servidor.vault} podeTrocar={servidor.podeTrocarVault ?? false} />}
+
       {entrada && <SecaoEntrada entrada={entrada} />}
 
       <SecaoAtualizacoes />
@@ -46,8 +53,6 @@ export function PainelConfiguracoes({
         <h2 id="cfg-sobre">Sobre</h2>
         {servidor && (
           <dl>
-            <dt>Vault</dt>
-            <dd>{servidor.vault}</dd>
             <dt>Versão</dt>
             <dd>{servidor.versao}</dd>
           </dl>
@@ -56,6 +61,15 @@ export function PainelConfiguracoes({
           <Icone nome="termos" size={16} /> Termos e privacidade
         </button>
       </section>
+
+      <a className="painel__portfolio" href={PORTFOLIO} target="_blank" rel="noopener noreferrer">
+        <MarcaResende altura={20} />
+        <span>
+          Portfólio do Gabriel Resende
+          <small>resende-g.github.io, abre no navegador</small>
+        </span>
+        <Icone nome="sair" size={18} />
+      </a>
 
       <dialog ref={termos} className="chapa painel__dialogo" aria-label="Termos e privacidade">
         <Termos />

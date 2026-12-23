@@ -231,6 +231,14 @@ describe("PainelMarkdown — notas do Prometeu", () => {
     ]);
   });
 
+  it("o bloco excalidraw aparece como desenho; danificado, avisa sem mostrar o JSON", () => {
+    const cena = '{"elements":[{"id":"a","type":"rectangle","x":0,"y":0,"width":9,"height":9}]}';
+    const html = renderizar(`\`\`\`excalidraw\n${cena}\n\`\`\``);
+    expect(html).toContain('aria-label="Desenho com 1 elemento"');
+    expect(html).not.toContain("elements");
+    expect(renderizar("```excalidraw\n{x\n```")).toContain("danificado");
+  });
+
   it("entrada hostil não trava nem estoura a pilha", () => {
     const inicio = performance.now();
     for (const t of ["*a ", "**a", "[", "[[", "![", "`a``", "==a", "%%", "> ", "<strong>", "_a", "- ", "|a", "[^1]"]) {

@@ -71,6 +71,18 @@ main {
   padding: var(--space-2) var(--space-3);
   font-size: 1.4rem;
 }
+.pagina-grafo__arvore {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: var(--space-2);
+  vertical-align: top;
+  padding: 0.55rem 0.9rem;
+  color: var(--text);
+  font-family: var(--font-sans);
+  letter-spacing: normal;
+  text-transform: none;
+}
 .titulo-flutuante::after {
   display: none;
 }
@@ -104,6 +116,11 @@ td {
 }
 .girar {
   animation: girar 1s linear infinite;
+}
+@keyframes esperar {
+  50% {
+    opacity: 0.3;
+  }
 }
 @keyframes girar {
   to {
@@ -162,7 +179,9 @@ dd {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  /* Sem giro, o aviso de carregando pulsa: quem desligou as animações ainda vê que há algo em curso.
+     O !important vence a regra geral de reset.css. */
   .girar {
-    animation: none;
+    animation: esperar 1.8s ease-in-out infinite !important;
   }
 }

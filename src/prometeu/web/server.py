@@ -29,11 +29,14 @@ from prometeu.web.api import (
     ServicoUpload,
     config,
     ler_anexo,
+    ler_corpo_upload,
+    parametros,
     verificar_csrf,
     verificar_host,
     verificar_host_estatico,
     verificar_token,
 )
+from prometeu.web.editor import MAX_CORPO_BYTES, Editor
 from prometeu.web.entrada_automatica import INTERVALO_S, EntradaAutomatica
 from prometeu.web.middleware import CABECALHOS_DE_SEGURANCA, HOST_LOOPBACK
 from prometeu.web.token import gerar_token
@@ -55,6 +58,8 @@ _ROTA_UPLOAD = "/api/upload"
 _ROTA_INTEGRACOES = "/api/integracoes"
 _ROTA_ATUALIZAR = "/api/atualizacoes/instalar"
 _ROTA_ENTRADA = "/api/entrada-automatica"
+_ROTA_EDITOR = "/api/editor"
+_ROTA_TROCAR_VAULT = "/api/vault/trocar"
 _ACOES_ENTRADA = {
     _ROTA_ENTRADA + "/ligar": EntradaAutomatica.ligar,
     _ROTA_ENTRADA + "/desligar": EntradaAutomatica.desligar,
@@ -296,7 +301,10 @@ class _Tratador(BaseHTTPRequestHandler):
             {"codigo": erro.codigo, "mensagem": erro.mensagem}, ensure_ascii=False
         ).encode("utf-8")
         caminho = getattr(self, "path", "").partition("?")[0]
-        permitido = "POST" if caminho == _ROTA_UPLOAD or caminho in _ACOES_ENTRADA else "GET, HEAD"
+        so_post = caminho in (_ROTA_UPLOAD, _ROTA_TROCAR_VAULT) or caminho in _ACOES_ENTRADA
+        permitido = "POST" if so_post else "GET, HEAD"
+        if caminho == _ROTA_EDITOR:
+            permitido = "GET, HEAD, POST"
         extras = (("Allow", permitido),) if erro.status == 405 else ()
         self._enviar(erro.status, corpo, "application/json", extras)
 
@@ -365,7 +373,9 @@ class _Tratador(BaseHTTPRequestHandler):
             if self.command not in ("GET", "HEAD"):
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
             corpo = json.dumps(
-                config(web.vault, watch=web.watch), ensure_ascii=False, separators=(",", ":")
+                config(web.vault, watch=web.watch, pode_trocar=web.trocar_vault is not None),
+                ensure_ascii=False,
+                separators=(",", ":"),
             ).encode("utf-8")
             self._enviar(200, corpo, "application/json")
         elif caminho.startswith(_PREFIXO_ANEXO):
@@ -409,6 +419,13 @@ class _Tratador(BaseHTTPRequestHandler):
             self._integracoes(caminho[len(_ROTA_INTEGRACOES) :].lstrip("/"))
         elif caminho == _ROTA_ENTRADA or caminho in _ACOES_ENTRADA:
             self._entrada_automatica(_ACOES_ENTRADA.get(caminho))
+        elif caminho == _ROTA_EDITOR or caminho.startswith(_ROTA_EDITOR + "/"):
+            self._editor(caminho[len(_ROTA_EDITOR) :].lstrip("/"), query)
+        elif caminho == _ROTA_TROCAR_VAULT:
+            if self.command != "POST":
+                raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+            corpo = json.dumps({"trocou": web.pedir_troca_de_vault()}).encode("utf-8")
+            self._enviar(200, corpo, "application/json")
         elif caminho.startswith(_PREFIXO_INGESTAO):
             if self.command not in ("GET", "HEAD"):
                 raise ErroWeb(405, *_MENSAGENS_HTTP[405])
@@ -452,6 +469,46 @@ class _Tratador(BaseHTTPRequestHandler):
             "application/json",
         )
 
+    def _editor(self, rota: str, query: str) -> None:
+        """``GET`` abre (``?caminho=``), lista pastas ou sugere links; ``POST`` salva a nota."""
+        editor = self.server.web.editor
+        if self.command == "POST" and not rota:
+            tipo = (self.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if tipo != "application/json":
+                raise ErroWeb(415, "WEB_REQUEST_INVALID", "O corpo deve ser application/json.")
+            texto = self.headers.get("Content-Length")
+            if texto is None:
+                raise ErroWeb(411, *_MENSAGENS_HTTP[411])
+            if len(texto) > 9 or int(texto) > MAX_CORPO_BYTES:
+                raise ErroWeb(413, "WEB_REQUEST_INVALID", "A nota passa do limite de 4 MiB.")
+            corpo = editor.salvar(
+                ler_corpo_upload(
+                    self._leitor,
+                    max_bytes=MAX_CORPO_BYTES,
+                    timeout=self.server.web.prazo_corpo,
+                    esperado=int(texto),
+                )
+            )
+        elif self.command not in ("GET", "HEAD"):
+            raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+        else:
+            try:
+                if rota == "pastas":
+                    corpo = editor.pastas()
+                elif rota == "ligar":
+                    corpo = editor.ligar(parametros(query, {"q"}).get("q", ""))
+                elif not rota:
+                    corpo = editor.abrir(parametros(query, {"caminho"}).get("caminho", ""))
+                else:
+                    raise ErroWeb(404, *_MENSAGENS_HTTP[404])
+            except InputError as erro:
+                raise ErroWeb(400, erro.code, str(erro)) from None
+        self._enviar(
+            200,
+            json.dumps(corpo, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+            "application/json",
+        )
+
     def _receber_upload(self) -> None:
         """Valida pelos cabeçalhos e só então lê o corpo (``Content-Length`` já conferido)."""
         web = self.server.web
@@ -488,6 +545,7 @@ class ServidorWeb:
         ingestor: Ingestor | None = None,
         atualizador: Atualizador | None = None,
         intervalo_entrada_s: float = INTERVALO_S,
+        trocar_vault: Callable[[], bool] | None = None,
     ) -> None:
         self.estaticos = _montar_estaticos(_PASTA_ESTATICA)
         if not vault.is_dir():
@@ -499,8 +557,10 @@ class ServidorWeb:
         self.max_conexoes = max_conexoes
         self.watch = watch
         self.leitura = LeituraGrafo(vault, prazo_s=prazo_consulta_s, teto_bytes=teto_resposta_bytes)
+        self.editor = Editor(vault, self.leitura.abrir)
         self.upload = ServicoUpload(vault, ingestor=ingestor)
         self.atualizador = atualizador
+        self.trocar_vault = trocar_vault
         self.entrada = EntradaAutomatica(
             vault, self.upload.ingestoes, ingestor=ingestor, intervalo_s=intervalo_entrada_s
         )
@@ -519,6 +579,25 @@ class ServidorWeb:
         )
         self._thread.start()
         self.entrada.iniciar()
+
+    def pedir_troca_de_vault(self) -> bool:
+        """Abre o seletor de pasta do aplicativo; ``False`` se a pessoa cancelou.
+
+        A vaga de ingestão fica reservada durante a escolha: trocar no meio de uma conversão a
+        perderia. Só o aplicativo passa ``trocar_vault``; no navegador não há como escolher.
+        """
+        if self.trocar_vault is None:
+            raise ErroWeb(
+                409, "VAULT_SWITCH_NOT_SUPPORTED", "Só o aplicativo do Prometeu troca de vault."
+            )
+        vaga = self.upload.ingestoes.iniciar("")
+        trocou = False
+        try:
+            trocou = self.trocar_vault()
+        finally:
+            if not trocou:
+                self.upload.ingestoes.finalizar(vaga)
+        return trocou
 
     def endereco_escuta(self) -> tuple[str, int]:
         assert self._http is not None

@@ -4,6 +4,21 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ## [Não lançado]
 
+### Adicionado
+- **Lápis embaixo do busto**, no Universo: cria uma nota de texto ou um canvas. As duas ficam em `prometeu/notas/`, em arquivos Markdown comuns, e salvam sozinhas.
+- **Nota de texto**: editor em página, com barra de formatação (títulos, negrito, itálico, realce, listas, tarefas, citação, código e tabela) e o Markdown como único formato salvo. O que o editor não sabe mostrar aparece como texto e volta ao arquivo.
+- **Canvas**: desenho com traço de mão (formas, setas que acompanham a forma em que estão presas, linhas, traço livre, texto, borracha, zoom, desfazer) e cartões de notas. O arquivo é uma nota Markdown com o desenho no formato aberto do Excalidraw e, embaixo, os textos e as ligações por extenso, para a busca, o grafo e a IA lerem.
+- **Detalhes da nota**, nos dois: pasta, tags, propriedades e ligações. Para ligar a outra nota, digite `[[` ou use **Ligar nota**. Mudar o título ou a pasta corrige os links das outras notas de `prometeu/notas/`.
+- Se o arquivo mudou em outro programa, o editor não o sobrescreve: mostra o conflito e deixa escolher. A versão anterior vai para `.prometeu/backup/`.
+- **Árvore**, terceira vista do cosmos: o vault é o caule, cada pasta é um galho, cada subpasta um galho menor e cada nota uma folha. Leis, tags e afins que não têm nota no vault ficam como folhas no chão.
+- Zoom com os botões **+** e **−** no universo, no cérebro e na árvore; também com a roda do mouse, com as teclas `+`, `-` e `0`, e arrastando o fundo para mover. No universo, pontos pequenos continuam nítidos ao aproximar.
+- **Mudar de vault** em Configurações, no aplicativo do Windows: escolhe outra pasta e reabre nela, sem reinstalar nem editar arquivo. No navegador, a tela mostra o comando equivalente.
+- **Portfólio** no fim das Configurações: abre <https://resende-g.github.io/> no navegador.
+
+### Corrigido
+- Aplicativo do Windows: janelas pretas de terminal apareciam enquanto o Prometeu estava aberto, a cada documento lido e a cada consulta do painel **Conectar com IA**. Os programas que ele chama agora abrem sem janela.
+- Nada indicava que algo estava carregando: o ícone de carregamento ficava parado quando o sistema pede menos movimento, e várias esperas não tinham aviso. Agora um aviso com o que está acontecendo aparece em toda espera de mais de um quarto de segundo, inclusive na leitura de documentos e na abertura do aplicativo.
+
 ### Alterado
 - `README.md` e `SECURITY.md` indicam o canal privado do GitHub (**Security → Report a vulnerability**) para relatar falhas de segurança, no lugar do aviso de que não havia canal.
 

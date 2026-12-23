@@ -9,6 +9,7 @@ import "./styles/paginas.css";
 import "./styles/universo.css";
 import "./styles/cabecalho.css";
 import "./styles/leitor.css";
+import "./styles/editor.css";
 
 const raiz = document.getElementById("raiz");
 if (!raiz) throw new Error("elemento #raiz ausente");

@@ -25,6 +25,7 @@ FOLDERS = (
     "pessoas",
     "anexos",
     "_entrada",
+    "notas",
 )
 ROOT_FOLDER = "prometeu"
 DOCUMENTS_FOLDER = "documentos"
@@ -167,7 +168,7 @@ class VaultLayout:
         base = self.root / ROOT_FOLDER
         folders = [self.root / INDEX_FOLDER, self.root / INDEX_FOLDER / "backup"]
         folders += [base / folder for folder in FOLDERS]
-        for nested in ("anexos", "documentos"):  # anexos/<nota>/ e documentos/<assunto>/
+        for nested in ("anexos", "documentos", "notas"):  # subpastas de primeiro nível
             with suppress(OSError):
                 folders += [
                     Path(entry.path)

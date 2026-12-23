@@ -69,7 +69,8 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | Grafo | Regras determinísticas, SQLite + FTS5, indexação incremental, notas de entidade, consultas | Funciona (gate G, 0.3.0) |
 | `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (gate G, 0.3.0) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
-| Interface web | Universo e Cérebro, grafo navegável e envio de vários documentos, em `127.0.0.1` | Funciona (gates I e J; interface em vidro na 0.3.3) |
+| Interface web | Universo, Cérebro e Árvore, grafo navegável e envio de vários documentos, em `127.0.0.1` | Funciona (gates I e J; interface em vidro na 0.3.3) |
+| Notas de texto e canvas | Escreva e desenhe no próprio Prometeu, sempre em Markdown, em `prometeu/notas/` | Funciona; ainda não lançado |
 | Pasta de entrada | Com o Prometeu aberto, documento novo em `prometeu/_entrada/` vira nota sozinho | Funciona (0.3.3); desligada por padrão |
 | Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Funciona (gate J, 0.3.1) |
 | `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Funciona (gate J, 0.3.1) |
@@ -148,14 +149,16 @@ O resultado vai para `src/prometeu/web/static`; não o inclua em commits. O apli
 
 `prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. A dock, no topo no computador e embaixo no celular, tem só ícones; passe o mouse para ver o nome:
 
-- **Ver como cérebro / Ver como universo**: alterna as duas vistas do cosmos. No cérebro, cada órbita ocupa um lobo.
+- **Ver como cérebro / árvore / universo**: alterna as três vistas do cosmos. No cérebro, cada órbita ocupa um lobo. Na árvore, cada pasta é um galho e cada nota, uma folha.
 - **Ajustes do céu**: agrupamento, nomes, giro e passeio.
 - **Filtrar notas**: os tipos de nota que aparecem no cosmos.
 - **Grafo detalhado**: abre o grafo em outra tela.
 - **Enviar** (o ícone em brasa): solte ali um ou vários PDF, EPUB ou DOCX; cada um vira nota e aparece no cosmos.
 - **Pasta de entrada** (em Configurações, desligada por padrão): com a opção ligada e o Prometeu aberto, todo documento novo que você puser em `prometeu/_entrada/` vira nota sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
+- **Lápis** (embaixo do busto): cria uma **nota de texto** ou um **canvas** em `prometeu/notas/`, com tags, propriedades e ligações a outras notas (digite `[[`). Tudo é salvo em Markdown.
+- **+ e −** (no canto): zoom em qualquer uma das vistas; a roda do mouse também serve, e arrastar o fundo move.
 - **Conectar com IA**: um clique registra o Prometeu no Claude Code, Claude Desktop, Codex ou Hermes; instala também as skills.
-- **Configurações**: pasta de entrada, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.
+- **Configurações**: mudar de vault (no aplicativo do Windows), pasta de entrada, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.
 
 <p align="center">
   <img src="docs/brand/assets/readme-cerebro.jpg" alt="A mesma tela na vista Cérebro: as notas de exemplo brilham sobre um cérebro desenhado com pontos" width="100%">

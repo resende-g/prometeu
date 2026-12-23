@@ -24,6 +24,7 @@ def test_ensure_creates_the_prometeu_tree_and_the_hidden_index_dir(tmp_path):
         "pessoas",
         "anexos",
         "_entrada",
+        "notas",
     )
 
 

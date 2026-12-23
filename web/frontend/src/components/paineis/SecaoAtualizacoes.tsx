@@ -41,7 +41,7 @@ export function SecaoAtualizacoes() {
   useEffect(() => {
     if (!atualizando) return;
     const id = window.setInterval(() => {
-      requisitar("/api/atualizacoes/instalar")
+      requisitar("/api/atualizacoes/instalar", { silenciosa: true })
         .then((d) => setAndamento(d as Andamento))
         // O servidor some quando o Prometeu fecha para instalar: a última mensagem continua valendo.
         .catch(() => window.clearInterval(id));

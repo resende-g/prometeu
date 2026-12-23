@@ -83,16 +83,22 @@ _ESTILO: Final = (
     "p{margin:0;color:#aeb3b8}.brasa{width:14px;height:14px;margin:0 auto 1rem;border-radius:50%;"
     "background:radial-gradient(#f3a65a,#d92332 60%,transparent 70%);"
     "animation:p 1.6s ease-in-out infinite}@keyframes p{50%{opacity:.35}}"
-    "@media (prefers-reduced-motion:reduce){.brasa{animation:none}}"
+    ".girar{width:34px;height:34px;margin:0 auto 1rem;border-radius:50%;box-sizing:border-box;"
+    "border:3px solid #2c3036;border-top-color:#d92332;animation:g .9s linear infinite}"
+    "@keyframes g{to{transform:rotate(1turn)}}"
+    # Com as animações do sistema desligadas, o aro pulsa em vez de girar: ainda mostra atividade.
+    "@media (prefers-reduced-motion:reduce){.brasa{animation:none}"
+    ".girar{animation:p 1.8s ease-in-out infinite}}"
 )
 
 
-def tela(mensagem: str, detalhe: str = "") -> str:
+def tela(mensagem: str, detalhe: str = "", *, carregando: bool = False) -> str:
     """Página local (sem rede) com o nome e uma linha de estado; texto sempre escapado."""
+    sinal = "girar" if carregando else "brasa"
     extra = f"<p>{html.escape(detalhe)}</p>" if detalhe else ""
     return (
         f"<!doctype html><html lang='pt-BR'><meta charset='utf-8'><style>{_ESTILO}</style>"
-        f"<main><div class='brasa'></div><h1>Prometeu</h1><p>{html.escape(mensagem)}</p>"
+        f"<main><div class='{sinal}'></div><h1>Prometeu</h1><p>{html.escape(mensagem)}</p>"
         f"{extra}</main></html>"
     )
 
@@ -126,8 +132,8 @@ def _icone_da_janela(janela: Any) -> None:
         pass
 
 
-def _escolher_vault(janela: Any, webview: Any) -> Path | None:
-    janela.load_html(tela("Escolha a pasta do seu vault do Obsidian."))
+def _perguntar_pasta(janela: Any, webview: Any) -> Path | None:
+    """Seletor de pasta do sistema; ``None`` se a pessoa cancelou ou a pasta não serve."""
     tipo = getattr(getattr(webview, "FileDialog", None), "FOLDER", None)
     if tipo is None:
         tipo = webview.FOLDER_DIALOG
@@ -145,31 +151,54 @@ class _Sessao:
         self.parar_evento = threading.Event()
         self.servidor: Any = None
         self.observador: threading.Thread | None = None
+        self.troca: threading.Thread | None = None
+        self._encerrada = False
+        self._trava = threading.Lock()
 
     def iniciar(self, janela: Any, webview: Any, config: Configuracao, pasta: Path) -> None:
-        from prometeu.application.atualizar import Atualizador
-        from prometeu.document.contracts import PrometeuError
-        from prometeu.graph.watch import observar
-        from prometeu.web.server import ServidorWeb
-
         _icone_da_janela(janela)
-        vault = config.vault if vault_valido(config.vault) else _escolher_vault(janela, webview)
+        vault = config.vault
+        if vault is None or not vault_valido(vault):
+            janela.load_html(tela("Escolha a pasta das suas notas (o vault)."))
+            vault = _perguntar_pasta(janela, webview)
         if vault is None:
             janela.load_html(tela("Nenhuma pasta escolhida.", "Feche e abra o Prometeu de novo."))
             return
         if vault != config.vault:
             config.vault = vault
             config.salvar(pasta)
+        self._abrir(janela, webview, config, pasta, vault)
+
+    def _abrir(
+        self,
+        janela: Any,
+        webview: Any,
+        config: Configuracao,
+        pasta: Path,
+        vault: Path,
+        dica: str = "",
+    ) -> bool:
+        """Indexa e serve ``vault``; em caso de falha explica na janela e devolve ``False``."""
+        from prometeu.application.atualizar import Atualizador
+        from prometeu.document.contracts import PrometeuError
+        from prometeu.graph.watch import observar
+        from prometeu.web.server import ServidorWeb
+
         janela.set_title(f"{TITULO} · {vault.name}")
-        janela.load_html(tela("Acendendo o universo…", f"Indexando {vault}"))
+        janela.load_html(tela("Acendendo o universo…", f"Indexando {vault}", carregando=True))
         primeira = threading.Event()
         falha: list[str] = []
+        parar = threading.Event()
+        with self._trava:
+            if self._encerrada:
+                return False
+            self.parar_evento = parar
 
         def observar_vault() -> None:
             try:
                 observar(
                     vault,
-                    parar=self.parar_evento.is_set,
+                    parar=parar.is_set,
                     ao_passar=lambda _passada: primeira.set(),
                 )
             except PrometeuError as erro:
@@ -181,25 +210,67 @@ class _Sessao:
         self.observador.start()
         primeira.wait()
         if falha:
-            janela.load_html(tela("Não foi possível indexar o vault.", falha[0]))
-            return
+            janela.load_html(tela("Não foi possível indexar o vault.", falha[0] + dica))
+            return False
         try:
-            self.servidor = ServidorWeb(
+            servidor = ServidorWeb(
                 vault=vault,
                 watch=True,
                 atualizador=Atualizador.da_instalacao(fechar=janela.destroy),
+                trocar_vault=lambda: self._trocar(janela, webview, config, pasta),
             )
-            self.servidor.iniciar()
+            servidor.iniciar()
         except PrometeuError as erro:
-            janela.load_html(tela("Não foi possível abrir a interface.", f"{erro.code}: {erro}"))
-            return
-        janela.load_url(self.servidor.url_inicial)
+            parar.set()
+            detalhe = f"{erro.code}: {erro}{dica}"
+            janela.load_html(tela("Não foi possível abrir a interface.", detalhe))
+            return False
+        with self._trava:
+            encerrada = self._encerrada
+            if not encerrada:
+                self.servidor = servidor
+        if encerrada:  # a janela fechou enquanto o vault abria
+            servidor.parar()
+            return False
+        janela.load_url(servidor.url_inicial)
+        return True
+
+    def _trocar(self, janela: Any, webview: Any, config: Configuracao, pasta: Path) -> bool:
+        """Pergunta outra pasta e, se for diferente, reabre a janela nela.
+
+        A reabertura roda em outra thread: quem chama é uma requisição do servidor que vai
+        parar, e ela precisa responder antes.
+        """
+        novo = _perguntar_pasta(janela, webview)
+        if novo is None or (config.vault is not None and novo == config.vault):
+            return False
+        self.troca = threading.Thread(
+            target=self._reabrir, args=(janela, webview, config, pasta, novo), daemon=True
+        )
+        self.troca.start()
+        return True
+
+    def _reabrir(
+        self, janela: Any, webview: Any, config: Configuracao, pasta: Path, novo: Path
+    ) -> None:
+        janela.load_html(tela("Trocando de vault…", str(novo), carregando=True))
+        self._desligar()
+        dica = " Feche e abra o Prometeu para voltar ao vault anterior."
+        if self._abrir(janela, webview, config, pasta, novo, dica):
+            config.vault = novo  # só guarda o que abriu: uma falha não prende a próxima abertura
+            config.salvar(pasta)
+
+    def _desligar(self) -> None:
+        with self._trava:
+            servidor, self.servidor = self.servidor, None
+            self.parar_evento.set()
+        if servidor is not None:
+            servidor.parar()
 
     def parar(self) -> None:
-        self.parar_evento.set()
-        if self.servidor is not None:
-            self.servidor.parar()
-            self.servidor = None
+        with self._trava:
+            self._encerrada = True
+        self._desligar()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -225,7 +296,7 @@ def main(argv: list[str] | None = None) -> int:
     sessao = _Sessao()
     janela = webview.create_window(
         f"{TITULO} {prometeu.__version__}",
-        html=tela("Abrindo…"),
+        html=tela("Abrindo…", carregando=True),
         width=1360,
         height=860,
         min_size=(900, 600),

@@ -6,7 +6,14 @@ import type { TipoNo } from "../grafo/tipos";
 import type { Agrupamento } from "./cena";
 
 export type Passeio = "desligado" | "1" | "5";
-export type Vista = "universo" | "neural";
+export type Vista = "universo" | "neural" | "arvore";
+
+/** Ordem em que o ícone da dock passa pelas vistas. */
+export const VISTAS: readonly Vista[] = ["universo", "neural", "arvore"];
+
+export function vistaSeguinte(vista: Vista): Vista {
+  return VISTAS[(VISTAS.indexOf(vista) + 1) % VISTAS.length] ?? "universo";
+}
 
 export interface AjustesCeu {
   vista: Vista;
@@ -40,7 +47,7 @@ export function lerAjustes(armazenamento: Pick<Storage, "getItem"> | null): Ajus
     if (!bruto) return AJUSTES_PADRAO;
     const dados = JSON.parse(bruto) as Partial<Record<keyof AjustesCeu, unknown>>;
     return {
-      vista: dados.vista === "neural" ? "neural" : "universo",
+      vista: VISTAS.find((v) => v === dados.vista) ?? "universo",
       agrupamento: dados.agrupamento === "pasta" ? "pasta" : "tipo",
       nomesOrbitas: dados.nomesOrbitas !== false,
       nomesEstrelas: dados.nomesEstrelas !== false,

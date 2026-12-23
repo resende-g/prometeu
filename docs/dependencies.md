@@ -194,3 +194,28 @@ nas mesmas versões, de `web/frontend`. O graphology só está ali porque
 `web/frontend/src/grafo/modelo.ts`, de onde vêm as cores das notas, o importa. O
 package-lock.json próprio fixa a resolução; nada disso entra no pacote Python.
 As actions `upload-pages-artifact` e `deploy-pages`, do GitHub, são fixadas por SHA.
+
+## Editor de notas — 2026-12-22
+
+O editor de texto da interface web (`web/frontend/src/editor/`) usa o ProseMirror. Escrever um
+editor sobre `contenteditable` sem biblioteca erra em seleção, teclado de celular, acentos por
+composição e colagem. Foram descartados: editores prontos que o embrulham (mais pacotes, HTML
+como formato) e um campo de Markdown puro (não atende ao pedido de um editor em página). Versões
+exatas no `package.json` e no lock; `npm audit` sem vulnerabilidades em 2026-12-22. O pacote é
+carregado só ao abrir o editor.
+
+| Dependência | Versão | Finalidade | Licença |
+| --- | --- | --- | --- |
+| prosemirror-model | 1.26.0 | Esquema e documento | MIT |
+| prosemirror-state | 1.4.4 | Estado e seleção | MIT |
+| prosemirror-transform | 1.13.1 | Mudanças do documento | MIT |
+| prosemirror-view | 1.45.0 | Edição no navegador | MIT |
+| prosemirror-commands | 1.7.3 | Comandos de edição | MIT |
+| prosemirror-keymap | 1.2.3 | Atalhos | MIT |
+| prosemirror-history | 1.5.3 | Desfazer e refazer | MIT |
+| prosemirror-inputrules | 1.7.0 | Atalhos ao digitar (`# `, `- `) | MIT |
+| prosemirror-schema-list | 1.6.1 | Listas | MIT |
+| prosemirror-tables | 1.8.5 | Tabelas | MIT |
+
+Transitivas: orderedmap 2.1.1, rope-sequence 1.3.4 e w3c-keyname 2.2.8, todas MIT. O leitor e o
+escritor de Markdown são nossos: nenhum pacote que gere HTML entrou. O canvas não tem dependência.

@@ -60,6 +60,13 @@
   top: auto;
   bottom: 5rem;
 }
+/* Com zoom ou passeio o centro sai do lugar: o nome sai junto. */
+.universo__nucleo {
+  transition: opacity 0.25s ease-out;
+}
+.universo__nucleo--longe {
+  opacity: 0;
+}
 /* Sem o traço de brasa dos outros títulos: o centro fica discreto. */
 .universo__nucleo h1::after {
   content: none;
@@ -153,6 +160,105 @@
   width: 2.5rem;
   height: 2.5rem;
   pointer-events: none;
+}
+
+/* Lápis embaixo do busto e o menu do que criar. */
+.criar {
+  position: absolute;
+  top: 4.1rem;
+  left: 1.25rem;
+  z-index: 4;
+}
+.criar__botao {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 12px;
+  color: var(--text);
+}
+.criar__botao:hover,
+.criar__botao[aria-expanded="true"] {
+  border-color: var(--text);
+  color: var(--text);
+}
+.criar__menu {
+  position: absolute;
+  top: 0;
+  left: 3rem;
+  display: grid;
+  gap: 0.15rem;
+  width: min(19rem, calc(100vw - 5rem));
+  padding: 0.35rem;
+}
+.criar__menu button {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6rem 0.7rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+}
+.criar__menu button:hover,
+.criar__menu button:focus-visible {
+  background: rgba(235, 213, 179, 0.1);
+}
+.criar__menu svg {
+  flex: none;
+}
+.criar__menu span {
+  display: grid;
+}
+.criar__menu small {
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+
+.zoom {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 2;
+  display: grid;
+  justify-items: center;
+  padding: 0.25rem;
+  border-radius: 14px;
+}
+.zoom button {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+}
+.zoom button:not(:disabled):hover {
+  background: rgba(235, 213, 179, 0.12);
+}
+.zoom button:disabled {
+  opacity: 0.4;
+}
+.zoom .zoom__valor {
+  height: 1.5rem;
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+.zoom .zoom__valor:disabled {
+  opacity: 1;
 }
 
 .universo__estado {
@@ -256,13 +362,20 @@
 .universo__selecao dd {
   overflow-wrap: anywhere;
 }
-.universo__selecao > button:not(.universo__fechar) {
-  align-self: start;
+.universo__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.universo__acoes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   background: transparent;
   color: var(--text);
   border: 1px solid var(--text-muted);
 }
-.universo__selecao > button:not(.universo__fechar):hover {
+.universo__acoes button:hover {
   background: rgba(235, 213, 179, 0.08);
 }
 .universo__fechar {
@@ -366,6 +479,15 @@
     width: 2rem;
     height: 2rem;
   }
+  .criar {
+    top: 6.4rem;
+    left: 0.65rem;
+  }
+  .zoom {
+    right: 0.75rem;
+    /* Acima da lista de órbitas, que no celular ocupa até três linhas. */
+    bottom: calc(13.5rem + env(safe-area-inset-bottom));
+  }
   .universo__estado {
     top: 4.2rem;
   }
@@ -390,5 +512,13 @@
 @media (prefers-reduced-motion: reduce) {
   .universo__estado--vivo .universo__pulso {
     animation: none;
+  }
+  .universo__nucleo {
+    transition: none;
+  }
+}
+@media (max-width: 720px) {
+  .cv .zoom {
+    bottom: 1rem;
   }
 }

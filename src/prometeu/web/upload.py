@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import unquote
 
+from prometeu.application.processo import SEM_JANELA
 from prometeu.document.contracts import InputError, PrometeuError
 from prometeu.vault.layout import ROOT_FOLDER, VaultLayout, check_name
 from prometeu.web.middleware import ErroWeb
@@ -197,6 +198,7 @@ def ingerir_em_subprocesso(vault: Path, nome: str) -> dict[str, Any]:
             timeout=PRAZO_INGESTAO_S,
             stdin=subprocess.DEVNULL,
             check=False,
+            creationflags=SEM_JANELA,
         )
     except subprocess.TimeoutExpired:
         return {"status": "failed", "codigo": "TIME_LIMIT", "nota": None}

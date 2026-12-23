@@ -87,6 +87,31 @@ test("em nenhuma largura o busto do canto encosta na dock, na busca ou no estado
   expect(cobertas).toEqual([]);
 });
 
+test("em nenhuma largura o lápis e o zoom ficam embaixo de outra coisa", async ({ page }) => {
+  await abrirPainel(page);
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await expect(page.getByRole("button", { name: "Criar nota" })).toBeVisible();
+  const cobertas: string[] = [];
+  for (let width = 320; width <= 1360; width += 16) {
+    await page.setViewportSize({ width, height: 700 });
+    const quais = await page.evaluate(() => {
+      const caixa = (s: string) => document.querySelector(s)!.getBoundingClientRect();
+      const outros = [".dock", ".universo__busca", ".universo__estado", ".universo__busto", ".universo__orbitas li:last-child"];
+      return [".criar__botao", ".zoom"].flatMap((s) => {
+        const a = caixa(s);
+        return outros
+          .filter((o) => {
+            const b = caixa(o);
+            return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          })
+          .map((o) => `${s} × ${o}`);
+      });
+    });
+    cobertas.push(...quais.map((q) => `${width}: ${q}`));
+  }
+  expect(cobertas).toEqual([]);
+});
+
 test("em nenhuma largura a dock encosta no painel da nota", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 768 });
   await abrirPainel(page);

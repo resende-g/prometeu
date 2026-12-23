@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 import type { EntradaAutomatica } from "../hooks/useEntradaAutomatica";
 import type { FilaEnvio } from "../hooks/useFilaEnvio";
 import { ROTAS, navegar, type IdRota } from "../rotas";
-import { mudarAjustes, useAjustes } from "../universo/estado";
+import { mudarAjustes, useAjustes, vistaSeguinte, type Vista } from "../universo/estado";
 import { Icone, type NomeIcone } from "./Icone";
 import { PainelAjustes } from "./paineis/PainelAjustes";
 import { PainelConfiguracoes, type InfoServidor } from "./paineis/PainelConfiguracoes";
@@ -40,6 +40,12 @@ const TITULO: Record<Painel, string> = {
   configuracoes: "Configurações",
 };
 
+const VISTA: Record<Vista, { nome: string; volta: string; icone: NomeIcone }> = {
+  universo: { nome: "universo", volta: "ao universo", icone: "universo" },
+  neural: { nome: "cérebro", volta: "ao cérebro", icone: "cerebro" },
+  arvore: { nome: "árvore", volta: "à árvore", icone: "arvore" },
+};
+
 export const DESCRICAO_ENVIO =
   "PDF, EPUB ou DOCX, um ou vários. Cada documento vira uma nota no seu vault, na pasta do assunto.";
 
@@ -55,7 +61,7 @@ interface Props {
 /**
  * Dock: ícones soltos sobre o cosmos, sem barra; o nome de cada um aparece ao passar o
  * mouse ou com o foco do teclado. No computador a dock fica no topo; no celular, embaixo. O
- * primeiro ícone alterna Universo e Cérebro; os outros abrem um painel de vidro (um por vez; fecha
+ * primeiro ícone passa por Universo, Cérebro e Árvore; os outros abrem um painel de vidro (um por vez; fecha
  * ao clicar fora ou com Esc), menos o do grafo detalhado, que leva a outra tela.
  */
 export function Navegacao({
@@ -95,13 +101,12 @@ export function Navegacao({
   };
 
   // No cosmos o ícone mostra a vista para onde ele leva; em outra tela, a vista a que ele volta.
-  const neural = vista === "neural";
   const noCosmos = atual === "inicio";
-  const paraCerebro = noCosmos ? !neural : neural;
-  const rotuloVista = `${noCosmos ? "Ver como" : "Voltar ao"} ${paraCerebro ? "cérebro" : "universo"}`;
+  const destino = noCosmos ? vistaSeguinte(vista) : vista;
+  const rotuloVista = noCosmos ? `Ver como ${VISTA[destino].nome}` : `Voltar ${VISTA[destino].volta}`;
   const trocarVista = () => {
     setAberto(null);
-    if (noCosmos) mudarAjustes({ vista: neural ? "universo" : "neural" });
+    if (noCosmos) mudarAjustes({ vista: destino });
     else navegar("inicio");
   };
 
@@ -132,7 +137,7 @@ export function Navegacao({
         <ul>
           <li>
             <button type="button" className="dock__item" aria-label={rotuloVista} onClick={trocarVista}>
-              <Icone key={rotuloVista} className="dock__vista" nome={paraCerebro ? "cerebro" : "universo"} size={22} />
+              <Icone key={rotuloVista} className="dock__vista" nome={VISTA[destino].icone} size={22} />
             </button>
             <span className="dock__dica" aria-hidden="true">
               {rotuloVista}
