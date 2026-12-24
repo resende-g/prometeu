@@ -31,6 +31,7 @@ import prometeu
 __all__ = ["Configuracao", "main", "pasta_de_configuracao", "vault_valido"]
 
 APP_ID: Final = "Resende.Prometeu"
+APP_ID_LINUX: Final = "io.github.resende_g.Prometeu"  # o nome do atalho em apps/linux
 TITULO: Final = "Prometeu"
 _ARQUIVO: Final = "app.json"
 _MAX_CONFIG_BYTES: Final = 64 * 1024
@@ -118,6 +119,26 @@ def _identidade_no_windows() -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
     except (AttributeError, OSError):
         pass
+
+
+def _identidade_no_linux() -> None:
+    """Liga a janela ao atalho do pacote: por este nome o painel acha o ícone e o título."""
+    if sys.platform != "linux":
+        return
+    try:
+        import gi  # type: ignore[import-not-found]
+
+        gi.require_version("Gdk", "3.0")
+        gi.require_version("Gtk", "3.0")
+        from gi.repository import GLib  # type: ignore[import-not-found]
+
+        GLib.set_prgname(APP_ID_LINUX)  # antes do GTK, que na falta dele usa o nome do Python
+        from gi.repository import Gdk, Gtk
+
+        Gdk.set_program_class(APP_ID_LINUX)
+        Gtk.Window.set_default_icon_name(APP_ID_LINUX)
+    except (ImportError, ValueError):
+        pass  # sem o GTK, ``webview.start`` falha em seguida e ``main`` explica o que instalar
 
 
 def _icone_da_janela(janela: Any) -> None:
@@ -291,6 +312,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
     _identidade_no_windows()
+    _identidade_no_linux()
     pasta = pasta_de_configuracao()
     config = Configuracao.carregar(pasta)
     if args.escolher_vault:

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.resende_g.Prometeu</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <name>Prometeu</name>
+  <summary>O universo do seu conhecimento</summary>
+  <developer_name>Gabriel Almeida Resende</developer_name>
+  <description>
+    <p>O Prometeu lê PDF, EPUB e DOCX, transforma cada documento em notas Markdown e mostra as ligações entre elas num mapa. As notas são arquivos comuns, numa pasta sua.</p>
+    <p>Tudo roda na sua máquina: nenhum documento é enviado para fora.</p>
+  </description>
+  <launchable type="desktop-id">io.github.resende_g.Prometeu.desktop</launchable>
+  <url type="homepage">https://github.com/resende-g/prometeu</url>
+  <url type="bugtracker">https://github.com/resende-g/prometeu/issues</url>
+  <content_rating type="oars-1.1"/>
+</component>

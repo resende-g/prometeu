@@ -1,0 +1,94 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Prometeu
+Upstream-Contact: https://github.com/resende-g/prometeu/issues
+Source: https://github.com/resende-g/prometeu
+Comment:
+ Este arquivo diz de onde vem cada parte do pacote. Os textos que não estão
+ aqui ficam em /usr/share/common-licenses e em /opt/prometeu/licencas.
+ .
+ Cada biblioteca Python instalada em
+ /opt/prometeu/python/lib/python3.13/site-packages traz a própria licença em
+ <biblioteca>.dist-info/licenses. O PyGObject, o pycairo e o proxy-tools não a
+ incluem e estão descritos abaixo.
+
+Files: *
+Copyright: 2026 Gabriel Almeida Resende
+License: Apache-2.0
+Comment: Avisos de terceiros em /opt/prometeu/licencas/NOTICE.
+
+Files: opt/prometeu/python/*
+Copyright: Python Software Foundation e os autores das bibliotecas embutidas
+License: Python-e-bibliotecas
+ Textos completos em /opt/prometeu/licencas/licencas-do-python.txt.
+Comment:
+ Python montado pelo projeto python-build-standalone:
+ https://github.com/astral-sh/python-build-standalone
+
+Files: opt/prometeu/python/lib/python3.13/site-packages/prometeu/web/static/*
+Copyright: 2026 Gabriel Almeida Resende e os autores das bibliotecas da interface
+License: Apache-2.0 and MIT
+ Textos completos das bibliotecas em
+ /opt/prometeu/licencas/licencas-da-interface.txt.
+
+Files: opt/prometeu/python/lib/python3.13/site-packages/gi/*
+Copyright: 1998-2003 James Henstridge
+           2005-2009 Johan Dahlin
+           2011 John (J5) Palmieri, Red Hat, Inc.
+           2013-2014 Simon Feltman
+           2015 Christoph Reiter e outros autores do PyGObject
+License: LGPL-2.1+
+Comment:
+ PyGObject sem alteração. Código-fonte: https://pypi.org/project/PyGObject/
+
+Files: opt/prometeu/python/lib/python3.13/site-packages/cairo/*
+Copyright: 2003 James Henstridge
+           2004-2011 Steven Chaplin
+           2017 Christoph Reiter e outros autores do pycairo
+License: LGPL-2.1
+Comment:
+ pycairo sem alteração, usado aqui pela LGPL-2.1 (a outra opção é a MPL-1.1).
+ Código-fonte: https://pypi.org/project/pycairo/
+
+Files: opt/prometeu/python/lib/python3.13/site-packages/proxy_tools/*
+Copyright: 2013 Armin Ronacher
+           2014 Jonathan Tushman
+License: BSD-3-Clause
+
+License: Apache-2.0
+ No Debian e no Ubuntu, o texto completo está em
+ /usr/share/common-licenses/Apache-2.0.
+
+License: LGPL-2.1+
+ Versão 2.1 da GNU Lesser General Public License ou qualquer versão posterior.
+ No Debian e no Ubuntu, o texto completo está em
+ /usr/share/common-licenses/LGPL-2.1.
+
+License: LGPL-2.1
+ Versão 2.1 da GNU Lesser General Public License. No Debian e no Ubuntu, o texto
+ completo está em /usr/share/common-licenses/LGPL-2.1.
+
+License: BSD-3-Clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the following conditions are met:
+ .
+ 1. Redistributions of source code must retain the above copyright notice, this
+ list of conditions and the following disclaimer.
+ .
+ 2. Redistributions in binary form must reproduce the above copyright notice,
+ this list of conditions and the following disclaimer in the documentation
+ and/or other materials provided with the distribution.
+ .
+ 3. Neither the name of the copyright holder nor the names of its contributors
+ may be used to endorse or promote products derived from this software without
+ specific prior written permission.
+ .
+ THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+ WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+ DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+ FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+ DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+ SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+ CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

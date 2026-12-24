@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Prometeu
+Comment=O universo do seu conhecimento
+Exec=/opt/prometeu/python/bin/python3 -I -m prometeu.app
+TryExec=/opt/prometeu/python/bin/python3
+Path=/opt/prometeu
+Icon=io.github.resende_g.Prometeu
+StartupWMClass=io.github.resende_g.Prometeu
+Categories=Office;
+Keywords=notas;markdown;grafo;conhecimento;vault;PDF;EPUB;
+Actions=trocar-vault;
+
+[Desktop Action trocar-vault]
+Name=Trocar o vault
+Exec=/opt/prometeu/python/bin/python3 -I -m prometeu.app --escolher-vault
