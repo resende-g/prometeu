@@ -23,7 +23,12 @@ from typing import Any, Final
 from prometeu.document.contracts import PrometeuError
 from prometeu.vault.layout import INDEX_FOLDER, ROOT_FOLDER, VaultLayout, is_link
 from prometeu.web.middleware import ErroWeb
-from prometeu.web.upload import IngestaoManager, Ingestor, ingerir_em_subprocesso
+from prometeu.web.upload import (
+    IngestaoManager,
+    Ingestor,
+    LeitorEmSubprocesso,
+    LeituraInterrompida,
+)
 
 __all__ = ["ARQUIVO_ESTADO", "EntradaAutomatica"]
 
@@ -86,7 +91,7 @@ class EntradaAutomatica:
         self._vault = vault
         self._layout = VaultLayout(vault)
         self._ingestoes = ingestoes
-        self._ingestor: Ingestor = ingestor if ingestor is not None else ingerir_em_subprocesso
+        self._ingestor: Ingestor = ingestor if ingestor is not None else LeitorEmSubprocesso()
         self._intervalo_s = intervalo_s
         self._trava = threading.Lock()  # protege o arquivo de estado e os campos abaixo
         self._processando: str | None = None
@@ -190,6 +195,13 @@ class EntradaAutomatica:
             info = os.lstat(self._layout.entrada_path(nome))
             self._anotar(nome, _Visto((info.st_mtime_ns, info.st_size)))
 
+    def esquecer(self, nome: str) -> None:
+        """Upload interrompido pelo fim do servidor: a varredura da próxima vez o lê."""
+        with suppress(PrometeuError, OSError), self._trava:
+            estado = self._ler()
+            if estado.vistos.pop(nome, None) is not None:
+                self._gravar(estado)
+
     def _anotar(self, nome: str, visto: _Visto) -> None:
         with self._trava:
             estado = self._ler()
@@ -266,7 +278,10 @@ class EntradaAutomatica:
                     return True
                 self._processando = nome
             self._ingestoes.processando(id_)
-            nota, codigo = self._executar(nome)
+            try:
+                nota, codigo = self._executar(nome)
+            except LeituraInterrompida:  # sem anotação, ele é relido na próxima vez
+                return False
             try:
                 self._anotar(nome, _Visto(assinatura, codigo))
             except (PrometeuError, OSError):  # disco cheio: não reler a cada 2 s
@@ -288,6 +303,8 @@ class EntradaAutomatica:
         """``(nota, None)`` se deu certo; ``(None, código)`` se falhou."""
         try:
             resultado = self._ingestor(self._vault, nome)
+        except LeituraInterrompida:
+            raise
         except Exception:  # noqa: BLE001  (código fixo, sem texto da exceção)
             return None, "INGEST_FAILED"
         if resultado.get("status") == "failed":
@@ -310,7 +327,7 @@ class EntradaAutomatica:
                 self.passada()
 
     def parar(self) -> None:
-        """Não espera um documento em leitura; sem anotação, ele é relido na próxima vez."""
+        """Para a varredura, sem esperar um documento em leitura (quem a encerra é o leitor)."""
         self._parar.set()
         if self._thread is not None:
             self._thread.join(timeout=1)

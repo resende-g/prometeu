@@ -6,12 +6,14 @@
    ``%APPDATA%\\Prometeu\\app.json`` (``~/.config/prometeu/app.json`` fora do Windows);
 2. indexa o vault e continua observando as mudanças, como ``prometeu index --watch``;
 3. sobe o servidor web local (só ``127.0.0.1``, com token) e abre a interface numa janela do
-   pywebview, que usa o motor do Edge (WebView2) no Windows.
+   pywebview, que usa o motor do Edge (WebView2) no Windows e o WebKitGTK no Linux
+   (``docs/design/linux-janela.md``).
 
 O pywebview é dependência só do aplicativo (``apps/windows/requirements-app.lock``), não do
-núcleo: sem ele, o módulo explica o que falta e sai com código 1. Ao fechar a janela, o servidor
-e a observação param. Nada sai da máquina; a internet só entra nos cliques em "Procurar
-atualizações" e "Atualizar agora" (este, só no aplicativo instalado pelo instalador do Windows).
+núcleo: sem ele, o módulo explica o que falta e sai com código 1. Ao fechar a janela, o servidor,
+a observação e a leitura em andamento param. Nada sai da máquina; a internet só entra nos cliques
+em "Procurar atualizações" e "Atualizar agora" (este, só no aplicativo instalado pelo instalador do
+Windows).
 """
 
 import argparse
@@ -283,7 +285,7 @@ def main(argv: list[str] | None = None) -> int:
         import webview  # type: ignore[import-not-found]
     except ImportError:
         print(
-            "O aplicativo precisa do pywebview (instalado pelo instalador do Windows). "
+            "O aplicativo precisa do pywebview (vem no Prometeu instalado). "
             "Sem ele, use: prometeu graph serve --vault <vault>",
             file=sys.stderr,
         )
@@ -303,8 +305,20 @@ def main(argv: list[str] | None = None) -> int:
         background_color="#090A0C",
     )
     janela.events.closed += sessao.parar
+    # Sem o motor fixo, o pywebview tenta o Qt primeiro no KDE.
+    motor = {"gui": "gtk"} if sys.platform == "linux" else {}
     try:
-        webview.start(sessao.iniciar, (janela, webview, config, pasta), private_mode=True)
+        webview.start(sessao.iniciar, (janela, webview, config, pasta), private_mode=True, **motor)
+    except webview.WebViewException:
+        if sys.platform != "linux":
+            raise
+        print(
+            "Não foi possível abrir a janela: falta o WebKitGTK 4.1. No Ubuntu e no Debian ele "
+            "vem nos pacotes gir1.2-webkit2-4.1 e gir1.2-gtk-3.0. "
+            "Sem ele, use: prometeu graph serve --vault <vault>",
+            file=sys.stderr,
+        )
+        return 1
     finally:
         sessao.parar()
     return 0

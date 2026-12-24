@@ -11,6 +11,7 @@ import io
 import json
 import os
 import secrets
+import signal
 import subprocess
 import sys
 import threading
@@ -18,7 +19,8 @@ import time
 import zipfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Any, Protocol
+from types import FrameType
+from typing import Any, NoReturn, Protocol
 from urllib.parse import unquote
 
 from prometeu.application.processo import SEM_JANELA
@@ -29,9 +31,10 @@ from prometeu.web.middleware import ErroWeb
 __all__ = [
     "LIMITE_UPLOAD_BYTES",
     "IngestaoManager",
+    "LeitorEmSubprocesso",
+    "LeituraInterrompida",
     "ServicoUpload",
     "detectar_formato_upload",
-    "ingerir_em_subprocesso",
     "ler_corpo_upload",
     "validar_nome_upload",
     "validar_upload",
@@ -39,6 +42,7 @@ __all__ = [
 
 LIMITE_UPLOAD_BYTES = 50 * 1024 * 1024
 PRAZO_INGESTAO_S = 150.0  # 120 s do pipeline + partida do processo filho
+_PRAZO_SAIDA_S = 3.0  # para o processo filho encerrar o worker e limpar os temporários
 _TIPO_DO_CORPO = "application/octet-stream"
 _PEDACO = 64 * 1024
 _MAX_ENTRADAS_ZIP = 2000
@@ -189,28 +193,77 @@ class IngestaoManager:
 # --- ingestão em processo filho ----------------------------------------------------------------
 
 
-def ingerir_em_subprocesso(vault: Path, nome: str) -> dict[str, Any]:
-    """Roda ``IngestPipeline`` sobre ``_entrada/<nome>`` num processo filho (thread principal)."""
-    try:
-        feito = subprocess.run(  # noqa: S603  (argumentos fixos; sem shell)
-            [sys.executable, "-m", "prometeu.web.upload", str(vault), nome],
-            capture_output=True,
-            timeout=PRAZO_INGESTAO_S,
-            stdin=subprocess.DEVNULL,
-            check=False,
-            creationflags=SEM_JANELA,
-        )
-    except subprocess.TimeoutExpired:
-        return {"status": "failed", "codigo": "TIME_LIMIT", "nota": None}
-    except OSError:
+class LeituraInterrompida(Exception):
+    """O servidor parou no meio da leitura: o documento não falhou e pode ser lido de novo."""
+
+
+class LeitorEmSubprocesso:
+    """Roda ``IngestPipeline`` sobre ``_entrada/<nome>`` num processo filho (thread principal).
+
+    ``parar`` encerra a leitura em andamento e recusa as seguintes; quem estava esperando o
+    resultado recebe ``LeituraInterrompida``.
+    """
+
+    def __init__(self) -> None:
+        self._trava = threading.Lock()
+        self._processo: subprocess.Popen[bytes] | None = None
+        self._parado = False
+
+    def __call__(self, vault: Path, nome: str) -> dict[str, Any]:
+        try:
+            with self._trava:
+                if self._parado:
+                    raise LeituraInterrompida
+                processo = self._processo = subprocess.Popen(  # noqa: S603  (argumentos fixos; sem shell)
+                    [sys.executable, "-m", "prometeu.web.upload", str(vault), nome],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=SEM_JANELA,
+                )
+        except OSError:
+            return {"status": "failed", "codigo": "INGEST_FAILED", "nota": None}
+        with processo:
+            try:
+                saida, _ = processo.communicate(timeout=PRAZO_INGESTAO_S)
+            except subprocess.TimeoutExpired:
+                return {"status": "failed", "codigo": "TIME_LIMIT", "nota": None}
+            finally:
+                _encerrar(processo)
+                with self._trava:
+                    self._processo = None
+        try:
+            resultado = json.loads(saida.decode("utf-8").strip().splitlines()[-1])
+            if isinstance(resultado, dict):
+                return resultado  # terminou antes de o pedido de parada chegar
+        except (ValueError, IndexError):
+            pass
+        if self._parado:
+            raise LeituraInterrompida
         return {"status": "failed", "codigo": "INGEST_FAILED", "nota": None}
+
+    def parar(self) -> None:
+        with self._trava:
+            self._parado = True
+            processo = self._processo
+        if processo is not None:
+            _encerrar(processo)
+
+
+def _encerrar(processo: subprocess.Popen[bytes]) -> None:
+    """Pede a saída e, se o processo não obedecer no prazo, mata.
+
+    No POSIX o pedido (``SIGTERM``) vira ``SystemExit`` no filho, e o supervisor dele mata o
+    worker ao sair. No Windows o filho termina na hora e o Job Object leva o worker junto.
+    """
+    if processo.poll() is not None:
+        return
+    processo.terminate()
     try:
-        resultado = json.loads(feito.stdout.decode("utf-8").strip().splitlines()[-1])
-        if isinstance(resultado, dict):
-            return resultado
-    except (ValueError, IndexError, UnicodeDecodeError):
-        pass
-    return {"status": "failed", "codigo": "INGEST_FAILED", "nota": None}
+        processo.wait(timeout=_PRAZO_SAIDA_S)
+    except subprocess.TimeoutExpired:
+        processo.kill()
+        processo.wait()
 
 
 def _ingerir_aqui(vault: Path, nome: str) -> dict[str, Any]:
@@ -226,7 +279,12 @@ def _ingerir_aqui(vault: Path, nome: str) -> dict[str, Any]:
     }
 
 
+def _sair(sinal: int, _quadro: FrameType | None) -> NoReturn:
+    raise SystemExit(128 + sinal)
+
+
 def _principal(argv: list[str]) -> int:
+    signal.signal(signal.SIGTERM, _sair)  # sai pelos ``finally``: worker e temporários
     try:
         resultado = _ingerir_aqui(Path(argv[1]), argv[2])
     except PrometeuError as erro:
@@ -245,10 +303,13 @@ class ServicoUpload:
 
     def __init__(self, vault: Path, *, ingestor: Ingestor | None = None) -> None:
         self._vault = vault
-        self._ingestor: Ingestor = ingestor if ingestor is not None else ingerir_em_subprocesso
+        self._ingestor: Ingestor = ingestor if ingestor is not None else LeitorEmSubprocesso()
+        self._leitura: threading.Thread | None = None
         self.ingestoes = IngestaoManager()
-        # Chamado com o nome gravado, antes da ingestão (a entrada automática não o relê).
+        # Chamados com o nome gravado: antes da ingestão (a entrada automática não o relê) e se
+        # o servidor parar no meio dela (a entrada automática volta a poder lê-lo).
         self.ao_depositar: Callable[[str], None] | None = None
+        self.ao_interromper: Callable[[str], None] | None = None
 
     def receber(
         self,
@@ -277,7 +338,10 @@ class ServicoUpload:
             gravado = self._depositar(nome, dados)
             if self.ao_depositar is not None:
                 self.ao_depositar(gravado)
-            threading.Thread(target=self._executar, args=(id_, gravado), daemon=True).start()
+            self._leitura = threading.Thread(
+                target=self._executar, args=(id_, gravado), daemon=True
+            )
+            self._leitura.start()
             disparada = True
         finally:
             if not disparada:
@@ -317,8 +381,17 @@ class ServicoUpload:
             else:
                 nota = resultado.get("nota")
                 self.ingestoes.concluir(id_, nota=str(nota) if nota else None)
+        except LeituraInterrompida:
+            if self.ao_interromper is not None:
+                self.ao_interromper(nome)
+            self.ingestoes.falhar(id_, "INGEST_FAILED")
         except Exception:  # noqa: BLE001  (código fixo, sem texto da exceção)
             self.ingestoes.falhar(id_, "INGEST_FAILED")
+
+    def aguardar(self, prazo_s: float) -> None:
+        """Espera a thread da leitura anotar o desfecho (depois de o leitor parar)."""
+        if self._leitura is not None:
+            self._leitura.join(timeout=prazo_s)
 
 
 if __name__ == "__main__":

@@ -4,6 +4,12 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ## [Não lançado]
 
+### Corrigido
+- Fechar o Prometeu no meio da leitura de um documento agora encerra a leitura. Antes ela continuava por até 150 s e ainda gravava a nota. O documento fica em `prometeu/_entrada/`; com a leitura automática ligada, é lido na próxima abertura.
+
+### Alterado
+- Linux: a janela do aplicativo usa sempre o GTK com o WebKitGTK 4.1 e, se ele faltar, diz quais pacotes instalar ([decisão](docs/design/linux-janela.md)). Ainda não há pacote para instalar.
+
 ## [0.3.6] — 2026-12-24 — Árvore no grafo detalhado e mais avisos de PDF
 
 ### Adicionado
