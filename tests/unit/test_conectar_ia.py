@@ -48,8 +48,9 @@ def vault(tmp_path: Path) -> Path:
 
 
 def test_comando_usa_este_python_e_troca_pythonw(tmp_path: Path, vault: Path) -> None:
-    assert ci.comando_mcp(vault, "/x/python")[:4] == [
+    assert ci.comando_mcp(vault, "/x/python")[:5] == [
         str(Path("/x/python")),
+        "-P",
         "-m",
         "prometeu",
         "mcp",

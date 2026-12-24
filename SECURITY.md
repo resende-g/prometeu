@@ -214,6 +214,9 @@ worker só lê o pedido do stdin depois de atribuído ao Job. A resposta do work
 com teto de bytes (`WORKER_IPC_LIMIT`); JSON inválido ou fora do esquema é recusado
 (`DOCUMENT_JSON_INVALID`, `DOCUMENT_JSON_LIMIT`), nunca desserializado por pickle.
 
+O servidor MCP registrado por Conectar com IA, o processo que a interface abre para ler um
+documento e o `prometeu.cmd` também usam `-P`: nenhum deles carrega módulos da pasta atual.
+
 ### Windows: diferenças de supervisão
 
 - **Job Objects.** Memória rígida por processo, tempo de CPU por processo,
