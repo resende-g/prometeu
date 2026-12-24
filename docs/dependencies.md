@@ -131,7 +131,7 @@ não entram no núcleo nem no `pyproject.toml`. Ficam travadas por hash em
 |---|---|---|---|---|
 | pywebview | 6.2.1 | BSD-3-Clause | 525 kB | janela nativa com GTK e WebKitGTK |
 | bottle | 0.13.5 | MIT | 105 kB | dependência declarada do pywebview |
-| proxy-tools | 0.1.0 | MIT | 3 kB (só código-fonte) | dependência declarada do pywebview |
+| proxy-tools | 0.1.0 | MIT no PyPI; o código vem do Werkzeug, BSD-3-Clause | 3 kB (só código-fonte) | dependência declarada do pywebview |
 | PyGObject | 3.50.0 | LGPL-2.1 ou posterior | 1,1 MB (só código-fonte) | ponte entre o Python e o GTK |
 | pycairo | 1.29.2 | LGPL-2.1 ou MPL-1.1 | 0,7 MB (só código-fonte) | exigido pelo PyGObject |
 
@@ -156,6 +156,14 @@ O PyGObject, o pycairo e o proxy-tools são compilados na montagem, com as ferra
 A compilação usa `--no-build-isolation`. Com o isolamento padrão, o pip baixaria ferramentas sem
 versão nem hash fixados. Nenhum desses pacotes tinha aviso no campo `vulnerabilities` do PyPI em
 2026-12-24.
+
+O Python do pacote é o CPython 3.13.18 da edição 20261215 do
+[python-build-standalone](https://github.com/astral-sh/python-build-standalone) (32 MB de download),
+com o SHA-256 `ff74eb4cbfedf13968cb04545b4626bbcd1c05bf976f7dbaa625cb5143ef44b7` conferido por
+`apps/linux/montar.sh`. As licenças dele e das bibliotecas embutidas estão em
+`apps/linux/licencas-do-python.txt` e vão no pacote, com as da interface web. O `montar.sh` retira o
+que o Prometeu não usa: Tcl/Tk, pip, a biblioteca para embutir o Python e o módulo `_dbm`. Este sai
+também pela licença, porque embute o Berkeley DB (Sleepycat).
 
 GTK, WebKitGTK, GLib e cairo vêm da distribuição e recebem as correções dela
 ([decisão do motor](design/linux-janela.md)).

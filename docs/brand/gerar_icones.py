@@ -14,6 +14,9 @@ Com ``--assistente <pasta>``, grava só as imagens das telas do instalador do Wi
 formato que o Inno Setup aceita em qualquer versão 6). ``apps/windows/montar.ps1`` chama assim; elas
 não ficam no repositório.
 
+Com ``--linux <pasta>``, grava só os ícones do menu do Linux, um PNG por tamanho, na estrutura do
+tema ``hicolor``. ``apps/linux/montar.sh`` chama assim; eles também não ficam no repositório.
+
 O fundo é transparente: nenhum quadrado atrás do busto. Até ``FIO_ATE`` px, o rosto clareia, os
 olhos crescem e a silhueta ganha um fio cinza: sem ele, o cabelo branco some em fundo branco e o
 queixo preto some na barra de tarefas escura do Windows. Só o ``apple-touch-icon`` e o ícone do
@@ -37,6 +40,8 @@ NOME = RAIZ / "docs" / "brand" / "fonte" / "prometeu-nome.png"
 # Medidas do Inno Setup para cada escala do Windows, de 100% a 250%.
 PEQUENAS = ((55, 55), (64, 68), (83, 80), (92, 97), (110, 106), (119, 123), (138, 140))
 LATERAIS = ((164, 314), (192, 386), (246, 459), (273, 556), (328, 604), (355, 700), (410, 797))
+LINUX = (16, 24, 32, 48, 64, 128, 256, 512)
+LINUX_ID = "io.github.resende_g.Prometeu"  # o nome do atalho em apps/linux
 _AMPLIACAO = 4  # o fio é desenhado maior e reduzido no fim, para ficar liso
 
 
@@ -107,6 +112,11 @@ def assistente(base: Image.Image, pasta: Path) -> None:
         tela.convert("RGB").save(pasta / f"lateral-{largura}.bmp")
 
 
+def linux(base: Image.Image, pasta: Path) -> None:
+    for lado in LINUX:
+        salvar(icone(base, lado), pasta / f"{lado}x{lado}" / "apps" / f"{LINUX_ID}.png")
+
+
 def com_fundo(base: Image.Image, lado: int) -> Image.Image:
     """O busto sobre preto, para o iOS."""
     tela = Image.new("RGBA", (lado, lado), (0, 0, 0, 255))
@@ -118,6 +128,9 @@ def main() -> None:
     base = Image.open(FONTE).convert("RGBA")
     if len(sys.argv) == 3 and sys.argv[1] == "--assistente":
         assistente(base, Path(sys.argv[2]))
+        return
+    if len(sys.argv) == 3 and sys.argv[1] == "--linux":
+        linux(base, Path(sys.argv[2]))
         return
     for lado in (192, 512):
         salvar(icone(base, lado), WEB / f"icone-{lado}.png")

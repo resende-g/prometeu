@@ -1,0 +1,3 @@
+#!/bin/sh
+# Comando "prometeu" do pacote (terminal e MCP). O -I ignora o PYTHONPATH e a pasta atual.
+exec /opt/prometeu/python/bin/python3 -I -m prometeu "$@"

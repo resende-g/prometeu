@@ -1,0 +1,22 @@
+Package: prometeu
+Version: @VERSAO@
+Architecture: amd64
+Maintainer: Gabriel Almeida Resende <163172943+resende-g@users.noreply.github.com>
+Installed-Size: @TAMANHO@
+Depends: ca-certificates,
+ gir1.2-gtk-3.0,
+ gir1.2-webkit2-4.1,
+ libc6 (>= 2.35),
+ libcairo-gobject2,
+ libcairo2,
+ libffi8,
+ libgirepository-1.0-1,
+ libglib2.0-0
+Section: text
+Priority: optional
+Homepage: https://github.com/resende-g/prometeu
+Description: transforma documentos em notas Markdown e as mostra num mapa
+ Lê PDF, EPUB e DOCX, cria notas Markdown numa pasta sua e mostra as ligações
+ entre elas. Tudo roda na sua máquina: nenhum documento é enviado para fora.
+ .
+ Remover o pacote não apaga as notas nem a configuração.
