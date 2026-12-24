@@ -71,18 +71,6 @@ main {
   padding: var(--space-2) var(--space-3);
   font-size: 1.4rem;
 }
-.pagina-grafo__arvore {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-left: var(--space-2);
-  vertical-align: top;
-  padding: 0.55rem 0.9rem;
-  color: var(--text);
-  font-family: var(--font-sans);
-  letter-spacing: normal;
-  text-transform: none;
-}
 .titulo-flutuante::after {
   display: none;
 }

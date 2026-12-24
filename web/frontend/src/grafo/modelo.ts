@@ -18,6 +18,8 @@ export const COR_TIPO: Record<TipoNo, string> = {
 
 /** Cor dos rótulos dos nós: osso sobre o fundo preto. */
 export const COR_ROTULO = "#EBD5B3";
+/** Fundo do nome do nó sob o mouse. */
+export const COR_FUNDO_ROTULO = "#1D1815";
 
 export const ROTULO_TIPO: Record<TipoNo, string> = {
   documento: "Documento",
@@ -161,8 +163,11 @@ export function aplicarEstadoVisual(grafo: Graph, ctx: ContextoVisual): void {
   grafo.updateEachEdgeAttributes(
     (_aresta, a, origem, destino) => {
       const oculta = !ctx.visiveis.has(origem) || !ctx.visiveis.has(destino);
-      const fora = ativo !== null && origem !== ativo && destino !== ativo && ctx.modoLeve !== true;
-      return { ...a, hidden: oculta || fora };
+      const toca = ativo !== null && (origem === ativo || destino === ativo);
+      // Na árvore, a madeira fica sempre à vista e as ligações só aparecem na nota em foco.
+      if (a.tipo === "galho") return { ...a, hidden: oculta };
+      if (a.tipo === "ligacao") return { ...a, hidden: oculta || !toca };
+      return { ...a, hidden: oculta || (ativo !== null && !toca && ctx.modoLeve !== true) };
     },
     { attributes: ["hidden"] },
   );

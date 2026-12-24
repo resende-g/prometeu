@@ -1,9 +1,9 @@
 # STATUS — Estado verificável do Prometeu
 
-- **Data desta revisão:** 2026-12-23
+- **Data desta revisão:** 2026-12-24
 - **Repositório:** `resende-g/prometeu`
 - **Branch de referência:** `main` em `d9bdcec` (merge do PR #42, versão 0.3.5)
-- **Versão do pacote:** 0.3.5 (`pyproject.toml`). Última release publicada: [`v0.3.5`](https://github.com/resende-g/prometeu/releases/tag/v0.3.5), em 2026-12-23, com o instalador do Windows e o `SHA256SUMS.txt`
+- **Versão do pacote:** 0.3.6 (`pyproject.toml`), a publicar pelo workflow `release`. Última release publicada: [`v0.3.5`](https://github.com/resende-g/prometeu/releases/tag/v0.3.5), em 2026-12-23, com o instalador do Windows e o `SHA256SUMS.txt`
 - **Estado geral:** gates A a J na `main`: conversão PDF → EPUB, ingestão PDF/EPUB/DOCX → Markdown, grafo, MCP, interface web com o Universo e aplicativo do Windows.
 - **Limite desta revisão:** lê o repositório, o `git log` da `main` e o CI hospedado pelo GitHub, e reexecuta a suíte só no Linux. As contagens de cada gate estão em [`docs/execution-status.md`](docs/execution-status.md) e [`docs/gates.md`](docs/gates.md), que continuam sendo os registros detalhados.
 
@@ -22,6 +22,7 @@
 | Leitor de notas em tela cheia | Funciona, desde a 0.3.4 | `GET /api/nota/<id>` e `LeitorNota.tsx`; testes em `test_seg_web_nota.py`, `LeitorNota.test.tsx` e `PainelMarkdown.test.tsx`; conferido num navegador no Linux (computador e celular), ainda não no aplicativo do Windows. Fórmulas matemáticas aparecem como texto |
 | Notas de texto e canvas (lápis) | Funciona, desde a 0.3.5 | `web/editor.py`, `vault/escritas.py`, `src/editor/` e `src/desenho/`; testes em `test_web_editor.py`, `test_vault_escritas.py`, `markdown.test.ts`, `cena.test.ts` e `FolhaEditor.test.tsx`; conferido num navegador no Linux (computador e celular), ainda não no aplicativo do Windows. O canvas não importa imagens |
 | Vista Árvore, zoom por botões e aviso de carregando | Funciona, desde a 0.3.5 | `universo/arvore.ts`, `universo/camera.ts`, `IndicadorAtividade.tsx`, com testes; conferido num navegador no Linux |
+| Grafo detalhado em forma de árvore | Funciona no navegador; entra na 0.3.6 | `web/frontend/src/grafo/arvore.ts` e `components/Grafo.tsx`; testes em `arvore.test.ts` e `e2e/grafo_arvore.spec.ts` |
 | Mudar de vault e processos sem janela de terminal | Testado só com substitutos; lançado na 0.3.5 | `app.py` e `application/processo.py`; `test_app.py` e `test_processo_sem_janela.py`. Falta conferir no aplicativo do Windows, onde os dois aparecem |
 | Leitura automática de `prometeu/_entrada/` | Funciona; desligada por padrão | Opção em Configurações; testes em `test_web_entrada_automatica*.py` e `test_seg_web_entrada_automatica.py`; conferida num navegador no Linux, ainda não no aplicativo do Windows |
 | Aplicativo do Windows | Funciona | Instalador montado pelo workflow `app-windows`; instalado e testado pelo mantenedor (informado em 2026-12-22); sem assinatura digital |

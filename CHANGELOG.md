@@ -4,8 +4,14 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ## [Não lançado]
 
+## [0.3.6] — 2026-12-24 — Árvore no grafo detalhado e mais avisos de PDF
+
 ### Adicionado
+- **Grafo detalhado em forma de árvore**: a escolha **Rede** ou **Árvore** fica no próprio painel do grafo, com a mesma busca e os mesmos filtros. As pastas são o caule e os galhos; as notas, folhas. Passar o mouse numa pasta destaca o que há nela; numa nota, mostra as ligações. A busca também acha pastas pelo nome. Substitui o botão que levava à Árvore da tela inicial.
 - PDF: `convert` e `ingest` avisam também quando há sinais de tabelas (`PDF_TABLES_FLATTENED`), que saem como texto corrido, e quando o idioma declarado no arquivo não parece ser o do texto (`PDF_LANGUAGE_MISMATCH`). O idioma declarado é mantido; no `convert`, `--language` informa outro.
+
+### Corrigido
+- Grafo detalhado: ocupava só parte da altura da janela; no celular, ficava atrás do painel de filtros; e o nome da nota sob o mouse saía claro sobre fundo branco.
 
 ### Alterado
 - PDF: o limite de páginas é conferido antes da leitura. Um livro acima do limite é recusado logo no começo, e a mensagem diz qual é o limite.

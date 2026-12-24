@@ -43,7 +43,7 @@ const AUREO = Math.PI * (3 - Math.sqrt(5));
 export const MAX_NIVEL = 4;
 const PASSOS = 12;
 
-interface Pasta {
+export interface Pasta {
   caminho: string;
   filhas: Map<string, Pasta>;
   notas: string[];
@@ -65,7 +65,7 @@ const direcao = (volta: number, alto: number): Ponto3 => ({
   z: Math.sin(volta) * Math.cos(alto),
 });
 
-function lerPastas(dados: RespostaGrafo): { raiz: Pasta; caidas: string[] } {
+export function lerPastas(dados: RespostaGrafo): { raiz: Pasta; caidas: string[] } {
   const raiz = nova("");
   const caidas: string[] = [];
   for (const no of [...dados.nos].sort((a, b) => a.id.localeCompare(b.id))) {
@@ -86,6 +86,10 @@ function lerPastas(dados: RespostaGrafo): { raiz: Pasta; caidas: string[] } {
   }
   return { raiz, caidas };
 }
+
+/** Subpastas, das mais cheias para as mais vazias. */
+export const emOrdem = (p: Pasta): Pasta[] =>
+  [...p.filhas.values()].sort((a, b) => b.total - a.total || a.caminho.localeCompare(b.caminho, "pt-BR"));
 
 /** Curva do galho: sai na direção dada e vai se virando para a luz. */
 function curva(de: Ponto3, rumo: Ponto3, comprimento: number, grossa: number, fina: number, subir: number) {
@@ -140,9 +144,6 @@ export function montarArvore(dados: RespostaGrafo, semente = 0x2f6e2b1): Arvore 
   };
 
   const todasDe = (p: Pasta): string[] => [...p.notas, ...[...p.filhas.values()].flatMap(todasDe)];
-  const emOrdem = (p: Pasta): Pasta[] =>
-    [...p.filhas.values()].sort((a, b) => b.total - a.total || a.caminho.localeCompare(b.caminho, "pt-BR"));
-
   const crescer = (pasta: Pasta, nivel: number, de: Ponto3 & { grossura: number }, rumo: Ponto3, comprimento: number) => {
     const grossa = Math.min(de.grossura * 0.72, 0.012 + 0.03 * Math.sqrt(pasta.total / Math.max(1, raiz.total)));
     const pontos = curva(de, rumo, comprimento, grossa, 0.004, 0.55);

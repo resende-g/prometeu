@@ -22,7 +22,7 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 </p>
 
 > [!NOTE]
-> **Estado atual (2026-12-23):** este repositório está na versão **0.3.5**. O instalador para Windows está na [release mais recente](https://github.com/resende-g/prometeu/releases/latest). O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
+> **Estado atual (2026-12-24):** este repositório está na versão **0.3.6**. O instalador para Windows está na [release mais recente](https://github.com/resende-g/prometeu/releases/latest). O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
 
 ## Começar
 
@@ -158,7 +158,7 @@ O resultado vai para `src/prometeu/web/static`; não o inclua em commits. O apli
 - **Ver como cérebro / árvore / universo**: alterna as três vistas do cosmos. No cérebro, cada órbita ocupa um lobo. Na árvore, cada pasta é um galho e cada nota, uma folha.
 - **Ajustes do céu**: agrupamento, nomes, giro e passeio.
 - **Filtrar notas**: os tipos de nota que aparecem no cosmos.
-- **Grafo detalhado**: abre o grafo em outra tela.
+- **Grafo detalhado**: abre o grafo em outra tela, em forma de **Rede** ou de **Árvore** (as pastas são galhos e as notas, folhas), com busca e filtros.
 - **Enviar** (o ícone em brasa): solte ali um ou vários PDF, EPUB ou DOCX; cada um vira nota e aparece no cosmos.
 - **Pasta de entrada** (em Configurações, desligada por padrão): com a opção ligada e o Prometeu aberto, todo documento novo que você puser em `prometeu/_entrada/` vira nota sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
 - **Lápis** (embaixo do busto): cria uma **nota de texto** ou um **canvas** em `prometeu/notas/`, com tags, propriedades e ligações a outras notas (digite `[[`). Tudo é salvo em Markdown.

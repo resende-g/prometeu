@@ -87,7 +87,12 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] PDF: parágrafos e hífens refeitos melhor; aviso de notas e de colunas
 - [x] EPUB: frações, expoentes, versos e notas de rodapé
 
-## Depois da 0.3.5
+## Versão 0.3.6
+
+- [x] Grafo detalhado em forma de rede ou de árvore
+- [x] PDF: aviso de tabelas e de idioma; limite de páginas conferido antes da leitura
+
+## Depois da 0.3.6
 
 - [ ] Aplicativo para iPhone: feito e testado no simulador; falta conferir no aparelho e publicar
 - [ ] Aplicativo para Android

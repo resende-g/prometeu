@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { mudarAjustes } from "../universo/estado";
 import { Conhecimento } from "./Conhecimento";
 import { ConectarIA } from "./ConectarIA";
 import { Configuracoes } from "./Configuracoes";
@@ -72,6 +73,16 @@ describe("Conhecimento", () => {
   it("pronto monta o grafo", () => {
     const m = html(<Conhecimento estado={{ tipo: "pronto", dados: GRAFO_EXEMPLO }} />);
     expect(m).toContain("grafo");
+  });
+  it("abre como árvore quando o cosmos está na vista Árvore, e como rede nas outras", () => {
+    const marcada = () =>
+      /<input type="radio"[^>]*checked=""[^>]*\/>\s*([^<]+)/.exec(
+        html(<Conhecimento estado={{ tipo: "pronto", dados: GRAFO_EXEMPLO }} />),
+      )?.[1];
+    expect(marcada()).toBe("Rede");
+    mudarAjustes({ vista: "arvore" });
+    expect(marcada()).toBe("Árvore");
+    mudarAjustes({ vista: "universo" });
   });
 });
 

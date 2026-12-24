@@ -1,5 +1,5 @@
 import type Graph from "graphology";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { construirGrafo } from "../grafo/modelo";
 import type { RespostaGrafo } from "../grafo/tipos";
 
@@ -64,14 +64,22 @@ export function useGrafo(dados: RespostaGrafo): Graph {
   return useMemo(() => construirGrafo(dados), [dados]);
 }
 
-/** Roda o layout em worker enquanto o componente estiver montado. */
+/**
+ * Roda o layout em worker enquanto o componente estiver montado e a rede, à vista. Cada grafo é
+ * disposto uma vez: voltar da árvore para a rede encontra os nós onde estavam.
+ */
 export function useLayout(
   grafo: Graph,
   aoAplicar: () => void,
   criar: CriarTrabalhador = criarTrabalhadorPadrao,
+  ligado = true,
 ): void {
+  const pronto = useRef<Graph | null>(null);
   useEffect(() => {
-    if (grafo.order === 0 || typeof Worker === "undefined") return;
-    return iniciarLayout(grafo, criar, aoAplicar);
-  }, [grafo, criar, aoAplicar]);
+    if (!ligado || pronto.current === grafo || grafo.order === 0 || typeof Worker === "undefined") return;
+    return iniciarLayout(grafo, criar, () => {
+      pronto.current = grafo;
+      aoAplicar();
+    });
+  }, [grafo, criar, aoAplicar, ligado]);
 }
