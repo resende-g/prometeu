@@ -41,7 +41,7 @@ from prometeu.web.editor import MAX_CORPO_BYTES, Editor
 from prometeu.web.entrada_automatica import INTERVALO_S, EntradaAutomatica
 from prometeu.web.middleware import CABECALHOS_DE_SEGURANCA, HOST_LOOPBACK
 from prometeu.web.token import gerar_token
-from prometeu.web.upload import Ingestor
+from prometeu.web.upload import Ingestor, LeitorEmSubprocesso
 
 __all__ = ["ServidorWeb", "construir_url_inicial", "gerar_token", "servir"]
 
@@ -573,6 +573,9 @@ class ServidorWeb:
         self.watch = watch
         self.leitura = LeituraGrafo(vault, prazo_s=prazo_consulta_s, teto_bytes=teto_resposta_bytes)
         self.editor = Editor(vault, self.leitura.abrir)
+        self._leitor = LeitorEmSubprocesso()
+        if ingestor is None:
+            ingestor = self._leitor
         self.upload = ServicoUpload(vault, ingestor=ingestor)
         self.atualizador = atualizador
         self.trocar_vault = trocar_vault
@@ -581,6 +584,7 @@ class ServidorWeb:
             vault, self.upload.ingestoes, ingestor=ingestor, intervalo_s=intervalo_entrada_s
         )
         self.upload.ao_depositar = self.entrada.registrar
+        self.upload.ao_interromper = self.entrada.esquecer
         self.token = gerar_token()
         self.porta = 0
         self._http: _Http | None = None
@@ -651,6 +655,9 @@ class ServidorWeb:
         return str(host), int(porta)
 
     def parar(self) -> None:
+        """Encerra a leitura em andamento, a varredura e a escuta; o servidor não volta."""
+        self._leitor.parar()
+        self.upload.aguardar(1)
         self.entrada.parar()
         self._desligar_escuta()
 
