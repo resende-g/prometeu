@@ -7,7 +7,7 @@
 #
 # 1. instala sem os pacotes recomendados: o que falta em "Depends" aparece aqui;
 # 2. roda o comando, lê um PDF sintético e responde como servidor MCP;
-# 3. abre a janela de verdade (testar_janela.py) com o Python do pacote;
+# 3. abre a janela de verdade (testar_janela.py) com o Python do pacote, em X11 e em Wayland;
 # 4. abre pelo atalho do menu e confere o nome e o ícone que a janela informa ao sistema;
 # 5. remove (com remove e com purge) e confere que as notas e a configuração não mudaram.
 set -euo pipefail
@@ -92,13 +92,32 @@ resposta = json.loads(fim.stdout.splitlines()[0])
 print(resposta["result"]["serverInfo"])
 PY
 
-etapa "janela"
+etapa "janela em X11"
 instalar xvfb xauth dbus x11-utils libgtk-3-bin
 na_tela() {
   como_pessoa xvfb-run --auto-servernum --server-args="-screen 0 1400x900x24" \
     dbus-run-session -- "$@"
 }
 na_tela "$py" "$raiz/apps/linux/testar_janela.py"
+
+etapa "janela em Wayland"
+instalar weston
+como_pessoa bash -s "$py" "$raiz/apps/linux/testar_janela.py" <<'SH' || falhar "a janela em Wayland"
+export XDG_RUNTIME_DIR="$HOME/execucao"
+mkdir -m 700 "$XDG_RUNTIME_DIR"
+# Até o weston 11, o backend é pedido pelo nome do arquivo.
+backend=headless
+weston --version | grep -qE ' (9|10|11)\.' && backend=headless-backend.so
+weston --backend="$backend" --width=1400 --height=900 --socket=teste --idle-time=0 \
+  < /dev/null > "$HOME/weston.log" 2>&1 &
+for _ in $(seq 50); do
+  [ -S "$XDG_RUNTIME_DIR/teste" ] && break
+  sleep 0.2
+done
+[ -S "$XDG_RUNTIME_DIR/teste" ] || { cat "$HOME/weston.log"; exit 1; }
+env -u DISPLAY WAYLAND_DISPLAY=teste GDK_BACKEND=wayland XDG_SESSION_TYPE=wayland \
+  dbus-run-session -- "$1" "$2" < /dev/null
+SH
 
 etapa "atalho do menu"
 como_pessoa "$py" -I - "$vault" <<'PY'
