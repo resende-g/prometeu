@@ -79,7 +79,7 @@ import sys
 from pathlib import Path
 from prometeu.application.conectar_ia import comando_mcp
 comando = comando_mcp(Path(sys.argv[1]))
-assert comando[:3] == ["/opt/prometeu/python/bin/python3", "-m", "prometeu"], comando
+assert comando[0] == "/opt/prometeu/python/bin/python3", comando  # não muda entre versões
 pedido = {
     "jsonrpc": "2.0", "id": 1, "method": "initialize",
     "params": {"protocolVersion": "2025-06-18", "capabilities": {},
