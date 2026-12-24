@@ -215,7 +215,7 @@ class LeitorEmSubprocesso:
                 if self._parado:
                     raise LeituraInterrompida
                 processo = self._processo = subprocess.Popen(  # noqa: S603  (argumentos fixos; sem shell)
-                    [sys.executable, "-m", "prometeu.web.upload", str(vault), nome],
+                    [sys.executable, "-P", "-m", "prometeu.web.upload", str(vault), nome],
                     stdin=subprocess.DEVNULL,
                     stdout=subprocess.PIPE,
                     stderr=subprocess.DEVNULL,

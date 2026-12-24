@@ -17,7 +17,7 @@ Regras: nenhum caminho vem da interface (a lista é fechada); antes de mudar um 
 copiado para ``<arquivo>.prometeu-<data>.bak``; a escrita é atômica (temporário ao lado +
 ``os.replace``); arquivo que é link simbólico, inválido ou grande demais é recusado sem tocar
 em nada; só a entrada ``prometeu`` é criada ou atualizada, o resto do arquivo fica como estava.
-O servidor MCP registrado é o deste Python: ``<python> -m prometeu mcp serve --vault <vault>``.
+O servidor MCP registrado é o deste Python: ``<python> -P -m prometeu mcp serve --vault <vault>``.
 """
 
 import json
@@ -81,11 +81,14 @@ def _executar_padrao(argumentos: Sequence[str]) -> "subprocess.CompletedProcess[
 
 
 def comando_mcp(vault: Path, python: str | None = None) -> list[str]:
-    """O comando que o cliente roda: este Python (``python.exe`` no lugar do ``pythonw.exe``)."""
+    """O comando que o cliente roda: este Python (``python.exe`` no lugar do ``pythonw.exe``).
+
+    O ``-P`` deixa fora do ``sys.path`` a pasta atual, que é a do projeto aberto no cliente.
+    """
     exe = Path(python or sys.executable)
     if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").is_file():
         exe = exe.parent / "python.exe"
-    return [str(exe), "-m", "prometeu", "mcp", "serve", "--vault", str(vault)]
+    return [str(exe), "-P", "-m", "prometeu", "mcp", "serve", "--vault", str(vault)]
 
 
 # --- arquivos -----------------------------------------------------------------------------------
