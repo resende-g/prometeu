@@ -1,0 +1,72 @@
+name: app-linux
+# Monta o pacote .deb do Prometeu (apps/linux/montar.sh), publica-o como artefato do run e o
+# instala, usa e remove nas três distribuições aceitas (apps/linux/testar_pacote.sh). Roda à mão
+# (workflow_dispatch), quando o app, a interface ou o núcleo mudam, e pode ser chamado por outro
+# workflow (workflow_call), que precisa dar "actions: read" para o job instalar baixar o artefato.
+on:
+  workflow_dispatch:
+  workflow_call:
+  push:
+    paths:
+      - 'apps/linux/**'
+      - 'src/prometeu/**'
+      - 'web/frontend/**'
+      - 'docs/brand/gerar_icones.py'
+      - 'docs/brand/assets/icone-fonte.webp'
+      - 'tests/support/pdf.py'
+      - 'NOTICE'
+      - 'pyproject.toml'
+      - 'requirements*.lock'
+      - '.github/workflows/app-linux.yml'
+permissions:
+  contents: read
+jobs:
+  montar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - name: Montar o pacote
+        run: ./apps/linux/montar.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Prometeu-Linux
+          path: build/linux/prometeu_*_amd64.deb
+          if-no-files-found: error
+          retention-days: 30
+
+  instalar:
+    needs: montar
+    name: instalar (${{ matrix.sistema }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - sistema: Ubuntu 22.04
+            imagem: ubuntu:22.04@sha256:f8094bc50f643efc04935a4bc01e4050c7e117cfaefc6653c8215aa876f7762f
+          - sistema: Ubuntu 24.04
+            imagem: ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+          - sistema: Debian 12
+            imagem: debian:12@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Pacote deste run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --name Prometeu-Linux --dir build/linux
+      - name: Instalar, usar e remover
+        env:
+          IMAGEM: ${{ matrix.imagem }}
+        run: |
+          docker run --rm --init --shm-size 1g --volume "$PWD:/fonte:ro" "$IMAGEM" \
+            /fonte/apps/linux/testar_pacote.sh "/fonte/$(ls build/linux/prometeu_*_amd64.deb)"
