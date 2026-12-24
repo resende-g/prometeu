@@ -1,0 +1,18 @@
+# Dependências só do aplicativo do Linux (janela do pywebview em GTK), travadas por hash.
+# Instale com --no-deps: cffi, pycparser e typing-extensions vêm de requirements*.lock.
+# GTK, WebKitGTK, GLib e cairo vêm da distribuição.
+# Arquivos universais ou código-fonte, conferidos em 2026-12-24.
+pywebview==6.2.1 \
+    --hash=sha256:9d07275f53894ab4d5e2e0e996227193e7187dec276d9b624dccbce029216b46
+bottle==0.13.5 \
+    --hash=sha256:34b4b21ca35a387d7870a5d05550620eb4eedc19210b8746040f809358f7ffa8
+proxy-tools==0.1.0 \
+    --hash=sha256:ccb3751f529c047e2d8a58440d86b205303cf0fe8146f784d1cbcd94f0a28010
+# Estes dois só existem em código-fonte. Compile com --no-build-isolation e as ferramentas de
+# requirements-montagem.lock, primeiro o pycairo: o PyGObject precisa dele instalado.
+pycairo==1.29.2 \
+    --hash=sha256:3e69fff74fe64f5ba2dfa31f67c6bdf26413342574047437d2ac520d35e9a489
+# 3.50.0 é a versão que o pywebview pede. A 3.51 em diante exige GLib 2.80, que o Ubuntu 22.04
+# e o Debian 12 não têm.
+pygobject==3.50.0 \
+    --hash=sha256:4500ad3dbf331773d8dedf7212544c999a76fc96b63a91b3dcac1e5925a1d103

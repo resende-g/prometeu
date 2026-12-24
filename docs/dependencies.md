@@ -121,6 +121,45 @@ O Python embutido é o pacote NuGet oficial `python` 3.13.17, com SHA-256 fixado
 `apps/windows/montar.ps1`; o instalador é compilado pelo Inno Setup 6 no workflow
 `app-windows`. Todas as actions dos workflows são fixadas por SHA.
 
+## Aplicativo do Linux — 2026-12-24
+
+Aprovadas pelo mantenedor em 2026-12-24, com o plano do Linux. Valem **só para o aplicativo** e
+não entram no núcleo nem no `pyproject.toml`. Ficam travadas por hash em
+`apps/linux/requirements-app.lock` e são instaladas com `--no-deps`:
+
+| Pacote | Versão | Licença | Tamanho no PyPI | Para quê |
+|---|---|---|---|---|
+| pywebview | 6.2.1 | BSD-3-Clause | 525 kB | janela nativa com GTK e WebKitGTK |
+| bottle | 0.13.5 | MIT | 105 kB | dependência declarada do pywebview |
+| proxy-tools | 0.1.0 | MIT | 3 kB (só código-fonte) | dependência declarada do pywebview |
+| PyGObject | 3.50.0 | LGPL-2.1 ou posterior | 1,1 MB (só código-fonte) | ponte entre o Python e o GTK |
+| pycairo | 1.29.2 | LGPL-2.1 ou MPL-1.1 | 0,7 MB (só código-fonte) | exigido pelo PyGObject |
+
+Os três primeiros são os mesmos arquivos do aplicativo do Windows. `cffi`, `pycparser` e
+`typing-extensions`, também exigidos, já estão em `requirements*.lock`.
+
+O PyGObject fica na 3.50.0, a versão que o pywebview 6.2.1 pede. A 3.51 em diante exige GLib 2.80,
+que o Ubuntu 22.04 e o Debian 12 não têm.
+
+O PyGObject, o pycairo e o proxy-tools são compilados na montagem, com as ferramentas de
+`apps/linux/requirements-montagem.lock`. Elas ficam num ambiente à parte e **não vão no pacote**:
+
+| Ferramenta | Versão | Licença | Para quê |
+|---|---|---|---|
+| meson-python | 0.22.1 | MIT | monta o PyGObject e o pycairo |
+| meson | 1.13.1 | Apache-2.0 | configura a compilação |
+| ninja | 1.13.2 | Apache-2.0 | executa a compilação |
+| packaging | 26.3 | Apache-2.0 ou BSD-2-Clause | exigido pelo meson-python |
+| pyproject-metadata | 0.12.1 | MIT | exigido pelo meson-python |
+| setuptools | 84.1.0 | MIT | monta o proxy-tools; mesma versão do `pyproject.toml` |
+
+A compilação usa `--no-build-isolation`. Com o isolamento padrão, o pip baixaria ferramentas sem
+versão nem hash fixados. Nenhum desses pacotes tinha aviso no campo `vulnerabilities` do PyPI em
+2026-12-24.
+
+GTK, WebKitGTK, GLib e cairo vêm da distribuição e recebem as correções dela
+([decisão do motor](design/linux-janela.md)).
+
 ## Aplicativo do iPhone — 2026-12-23
 
 Nenhum pacote novo: o motor do celular usa só a biblioteca padrão. O aplicativo embute o
