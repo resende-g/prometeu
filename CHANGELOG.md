@@ -11,6 +11,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - Linux: no pacote `.deb`, **Procurar atualizações** mostra a versão nova, o link dela e o comando para instalar. O Prometeu não baixa nem instala nada sozinho.
 
 ### Corrigido
+- Aplicativo do Windows: a janela e a barra de tarefas mostravam o ícone do Python. Agora mostram o do Prometeu desde a abertura.
 - Conectar com IA, no Hermes: **Reconectar** dizia que conectou, mas deixava o comando antigo. Agora troca o comando e mantém o resto do arquivo. Se o arquivo estiver num formato que não dá para trocar com segurança, avisa e não altera nada.
 - Fechar o Prometeu no meio da leitura de um documento agora encerra a leitura. Antes ela continuava por até 150 s e ainda gravava a nota. O documento fica em `prometeu/_entrada/`; com a leitura automática ligada, é lido na próxima abertura.
 - MCP: o roteiro do `mapa` mandava a IA usar `relacionados`, uma ferramenta que não existe. Agora cita só as que o servidor oferece.
