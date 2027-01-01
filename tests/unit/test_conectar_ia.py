@@ -156,6 +156,116 @@ def test_hermes_acrescenta_prometeu_em_mcp_servers(
     assert arquivo.read_text("utf-8").count("prometeu:") == 1
 
 
+def _hermes(tmp_path: Path, texto: str) -> tuple[Path, Path]:
+    casa = tmp_path / "casa"
+    (casa / ".hermes").mkdir(parents=True)
+    arquivo = casa / ".hermes" / "config.yaml"
+    arquivo.write_text(texto, "utf-8", newline="")
+    return casa, arquivo
+
+
+# ``@C`` e ``@A`` são o ``command`` e os ``args`` de hoje; o resto do arquivo tem de ficar igual.
+@pytest.mark.parametrize(
+    ("antes", "depois"),
+    [
+        pytest.param(
+            'mcp_servers:\n  prometeu:\n    command: "/velho"\n    args: ["-m", "prometeu"]\n',
+            "mcp_servers:\n  prometeu:\n    command: @C\n    args: @A\n",
+            id="como-a-0.3.6-gravou",
+        ),
+        pytest.param(
+            "model: x\nmcp_servers:\n    github:\n        command: gh\n        args: [a]\n"
+            "    prometeu:\n        command: /velho\n        args: [b]\n"
+            "    outro:\n        command: y\n        args: [c]\nfim: 1\n",
+            "model: x\nmcp_servers:\n    github:\n        command: gh\n        args: [a]\n"
+            "    prometeu:\n        command: @C\n        args: @A\n"
+            "    outro:\n        command: y\n        args: [c]\nfim: 1\n",
+            id="entre-outros-servidores",
+        ),
+        pytest.param(
+            "mcp_servers:\n  prometeu:\n    args:\n      - -m\n      - prometeu\n"
+            "    command: /velho\n    enabled: false\n",
+            "mcp_servers:\n  prometeu:\n    args: @A\n    command: @C\n    enabled: false\n",
+            id="lista-com-hifens-recuados",
+        ),
+        pytest.param(
+            "mcp_servers:\n  prometeu:\n    command: C:\\Program Files\\velho\n      longo.exe\n"
+            "    args:\n    - -m\n    - prometeu\n    env:\n      A: '1'\n  z:\n    command: z\n",
+            "mcp_servers:\n  prometeu:\n    command: @C\n"
+            "    args: @A\n    env:\n      A: '1'\n  z:\n    command: z\n",
+            id="lista-e-quebra-de-linha-do-pyyaml",
+        ),
+        pytest.param(
+            "mcp_servers:  # IAs\n# solto\n  # antes\n  'prometeu':  # meu\n\n    # do comando\n"
+            "    command: /velho\n    # dos argumentos\n    args: [\n      b,\n      ]\n\n"
+            "    # do tempo\n    timeout: 9\n# fim\nfim: 1\n",
+            "mcp_servers:  # IAs\n# solto\n  # antes\n  'prometeu':  # meu\n\n    # do comando\n"
+            "    command: @C\n    # dos argumentos\n    args: @A\n\n"
+            "    # do tempo\n    timeout: 9\n# fim\nfim: 1\n",
+            id="comentarios-e-linhas-vazias",
+        ),
+        pytest.param(
+            "mcp_servers:\n  prometeu:\n    command: /velho",
+            "mcp_servers:\n  prometeu:\n    command: @C\n    args: @A",
+            id="sem-args-e-sem-fim-de-linha",
+        ),
+        pytest.param(
+            "mcp_servers:\n  a:\n    env:\n      prometeu: 1\n  prometeu:\n  b:\n    command: b\n",
+            "mcp_servers:\n  a:\n    env:\n      prometeu: 1\n  prometeu:\n"
+            "    command: @C\n    args: @A\n  b:\n    command: b\n",
+            id="entrada-vazia-e-homonimo-em-outro-servidor",
+        ),
+        pytest.param(
+            "mcp_servers: {}\nfim: 1\n",
+            "mcp_servers:\n  prometeu:\n    command: @C\n    args: @A\nfim: 1\n",
+            id="sem-nenhum-servidor",
+        ),
+    ],
+)
+def test_hermes_reconectar_troca_so_o_comando(
+    tmp_path: Path, vault: Path, antes: str, depois: str
+) -> None:
+    casa, arquivo = _hermes(tmp_path, antes)
+    comando = ci.comando_mcp(vault, "/opt/py/bin/python")
+    esperado = depois.replace("@C", json.dumps(comando[0], ensure_ascii=False)).replace(
+        "@A", json.dumps(comando[1:], ensure_ascii=False)
+    )
+
+    assert ci.conectar("hermes", vault, **_opcoes(casa)).conectado  # type: ignore[arg-type]
+    assert arquivo.read_text("utf-8") == esperado
+    (backup,) = arquivo.parent.glob("*.bak")
+    assert backup.read_text("utf-8") == antes
+
+    ci.conectar("hermes", vault, **_opcoes(casa))  # type: ignore[arg-type]
+    assert arquivo.read_text("utf-8") == esperado  # reconectar de novo não muda nem duplica
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "mcp_servers:\n  prometeu: {command: /velho, args: [b]}\n",
+        "mcp_servers: {prometeu: {command: /velho, args: [b]}}\n",
+        "mcp_servers:\n  {prometeu: {command: /velho}}\n",
+        "{model: x}\n",
+        "mcp_servers:\n  prometeu: &base\n    command: /velho\n",
+        "mcp_servers:\n  prometeu:\n    command: /velho\n    args: [\n      b\n    ]\n",
+        "mcp_servers:\n  prometeu:\n    command: /velho\n    args: [\n      b\n  ]\n",
+        "mcp_servers:\n  prometeu:\n    command: /velho\n    args: [\n      b\n]\n",
+        "mcp_servers:\n  prometeu:\n    command: a\n  prometeu:\n    command: b\n",
+        "mcp_servers:\n  prometeu:\n    command: a\n    command: b\n",
+        "mcp_servers:\n  prometeu:\n\tcommand: a\n",
+    ],
+)
+def test_hermes_formato_que_nao_da_para_trocar_e_recusado(
+    tmp_path: Path, vault: Path, texto: str
+) -> None:
+    casa, arquivo = _hermes(tmp_path, texto)
+    with pytest.raises(ci.ConexaoRecusada, match="à mão"):
+        ci.conectar("hermes", vault, **_opcoes(casa))  # type: ignore[arg-type]
+    assert arquivo.read_text("utf-8") == texto
+    assert not list(arquivo.parent.glob("*.bak"))
+
+
 def test_claude_code_pelo_cli_remove_e_adiciona(tmp_path: Path, vault: Path) -> None:
     casa = tmp_path / "casa"
     (casa / ".claude").mkdir(parents=True)
