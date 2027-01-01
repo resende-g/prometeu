@@ -23,13 +23,14 @@ describe("Linux na página", () => {
 });
 
 describe("antes de publicar", () => {
+  // O código trocado é fixo; só a resposta muda, e ela vai por variável de ambiente.
+  const FALSO = "data:text/javascript,globalThis.fetch=async()=>new Response(process.env.RESPOSTA)";
   /** Roda o script de verdade, com a resposta do GitHub trocada por ``arquivos``. */
   const conferir = (...arquivos: string[]) => {
-    const resposta = { tag_name: "v9.9.9", assets: arquivos.map((name) => ({ name })) };
-    const falso = `globalThis.fetch = async () => new Response(${JSON.stringify(JSON.stringify(resposta))});`;
-    const importar = `data:text/javascript,${encodeURIComponent(falso)}`;
-    return spawnSync(process.execPath, ["--import", importar, caminho("../scripts/conferir-instalador.mjs")], {
+    const RESPOSTA = JSON.stringify({ tag_name: "v9.9.9", assets: arquivos.map((name) => ({ name })) });
+    return spawnSync(process.execPath, ["--import", FALSO, caminho("../scripts/conferir-instalador.mjs")], {
       encoding: "utf8",
+      env: { ...process.env, RESPOSTA },
     });
   };
   const EXE = "Prometeu-Setup-9.9.9.exe";
