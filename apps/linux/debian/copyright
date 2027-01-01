@@ -30,6 +30,12 @@ License: Apache-2.0 and MIT
  Textos completos das bibliotecas em
  /opt/prometeu/licencas/licencas-da-interface.txt.
 
+Files: opt/prometeu/python/lib/python3.13/site-packages/prometeu/web/static/fontes/*
+Copyright: 2020 The Poppins Project Authors
+           2017 The Archivo Black Project Authors
+License: OFL-1.1
+ Textos completos na mesma pasta, em OFL-poppins.txt e OFL-archivo-black.txt.
+
 Files: opt/prometeu/python/lib/python3.13/site-packages/gi/*
 Copyright: 1998-2003 James Henstridge
            2005-2009 Johan Dahlin

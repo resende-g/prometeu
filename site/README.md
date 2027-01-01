@@ -39,7 +39,7 @@ O `e2e` usa o Chrome do sistema. Para usar outro navegador, aponte a variável `
 
 ## Capturas e céu de exemplo
 
-As capturas e `src/ceu-exemplo.json` saem do aplicativo real, aberto sobre um vault inventado. Elas mostram a versão que o botão da página baixa: refaça quando sair uma release com a interface mudada, não antes, e confira a legenda, o texto alternativo e as medidas das imagens em `index.html`. As atuais são da 0.3.5; a 0.3.6 não mudou essas telas. Na raiz, com o Prometeu instalado e a interface compilada (`npm run build:prod` em `web/frontend`):
+As capturas e `src/ceu-exemplo.json` saem do aplicativo real, aberto sobre um vault inventado. Elas mostram a versão que o botão da página baixa: refaça quando sair uma release com a interface mudada, não antes, e confira a legenda, o texto alternativo e as medidas das imagens em `index.html`. As atuais são da 0.3.5; a 0.3.6 não mudou essas telas, e a 0.4.0 mudou o menu: refaça-as depois de publicá-la. Na raiz, com o Prometeu instalado e a interface compilada (`npm run build:prod` em `web/frontend`):
 
 ```sh
 python site/exemplo/gerar_vault.py /tmp/exemplo-prometeu
@@ -51,6 +51,6 @@ A pasta passada a `gerar_vault.py` não pode ter um exemplo anterior.
 
 ## Publicação
 
-O workflow [`site`](../.github/workflows/site.yml) monta e testa em todo PR que muda o site ou o que ele importa. Na `main`, também publica no GitHub Pages. Antes de publicar, confere se a release mais recente tem o `Prometeu-Setup-<versão>.exe`, porque a página oferece o download.
+O workflow [`site`](../.github/workflows/site.yml) monta e testa em todo PR que muda o site ou o que ele importa. Na `main`, também publica no GitHub Pages. Antes de publicar, confere se a release mais recente tem o `Prometeu-Setup-<versão>.exe` e o `prometeu_<versão>_amd64.deb`, porque a página oferece os dois. Entre o merge que pede um arquivo novo e a release que o traz, a publicação falha de propósito e o site anterior continua no ar; depois da release, rode o workflow à mão.
 
 O GitHub Pages precisa estar com **Settings → Pages → Source: GitHub Actions**.

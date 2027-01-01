@@ -143,6 +143,24 @@ leva nada do vault.
 Fora desses três cliques, `convert`, `ingest`, `index`, `mcp serve` e `graph serve` continuam
 sem rede e sem escrever fora do vault.
 
+## Pacote do Linux
+
+O aplicativo do Linux é um `.deb` instalado à mão (`apps/linux/`), sem repositório do `apt`:
+
+- **Sem assinatura digital.** O pacote e o `SHA256SUMS.txt` vêm da mesma release. Comparar a soma pega
+  download corrompido ou trocado no caminho, não uma release publicada por quem controlasse a conta do
+  GitHub do mantenedor.
+- **O que ele instala:** o Python e as bibliotecas em `/opt/prometeu`, o comando `/usr/bin/prometeu`, o
+  atalho, os ícones e a ficha do menu, e o aviso de licenças. Não há serviço, tarefa agendada nem script
+  que rode na instalação ou na remoção, e nada roda como administrador além do próprio `apt`.
+- **Como ele roda:** com o seu usuário e com `python3 -I`, que ignora a pasta atual e as variáveis
+  `PYTHON*`. Remover o pacote não apaga as notas nem a configuração.
+- **Quem corrige o quê:** o WebKitGTK, que desenha a janela, é do sistema e recebe as correções da
+  distribuição. O Python e as bibliotecas de dentro do pacote só são corrigidos por uma versão nova do
+  Prometeu. O `apt upgrade` não o atualiza.
+- **Limite declarado:** o isolamento de processos do WebKitGTK 4.1 vem desligado, e o pywebview não o
+  liga. A janela só abre a interface local do Prometeu; links externos vão para o navegador.
+
 ## Leitura automática de `prometeu/_entrada/`
 
 Desligada por padrão; só liga por um clique em Configurações (`POST /api/entrada-automatica/ligar`,

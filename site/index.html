@@ -72,7 +72,10 @@
             <a class="botao botao--osso" href="https://github.com/resende-g/prometeu/releases/latest">Baixar para Windows</a>
             <a class="botao" href="https://github.com/resende-g/prometeu">Ver o código no GitHub</a>
           </div>
-          <p class="miudo">Linux e macOS: <a href="#instalar-codigo">instale pelo código</a>.</p>
+          <p class="miudo">
+            <a href="#instalar-linux">Baixar para Linux</a>. No macOS,
+            <a href="#instalar-codigo">instale pelo código</a>.
+          </p>
         </div>
         <button type="button" id="movimento" class="movimento" hidden>Pausar movimento</button>
       </section>
@@ -83,7 +86,9 @@
           <li>
             <div>
               <h3>Você entrega o documento</h3>
-              <p>PDF com texto, EPUB ou DOCX, um ou vários. O arquivo original não é alterado.</p>
+              <p>
+                PDF com texto, EPUB, DOCX ou Markdown, um ou vários. O arquivo original não é alterado.
+              </p>
             </div>
             <p class="amostra"><code>vicio-do-produto.docx</code></p>
           </li>
@@ -263,8 +268,8 @@ dias para os duráveis. <b>^p-0003</b></code></pre>
             <dt>Usa a internet só no seu clique</dt>
             <dd>
               <strong>Procurar atualizações</strong> consulta a lista de versões no GitHub.
-              <strong>Atualizar agora</strong>, no Windows, baixa de lá o instalador. Nenhum dos dois
-              envia dados seus.
+              <strong>Atualizar agora</strong>, no Windows, baixa de lá o instalador; no Linux, você
+              baixa e instala. Nenhum dos dois envia dados seus.
             </dd>
           </div>
           <div>
@@ -283,15 +288,20 @@ dias para os duráveis. <b>^p-0003</b></code></pre>
 
       <section class="secao" id="instalar" aria-labelledby="t-instalar">
         <h2 id="t-instalar">Instalar</h2>
+        <div class="abre">
+          <p>
+            Windows e Linux têm aplicativo pronto: traz tudo o que precisa e abre numa janela própria. Os
+            arquivos dos dois estão na mesma página.
+          </p>
+          <p>
+            <a class="botao botao--osso" href="https://github.com/resende-g/prometeu/releases/latest">Abrir a página de downloads</a>
+          </p>
+        </div>
         <div class="dupla dupla--topo">
           <div>
             <h3>Windows</h3>
-            <p>O aplicativo já traz tudo o que precisa e abre numa janela própria, sem terminal.</p>
-            <p>
-              <a class="botao botao--osso" href="https://github.com/resende-g/prometeu/releases/latest">Baixar para Windows</a>
-            </p>
             <ol class="passos">
-              <li>Na página da versão, baixe o arquivo <code>Prometeu-Setup</code>.</li>
+              <li>Na página de downloads, baixe o arquivo <code>Prometeu-Setup</code>.</li>
               <li>
                 Abra o arquivo. Como ele não tem assinatura digital, o Windows pode avisar que protegeu
                 o computador: clique em <strong>Mais informações</strong> e em
@@ -304,30 +314,48 @@ dias para os duráveis. <b>^p-0003</b></code></pre>
               <code>SHA256SUMS.txt</code>, na mesma página.
             </p>
           </div>
-          <div id="instalar-codigo">
-            <h3>Linux e macOS</h3>
-            <p id="rotulo-instalar">
-              Pelo código, com Python 3.11 ou mais novo e Node.js 22. Primeiro, o Prometeu:
+          <div id="instalar-linux">
+            <h3>Linux</h3>
+            <p>Para Ubuntu 22.04, Ubuntu 24.04 e Debian 12, em computadores de 64 bits (Intel ou AMD).</p>
+            <ol class="passos">
+              <li>Na página de downloads, baixe o arquivo que termina em <code>_amd64.deb</code>.</li>
+              <li>
+                Na pasta do download, rode
+                <code>sudo apt install ./prometeu_&lt;versão&gt;_amd64.deb</code>. O terminal pede a sua
+                senha.
+              </li>
+              <li>Abra o Prometeu pelo menu e escolha a pasta onde ficam as suas notas.</li>
+            </ol>
+            <p class="miudo">
+              Testado em contêineres dos três sistemas, ainda não num computador de verdade. Como
+              conferir, atualizar e remover está no
+              <a href="https://github.com/resende-g/prometeu/blob/main/apps/linux/README.md">guia do Linux</a>.
             </p>
-            <div class="comando chapa">
-              <pre tabindex="0" role="region" aria-labelledby="rotulo-instalar"><code>git clone https://github.com/resende-g/prometeu.git
+          </div>
+        </div>
+        <div class="dupla--topo" id="instalar-codigo">
+          <h3>macOS e outros Linux</h3>
+          <p id="rotulo-instalar">
+            Pelo código, com Python 3.11 ou mais novo e Node.js 22. Primeiro, o Prometeu:
+          </p>
+          <div class="comando chapa">
+            <pre tabindex="0" role="region" aria-labelledby="rotulo-instalar"><code>git clone https://github.com/resende-g/prometeu.git
 cd prometeu
 python3.11 -m venv .venv
 . .venv/bin/activate
 python -m pip install -c constraints.txt -e '.[dev]'</code></pre>
-            </div>
-            <p id="rotulo-compilar">Depois, a interface web:</p>
-            <div class="comando chapa">
-              <pre tabindex="0" role="region" aria-labelledby="rotulo-compilar"><code>cd web/frontend
+          </div>
+          <p id="rotulo-compilar">Depois, a interface web:</p>
+          <div class="comando chapa">
+            <pre tabindex="0" role="region" aria-labelledby="rotulo-compilar"><code>cd web/frontend
 npm ci
 npm run build:prod
 cd ../..</code></pre>
-            </div>
-            <p id="rotulo-abrir">E abra o Universo, trocando <code>~/brain</code> pela sua pasta de notas:</p>
-            <div class="comando chapa">
-              <pre tabindex="0" role="region" aria-labelledby="rotulo-abrir"><code>prometeu index --vault ~/brain
+          </div>
+          <p id="rotulo-abrir">E abra o Universo, trocando <code>~/brain</code> pela sua pasta de notas:</p>
+          <div class="comando chapa">
+            <pre tabindex="0" role="region" aria-labelledby="rotulo-abrir"><code>prometeu index --vault ~/brain
 prometeu graph serve --vault ~/brain</code></pre>
-            </div>
           </div>
         </div>
       </section>
@@ -340,8 +368,8 @@ prometeu graph serve --vault ~/brain</code></pre>
             precisa ter texto que dê para selecionar.
           </li>
           <li>
-            <strong>O instalador não tem assinatura digital.</strong> Por isso o Windows pode mostrar um
-            aviso ao abrir.
+            <strong>Os arquivos de instalar não têm assinatura digital.</strong> Por isso o Windows pode
+            mostrar um aviso ao abrir.
           </li>
           <li>
             <strong>Não traz o conteúdo do que é citado.</strong> O grafo aponta para a lei, o julgado ou

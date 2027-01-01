@@ -472,7 +472,9 @@ pre.amostra b {
 }
 .dupla p + p,
 .dupla h2 + p,
-.dupla h3 + p {
+.dupla h3 + p,
+.dupla--topo > h3 + p,
+.abre > p + p {
   margin-top: 1.1rem;
 }
 .dupla h2 + p {
@@ -506,6 +508,9 @@ pre.amostra b {
 }
 .passos li {
   padding-left: 0.3rem;
+}
+.passos code {
+  overflow-wrap: anywhere;
 }
 .passos li::marker {
   color: var(--text-muted);

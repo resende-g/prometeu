@@ -16,7 +16,7 @@ Section: text
 Priority: optional
 Homepage: https://github.com/resende-g/prometeu
 Description: transforma documentos em notas Markdown e as mostra num mapa
- Lê PDF, EPUB e DOCX, cria notas Markdown numa pasta sua e mostra as ligações
+ Lê PDF, EPUB, DOCX e Markdown, cria notas numa pasta sua e mostra as ligações
  entre elas. Tudo roda na sua máquina: nenhum documento é enviado para fora.
  .
  Remover o pacote não apaga as notas nem a configuração.
