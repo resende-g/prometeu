@@ -1,4 +1,5 @@
 # Mede o Prometeu dentro de um pacote MSIX (docs/design/msix.md). Roda no CI, depois de montar.ps1.
+# As linhas "medida:" viram a tabela do run; as "ok:" são o que o aplicativo precisa e reprovam o job.
 # ATENÇÃO: confia num certificado de teste, instala e remove um pacote e grava no AppData do usuário;
 # não rode na sua máquina. O pacote tem nome de teste e nada é enviado à Microsoft Store.
 #
@@ -23,7 +24,8 @@ $pacote = Join-Path $saida "pacote"
 $fora = Join-Path $app "python\python.exe"  # o mesmo Python, sem pacote
 $medir = Join-Path $PSScriptRoot "msix\medir.py"
 $alias = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps\prometeu-python.exe"
-$vault = Join-Path $saida "vault"
+$casa = Join-Path $env:USERPROFILE "prometeu-medida"  # como os Documentos: o dono é o usuário
+$vault = Join-Path $casa "vault"
 $medidas = [Collections.Generic.List[string]]::new()
 
 function Rodar([string]$exe, [string[]]$argumentos) {
@@ -39,10 +41,15 @@ function Registrar([string]$oque, $valor) {
     Write-Host "medida: $oque => $texto"
     $medidas.Add("| $oque | $($texto -replace '\|', '/') |")
 }
+function Resposta([string]$texto) {
+    $json = $texto -split "`n" | Where-Object { $_ -like "{*" } | Select-Object -Last 1
+    if (-not $json) { return [pscustomobject]@{ falhou = $texto.Trim() } }
+    $lido = $json | ConvertFrom-Json
+    if ($lido.PSObject.Properties["respondeu"] -and -not $lido.respondeu) { $texto | Out-Host }
+    $lido
+}
 function Medir([string]$exe, [string[]]$argumentos) {
-    $texto = & $exe $medir @argumentos 2>&1 | Out-String
-    try { ($texto -split "`n" | Where-Object { $_ -like "{*" } | Select-Object -Last 1) | ConvertFrom-Json }
-    catch { [pscustomobject]@{ falhou = $texto.Trim(); codigo = $LASTEXITCODE } }
+    Resposta (& $exe $medir @argumentos 2>&1 | Out-String)
 }
 function MedirSemAdministrador([string]$exe, [string[]]$argumentos) {
     # O CI roda como administrador; quem instala pela loja, não. O runas tira esses poderes.
@@ -58,15 +65,20 @@ function MedirSemAdministrador([string]$exe, [string[]]$argumentos) {
     }
     $prazo = (Get-Date).AddSeconds(90)
     while (-not (Test-Path $resposta) -and (Get-Date) -lt $prazo) { Start-Sleep -Milliseconds 500 }
-    $lido = if (Test-Path $resposta) { Get-Content -Raw $resposta } else { "sem resposta (runas: $LASTEXITCODE)" }
-    try { ($lido -split "`n" | Where-Object { $_ -like "{*" } | Select-Object -Last 1) | ConvertFrom-Json }
-    catch { [pscustomobject]@{ falhou = "$lido".Trim() } }
+    Resposta $(if (Test-Path $resposta) { Get-Content -Raw $resposta } else { "sem resposta (runas: $LASTEXITCODE)" })
+}
+function ConferirMcp([string]$oque, $resposta) {
+    Registrar $oque $resposta
+    Conferir ($resposta.PSObject.Properties["achou"] -and $resposta.achou -eq 1) "$oque responde e acha a nota"
 }
 function CompararAppData([string]$rodada, $dentro, $deFora) {
-    if (-not $dentro.PSObject.Properties["visto"]) { Registrar "AppData${rodada}: falhou" $dentro; return }
+    if (-not $dentro.PSObject.Properties["visto"]) { throw "Falhou: gravação no AppData$rodada, $($dentro | ConvertTo-Json -Compress)" }
     foreach ($caso in $deFora.PSObject.Properties.Name) {
         $erro = $dentro.erros.PSObject.Properties[$caso]
         Registrar "AppData${rodada}: $caso" "dentro: $($dentro.visto.$caso); fora: $($deFora.$caso)$(if ($erro) { "; $($erro.Value)" })"
+        # Só vai para a área privada o que nasce numa pasta nova, direto no AppData.
+        $esperado = if ($caso -eq "novo, em pasta nova do AppData") { $null } else { "depois" }
+        Conferir ($dentro.visto.$caso -eq "depois" -and $deFora.$caso -eq $esperado) "AppData${rodada}: $caso"
     }
 }
 function Tentar([scriptblock]$bloco) {
@@ -90,7 +102,7 @@ $kit = (Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\10.*\x64\mak
     Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1).DirectoryName
 Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
 Registrar "sistema" "$([Environment]::OSVersion.Version); SDK $(Split-Path (Split-Path $kit) -Leaf)"
-if (Test-Path $saida) { Remove-Item -Recurse -Force $saida }
+foreach ($pasta in $saida, $casa) { if (Test-Path $pasta) { Remove-Item -Recurse -Force $pasta } }
 New-Item -ItemType Directory -Force $vault, (Join-Path $pacote "imagens") | Out-Null
 Copy-Item -Recurse "$app\*" $pacote
 $icones = Join-Path $raiz "apps\desktop\src-tauri\icons"
@@ -129,7 +141,9 @@ Registrar "filho com um Python de fora" (Medir $alias @("filho", $fora, "$roamin
 foreach ($f in "filho-dentro", "filho-fora") { Registrar "$f.txt visto de fora" "$(Test-Path "$roaming\$f.txt")" }
 
 # O mesmo, sem os poderes de administrador
-Registrar "sem administrador, pelo alias" (MedirSemAdministrador $alias @("quem"))
+$comum = MedirSemAdministrador $alias @("quem")
+Registrar "sem administrador, pelo alias" $comum
+Conferir ($comum.administrador -eq $false -and $comum.pacote -eq $antes.PackageFullName) "o alias abre o pacote sem administrador"
 Registrar "sem administrador, pelo caminho do python.exe" (MedirSemAdministrador $pythonDoPacote @("quem"))
 $env:PROMETEU_MEDIDA = "Comum"
 Medir $fora @("preparar") | Out-Null
@@ -142,19 +156,19 @@ $claude = Join-Path $env:APPDATA "Claude"
 $config = Join-Path $claude "claude_desktop_config.json"
 New-Item -ItemType Directory -Force $claude | Out-Null
 Registrar "Conectar com IA, sem arquivo" (Medir $alias @("conectar", $vault))
-Registrar "o Claude Desktop vê (sem arquivo)" "$(Test-Path $config)"
+Conferir (Test-Path $config) "Conectar com IA cria um arquivo que o Claude Desktop enxerga"
 [IO.File]::WriteAllText($config, '{"mcpServers": {"outro": {"command": "x"}}}')
-Remove-Item -Recurse -Force (Join-Path $privada "Roaming\Claude") -ErrorAction SilentlyContinue
 Registrar "Conectar com IA, com arquivo" (Medir $alias @("conectar", $vault))
-Registrar "o Claude Desktop vê (com arquivo)" "$((Get-Content -Raw $config) -match 'prometeu')"
+$servidores = (Get-Content -Raw $config | ConvertFrom-Json).mcpServers.PSObject.Properties.Name
+Conferir ("prometeu" -in $servidores -and "outro" -in $servidores) "Conectar com IA acrescenta o Prometeu e mantém o resto"
 
 # 3. MCP aberto de fora
 Rodar $alias @("-P", "-m", "prometeu", "index", "--vault", $vault)
 Registrar "MCP pelo caminho do python.exe do pacote" (Medir $fora @("mcp", $vault, $pythonDoPacote, "-P"))
-Registrar "MCP pelo alias, caminho completo" (Medir $fora @("mcp", $vault, $alias, "-P"))
+ConferirMcp "MCP pelo alias, caminho completo" (Medir $fora @("mcp", $vault, $alias, "-P"))
 Registrar "MCP sem administrador, pelo caminho do python.exe" (MedirSemAdministrador $fora @("mcp", $vault, $pythonDoPacote, "-P"))
-Registrar "MCP sem administrador, pelo alias" (MedirSemAdministrador $fora @("mcp", $vault, $alias, "-P"))
-Registrar "MCP pelo alias, só o nome" (Medir $fora @("mcp", $vault, "prometeu-python.exe", "-P"))
+ConferirMcp "MCP sem administrador, pelo alias" (MedirSemAdministrador $fora @("mcp", $vault, $alias, "-P"))
+ConferirMcp "MCP pelo alias, só o nome" (Medir $fora @("mcp", $vault, "prometeu-python.exe", "-P"))
 # O Claude Desktop é em Node e abre o servidor com o cross-spawn, como o SDK de TypeScript do MCP.
 $js = Join-Path $saida "cliente.cjs"
 Set-Content $js @'
@@ -169,7 +183,10 @@ setTimeout(() => fim("sem resposta em 60 s"), 60000);
 '@
 $modulo = Join-Path $raiz "web\frontend\node_modules\cross-spawn"
 foreach ($comando in $alias, "prometeu-python.exe") {
-    Registrar "MCP pelo Node, $(Split-Path $comando -Leaf)$(if ($comando -eq $alias) { ' com caminho' })" "$(& node $js $modulo $comando $vault)"
+    $quem = "MCP pelo Node, $(Split-Path $comando -Leaf)$(if ($comando -eq $alias) { ' com caminho' })"
+    $disse = "$(& node $js $modulo $comando $vault)"
+    Registrar $quem $disse
+    Conferir ($disse -eq "respondeu: prometeu") $quem
 }
 
 # 4. worker
@@ -180,7 +197,8 @@ $env:PYTHONPATH = $extra
 try {
     Rodar $alias @("-c", "import prometeu, pytest; print(prometeu.__file__, pytest.__file__)")
     & $alias -m pytest -p no:cacheprovider tests/unit/test_supervision_windows.py tests/unit/test_supervision_isolation.py tests/integration/test_worker.py | Tee-Object -Variable testes | Out-Host
-    Registrar "testes do worker dentro do pacote" "$($testes | Select-Object -Last 1)"
+    Registrar "testes do worker dentro do pacote" "$($testes | Select-Object -Last 1)".Trim("= ")
+    Conferir ($LASTEXITCODE -eq 0) "os limites do worker valem dentro do pacote"
 } finally {
     Remove-Item Env:PYTHONPATH
     Pop-Location
@@ -190,25 +208,31 @@ try {
 $appJson = Join-Path $env:APPDATA "Prometeu\app.json"
 New-Item -ItemType Directory -Force (Split-Path $appJson) | Out-Null
 [IO.File]::WriteAllText($appJson, (@{ vault = $vault } | ConvertTo-Json))
-Registrar "abrir pelo menu Iniciar" (Tentar { Start-Process "shell:AppsFolder\$familia!Prometeu" })
+Start-Process "shell:AppsFolder\$familia!Prometeu"
 $prazo = (Get-Date).AddSeconds(90)
 do {
     Start-Sleep -Seconds 2
     $janela = Get-Process pythonw -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -like "$($antes.InstallLocation)*" } | Select-Object -First 1
 } until (($janela -and $janela.MainWindowTitle -like "*vault*") -or (Get-Date) -gt $prazo)
-Registrar "título da janela" "$(if ($janela) { $janela.MainWindowTitle } else { 'nenhum processo' })"
-if ($janela) {
-    Start-Sleep -Seconds 12
-    Registrar "executável da janela" $janela.Path
-    Registrar "servidor da janela" (@(Get-NetTCPConnection -OwningProcess $janela.Id -State Listen -ErrorAction SilentlyContinue |
-        ForEach-Object { "$($_.LocalAddress)" } | Sort-Object -Unique) -join ", ")
-    Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-    $tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $foto = [Drawing.Bitmap]::new($tela.Width, $tela.Height)
-    [Drawing.Graphics]::FromImage($foto).CopyFromScreen($tela.Location, [Drawing.Point]::Empty, $tela.Size)
-    $foto.Save((Join-Path $saida "janela.png"))
-}
+Conferir ($janela -and $janela.MainWindowTitle -like "*vault*") "a janela abre no vault de quem já usava o instalador"
+Registrar "executável da janela" $janela.Path
+Start-Sleep -Seconds 12
+$enderecos = @(Get-NetTCPConnection -OwningProcess $janela.Id -State Listen | ForEach-Object { $_.LocalAddress } | Sort-Object -Unique)
+Conferir ("$enderecos" -eq "127.0.0.1") "o servidor da janela só escuta em 127.0.0.1 ($enderecos)"
+Add-Type -AssemblyName System.Drawing
+Add-Type -Namespace Prometeu -Name Foto -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr janela, IntPtr destino, uint modo);
+[DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr janela, int[] lados);
+'@
+$lados = [int[]]::new(4)
+[Prometeu.Foto]::GetWindowRect($janela.MainWindowHandle, $lados) | Out-Null
+$foto = [Drawing.Bitmap]::new($lados[2] - $lados[0], $lados[3] - $lados[1])
+$desenho = [Drawing.Graphics]::FromImage($foto)
+$destino = $desenho.GetHdc()
+[Prometeu.Foto]::PrintWindow($janela.MainWindowHandle, $destino, 2) | Out-Null  # 2: inclui o WebView2
+$desenho.ReleaseHdc($destino)
+$foto.Save((Join-Path $saida "janela.png"))
 
 # 6. versão nova, com o aplicativo e um servidor MCP abertos
 $servidor = Start-Process $alias "-c `"import time; time.sleep(900)`"" -PassThru -WindowStyle Hidden
@@ -222,13 +246,14 @@ Registrar "o servidor MCP antigo fechou" "$($servidor.HasExited)"
 Conferir ((Instalado).Version -eq "1.0.1.0") "a versão nova está instalada"
 Registrar "pasta depois de atualizar" (Instalado).InstallLocation
 Registrar "MCP pelo caminho antigo, depois de atualizar" (Medir $fora @("mcp", $vault, $pythonDoPacote, "-P"))
-Registrar "MCP pelo alias, depois de atualizar" (Medir $fora @("mcp", $vault, $alias, "-P"))
+ConferirMcp "MCP pelo alias, depois de atualizar" (Medir $fora @("mcp", $vault, $alias, "-P"))
 Registrar "processo aberto pelo alias, depois de atualizar" (Medir $alias @("quem"))
 
 # 7. remoção
 Registrar "remover" (Tentar { Instalado | Remove-AppxPackage })
 Registrar "depois de remover, a área privada existe" "$(Test-Path (Split-Path $privada))"
-Registrar "depois de remover, a nota e a configuração antiga existem" "$(Test-Path (Join-Path $vault 'nota.md')); $(Test-Path $appJson)"
+Conferir (Test-Path (Join-Path $vault "nota.md")) "remover não apaga as notas"
+Conferir (Test-Path $appJson) "remover não apaga a configuração do instalador do GitHub"
 Registrar "depois de remover, o alias existe" "$(Test-Path $alias)"
 Remove-Item "Cert:\LocalMachine\TrustedPeople\$digital", "Cert:\CurrentUser\My\$digital" -ErrorAction SilentlyContinue
 
