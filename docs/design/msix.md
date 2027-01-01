@@ -8,7 +8,7 @@ O instalador do GitHub continua igual. Este documento é só sobre o pacote da l
 
 O roteiro é [`apps/windows/testar_msix.ps1`](../../apps/windows/testar_msix.ps1), que roda no job `msix` do workflow `app-windows`. Ele empacota a mesma pasta do instalador, assina com um certificado criado no próprio run, instala e compara o que o Prometeu vê de dentro do pacote com o que um programa de fora vê. Cada linha da tabela do run é uma medida. As que o aplicativo precisa que continuem valendo reprovam o job se mudarem.
 
-Tudo rodou no **CI**, em 2027-01-01: Windows Server 2025 (compilação 26100), Windows Server 2022 (20348) e Windows 11 em ARM (26200), onde o pacote x64 roda pela emulação do sistema. A gravação no `AppData` e o MCP foram repetidos sem os poderes de administrador, como em quem instala pela loja. Nada disto rodou ainda num computador de verdade. Run: [53214127495](https://github.com/resende-g/prometeu/actions/runs/53214127495).
+Tudo rodou no **CI**, em 2027-01-01: Windows Server 2025 (compilação 26100), Windows Server 2022 (20348) e Windows 11 em ARM (26200), onde o pacote x64 roda pela emulação do sistema. A gravação no `AppData` e o MCP foram repetidos sem os poderes de administrador, como em quem instala pela loja. Nada disto rodou ainda num computador de verdade. Run: [53215225294](https://github.com/resende-g/prometeu/actions/runs/53215225294), com 41 conferências em cada sistema.
 
 ## Gravação no AppData
 
@@ -34,7 +34,7 @@ O resultado foi o mesmo com e sem administrador.
 | Como o cliente abre o servidor | Antes de atualizar o pacote | Depois |
 |---|---|---|
 | Caminho do `python.exe` na pasta do pacote (o que o Prometeu registra hoje) | Responde no Server 2025 e no Windows 11; "Acesso negado" no Server 2022 | **Não existe mais** |
-| Alias `prometeu-python.exe` | Responde | Responde |
+| Alias `prometeu-python.exe` | Responde nos três, com e sem administrador | Responde nos três |
 
 O alias foi aberto pelo cliente MCP em Python e pelo `cross-spawn` do Node, que é o que o SDK de TypeScript do MCP usa, com o caminho completo e só com o nome. A pasta do pacote tem a versão no nome, então toda atualização quebraria o registro atual.
 
@@ -56,7 +56,6 @@ O alias foi aberto pelo cliente MCP em Python e pelo `cross-spawn` do Node, que 
 
 ## Limites conhecidos
 
-- **MCP sem administrador, em aberto.** No Windows 11 respondeu. Nos dois Windows Server o servidor abriu e saiu em seguida, com o vault de teste criado pelo administrador numa pasta do CI. A suspeita é a permissão dessa pasta; a rodada seguinte repete a medida com o vault na pasta do usuário.
 - **Windows 10.** O GitHub não tem máquina com ele. O manifesto aceita a partir da versão 2004, mas nada foi medido ali.
 - **Claude Desktop de verdade.** Não estava instalado. O que foi medido é se um programa de fora vê o arquivo e se o servidor responde a um cliente MCP.
 - **Loja.** A certificação, a assinatura da Microsoft e a atualização pela loja só dão para conferir depois do envio.
