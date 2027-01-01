@@ -71,16 +71,18 @@ Os mesmos valores estão em `web/frontend/src/grafo/modelo.ts` (o sigma desenha 
 
 ## 4. Tipografia
 
-Sem fonte externa, sem CDN e sem download.
+Sem CDN e sem download. Na interface web, as fontes vão dentro do aplicativo (`web/frontend/public/fontes/`), com a licença OFL 1.1 ao lado; a página não pede nada a outro endereço.
 
 | Token | Valor | Uso |
 |---|---|---|
-| `font.titulo` | `Impact, Haettenschweiler, "Arial Narrow Bold", "Roboto Condensed", sans-serif` | títulos e navegação, em maiúsculas |
-| `font.sans` | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` | corpo |
+| `font.ui` | `Poppins, var(--font-sans)`, pesos 400 e 600 | textos e títulos da interface web |
+| `font.marca` | `"Archivo Black", Poppins, sans-serif` | só o nome "Prometeu" no menu da interface web |
+| `font.titulo` | `Impact, Haettenschweiler, "Arial Narrow Bold", "Roboto Condensed", sans-serif` | títulos do desktop alpha, em maiúsculas |
+| `font.sans` | `system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif` | corpo do desktop e do site; reserva da interface web |
 | `font.mono` | `ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace` | caminhos, comandos, códigos e contagens |
 | `font.blocos` | letras 5 × 7 em blocos, com escorridos (`gerar_svgs_readme.py`) | títulos dentro dos SVGs |
 
-- O logotipo é sempre o recorte da arte (`prometeu-logotipo.png`), nunca texto digitado numa fonte.
+- O logotipo é sempre o recorte da arte (`prometeu-logotipo.png`), nunca texto digitado numa fonte. O nome ao lado do busto, no menu da interface web, é só texto: em três linhas e com escorridos, o logotipo não se lê naquele tamanho.
 - Não declarar uma família como oficial sem verificar licença, pesos e suporte a português.
 
 ## 5. Espaçamento
@@ -95,7 +97,7 @@ Sem fonte externa, sem CDN e sem download.
 ## 6. Forma e profundidade
 
 - Cantos quase retos: 3 px em botões e campos, 6 px em painéis, 10 px nos cartões dos SVGs. A arte é uma chapa, não uma bolha.
-- Na interface web, a pedido do mantenedor (2026-12-22), os painéis são **vidro**: 16 px de raio, 20 px na dock, desfoque do cosmos por trás e um fio de luz no topo. Vale só ali; a arte, os SVGs e o desktop seguem a chapa.
+- Na interface web, a pedido do mantenedor (2026-12-22), os painéis são **vidro**: 16 px de raio, desfoque do cosmos por trás e um fio de luz no topo. Vale só ali; a arte, os SVGs e o desktop seguem a chapa.
 - Contorno em aço escuro (`#5F5A54`); sombra preta funda, sem cor.
 - Coisa planejada ou ainda não feita: contorno **tracejado**.
 

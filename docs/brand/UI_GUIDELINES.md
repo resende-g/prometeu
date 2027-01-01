@@ -33,7 +33,7 @@ Se um dia houver um snippet CSS opcional com a paleta do Prometeu, ele será um 
 
 ## 4. Interface web (gate I, aplicada em 2026-12-21)
 
-A interface web segue a identidade da arte-mestra. Desde 2026-12-22 a interface é de vidro escuro com uma dock de ícones, a pedido do mantenedor. Isto substitui o tema claro, o verde e o vidro branco de [`docs/design/ui-ux.md`](../design/ui-ux.md) §8; telas, fluxos, segurança e acessibilidade daquele documento continuam valendo.
+A interface web segue a identidade da arte-mestra. Desde 2026-12-31, a pedido do mantenedor, ela tem menu lateral com nomes, no lugar da dock de ícones de 2026-12-22; o vidro escuro continua sobre o cosmos. Isto substitui o tema claro, o verde e o vidro branco de [`docs/design/ui-ux.md`](../design/ui-ux.md) §8; telas, fluxos, segurança e acessibilidade daquele documento continuam valendo.
 
 Tokens em `web/frontend/src/styles/tokens.css`, conferidos por `tokens.test.ts` (existência, contraste AA e sincronia com as cores do grafo):
 
@@ -48,7 +48,7 @@ Tokens em `web/frontend/src/styles/tokens.css`, conferidos por `tokens.test.ts` 
 | `--text` | `#EBD5B3` | osso, 14,70:1 sobre o fundo |
 | `--text-muted` | `#B5AEA6` | aço claro, 8,60:1 sobre o carvão |
 | `--primary` / `--primary-on` | `#EBD5B3` / `#000000` | botão: tinta osso, letra preta |
-| `--brasa` | `#EC2024` | enviar (na dock), traço sob o título, foco |
+| `--brasa` | `#EC2024` | ícone da seção atual no menu, sublinhado dos links, foco |
 | `--accent` | `#F23A3A` | brasa de texto (4,89:1 sobre o carvão) |
 | `--focus-ring` | `#EC2024` | gráfico: 4,31:1 sobre o carvão; sobre o aço, o anel é tinta preta |
 | `--danger` | `#FF5A55` + ícone e texto | nunca só a cor |
@@ -57,11 +57,13 @@ Tokens em `web/frontend/src/styles/tokens.css`, conferidos por `tokens.test.ts` 
 
 Componentes:
 
-- **Dock:** só ícones, numa placa de vidro solta sobre o cosmos; no topo no computador e embaixo no celular (até 720 px). O nome aparece no hover e no foco do teclado e está sempre no `aria-label`. Enviar é o único em brasa. Sem barra e sem logotipo: o ícone do aplicativo fica no instalador e no favicon.
+- **Menu** (`components/Navegacao.tsx`): coluna preta de 16rem à esquerda, com ícone e nome de cada seção; a atual fica numa placa clara, com o ícone em brasa. Em cima, o busto e o nome do aplicativo; embaixo, o nome da pasta de notas, sem o caminho. Até 860 px, vira uma barra embaixo, com o nome sob o ícone.
+- **Controles do cosmos** (`components/ControlesDoCeu.tsx`): busca, vistas, Ajustes, Filtrar e Criar nota no alto do Universo. Os painéis abrem sob o botão, um por vez, e fecham com Esc ou com um clique fora. No telefone, Ajustes e Filtrar mostram só o ícone, com o nome no `aria-label`.
 - **Painéis, busca e cartões:** `.chapa`, vidro escuro com fio de luz no topo, cantos de 16 px. No CSS, `-webkit-backdrop-filter` vem **antes** de `backdrop-filter`: na ordem inversa o minificador apaga a segunda e o desfoque some.
-- **Títulos:** maiúsculas condensadas em osso, com um traço de brasa embaixo.
+- **Páginas** (`components/Pagina.tsx`): título em Poppins 600, uma linha que diz para que a página serve e, à direita, as ações. Só a primeira letra maiúscula, sem rótulos em caixa alta.
+- **Botões:** sempre com texto. O principal é osso cheio, um por tela; os outros têm contorno. O botão diz o que acontece ("Receber todas") e o resultado usa a mesma palavra ("Coletas recebidas").
 - **Grafo:** fundo preto, rótulos em osso, arestas em aço apagado; o filtro mostra a amostra de cor ao lado do nome de cada tipo.
-- **Reduzir transparência** (`prefers-reduced-transparency` ou a opção em Configurações): dock e painéis em carvão sólido.
+- **Reduzir transparência** (`prefers-reduced-transparency` ou a opção em Configurações): painéis em carvão sólido.
 
 Tema escuro só. Um tema claro exigiria um segundo conjunto de tokens e não está previsto.
 
