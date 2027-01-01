@@ -7,6 +7,9 @@
 # 4. instala nele as dependências travadas por hash, o pywebview e o wheel;
 # 5. confere que o Python embutido importa tudo e roda o prometeu;
 # 6. gera as imagens das telas e compila o instalador com o Inno Setup.
+#
+# Com -SoPasta, para na pasta build\windows\app, sem o instalador (é o que o pacote MSIX usa).
+param([switch]$SoPasta)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
@@ -79,6 +82,8 @@ $licencas = Join-Path $app "licencas"
 New-Item -ItemType Directory -Force $licencas | Out-Null
 Copy-Item (Join-Path $python "Lib\site-packages\prometeu\web\static\licencas.txt") (Join-Path $licencas "interface.txt")
 Copy-Item (Join-Path $PSScriptRoot "licencas-de-terceiros.txt") $licencas
+
+if ($SoPasta) { Write-Host "Pasta: $app"; return }
 
 # 6. instalador, com o busto nas telas dele
 $assistente = Join-Path $saida "assistente"
