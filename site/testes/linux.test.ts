@@ -8,6 +8,14 @@ import { describe, expect, it } from "vitest";
 const caminho = (relativo: string) => fileURLToPath(new URL(relativo, import.meta.url));
 const pagina = readFileSync(caminho("../index.html"), "utf8");
 const LATEST = "https://github.com/resende-g/prometeu/releases/latest";
+const JS_UNSAFE_CHAR_MAP: Record<string, string> = {
+  "<": "\\u003C",
+  ">": "\\u003E",
+  "/": "\\u002F",
+  "\u2028": "\\u2028",
+  "\u2029": "\\u2029",
+};
+const escaparUnsafeJs = (valor: string) => valor.replace(/[<>/\u2028\u2029]/g, (c) => JS_UNSAFE_CHAR_MAP[c] ?? c);
 
 describe("Linux na página", () => {
   it("oferece o pacote, com o comando de instalar", () => {
@@ -27,7 +35,9 @@ describe("antes de publicar", () => {
   const FALSO = "data:text/javascript,globalThis.fetch=async()=>new Response(process.env.RESPOSTA)";
   /** Roda o script de verdade, com a resposta do GitHub trocada por ``arquivos``. */
   const conferir = (...arquivos: string[]) => {
-    const RESPOSTA = JSON.stringify({ tag_name: "v9.9.9", assets: arquivos.map((name) => ({ name })) });
+    const RESPOSTA = escaparUnsafeJs(
+      JSON.stringify({ tag_name: "v9.9.9", assets: arquivos.map((name) => ({ name })) }),
+    );
     return spawnSync(process.execPath, ["--import", FALSO, caminho("../scripts/conferir-instalador.mjs")], {
       encoding: "utf8",
       env: { ...process.env, RESPOSTA },
