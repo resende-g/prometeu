@@ -54,6 +54,10 @@ Conferir ((Split-Path $iconeDoAtalho -Leaf) -eq "prometeu-busto.ico") "o atalho 
 foreach ($i in @($iconeDoAtalho, (Join-Path $app "prometeu.ico"))) {
     Conferir ((Get-FileHash $i).Hash -eq (Get-FileHash $iconeNovo).Hash) "$(Split-Path $i -Leaf) é o ícone atual"
 }
+foreach ($aviso in @(@("interface.txt", "react-dom"), @("licencas-de-terceiros.txt", "Microsoft Corporation"))) {
+    $texto = Get-Content -Raw (Join-Path $app "licencas\$($aviso[0])")
+    Conferir ($texto.Contains($aviso[1])) "licencas\$($aviso[0]) tem o aviso de $($aviso[1])"
+}
 Start-Sleep -Seconds 2
 Conferir (@(Aplicativos).Count -eq 0) "instalação silenciosa comum não abre o aplicativo"
 

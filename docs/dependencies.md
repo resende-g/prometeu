@@ -121,6 +121,11 @@ O Python embutido é o pacote NuGet oficial `python` 3.13.17, com SHA-256 fixado
 `apps/windows/montar.ps1`; o instalador é compilado pelo Inno Setup 6 no workflow
 `app-windows`. Todas as actions dos workflows são fixadas por SHA.
 
+O pywebview traz o WebView2 SDK 1.0.3856.49 da Microsoft (BSD-3-Clause) sem o aviso de licença, e o
+proxy-tools não inclui o dele: os dois estão em `apps/windows/licencas-de-terceiros.txt`, que vai no
+instalador com os avisos da interface. No `.deb`, as DLLs do WebView2 são retiradas, porque o Linux não
+as usa.
+
 ## Aplicativo do Linux — 2026-12-24
 
 Aprovadas pelo mantenedor em 2026-12-24, com o plano do Linux. Valem **só para o aplicativo** e

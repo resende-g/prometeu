@@ -34,6 +34,9 @@ e sem instalar Python à parte.
 A janela usa o WebView2 (o motor do Edge), que já vem no Windows 10 e 11. Desinstalar pelo
 "Adicionar ou remover programas" remove o aplicativo; a configuração e o vault ficam.
 
+Os avisos de licença das bibliotecas estão na pasta `licencas` da instalação, em
+`python\LICENSE.txt` e na pasta de cada biblioteca Python.
+
 ## Atualizar
 
 Em **Configurações → Atualizações**, "Procurar atualizações" consulta o GitHub. Se houver versão
