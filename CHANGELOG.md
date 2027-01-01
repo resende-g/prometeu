@@ -9,6 +9,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ### Corrigido
 - Fechar o Prometeu no meio da leitura de um documento agora encerra a leitura. Antes ela continuava por até 150 s e ainda gravava a nota. O documento fica em `prometeu/_entrada/`; com a leitura automática ligada, é lido na próxima abertura.
+- MCP: o roteiro do `mapa` mandava a IA usar `relacionados`, uma ferramenta que não existe. Agora cita só as que o servidor oferece.
 
 ### Segurança
 - O servidor MCP, a leitura de documentos e o `prometeu.cmd` não carregam mais código Python da pasta em que são abertos. **Se você já conectou uma IA, clique em Reconectar no painel Conectar com IA** e reinicie o cliente: a conexão antiga continua com o comando anterior.
