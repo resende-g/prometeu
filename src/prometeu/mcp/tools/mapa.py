@@ -18,7 +18,7 @@ ROTEIRO: Final = (
     "1. Escolha a porta de entrada: um documento central (abra `caminho` direto ou use"
     " `ler_nota` com o `id`), uma entidade ou uma tag.",
     "2. Para um assunto, use `buscar`: cada resultado traz `nota` (caminho) e `ancora`.",
-    "3. Para expandir a partir de um nó, use `vizinhanca` (até 3 saltos) ou `relacionados`.",
+    "3. Para expandir a partir de um nó, use `vizinhanca` (até 3 saltos).",
     "4. Para explicar como dois nós se ligam, use `caminho`: cada passo traz a evidência.",
     "5. Leia só o trecho necessário com `ler_nota` e cite `nota#^ancora`.",
 )
