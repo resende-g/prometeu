@@ -42,6 +42,20 @@ describe("Envio de documentos", () => {
     expect(enviar.mock.calls.map(([f]) => f.name)).toEqual(["lei.pdf", "livro.epub", "parecer.docx"]);
   });
 
+  it("aceita Markdown junto dos outros formatos", async () => {
+    const usuario = userEvent.setup(); // respeita o accept do campo, como o seletor do sistema
+    const enviar = vi.fn<Enviar>(() => Promise.resolve({ tipo: "concluida" }));
+    render(<Envio enviar={enviar} />);
+    expect(screen.getByText("Solte aqui seus PDF, EPUB, DOCX ou Markdown")).toBeInTheDocument();
+    await usuario.upload(screen.getByLabelText("Escolher arquivos para enviar"), [
+      new File(["# Ideia"], "ideia.md"),
+      new File(["# Plano"], "plano.markdown"),
+      new File(["x"], "foto.png"),
+    ]);
+    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("2 de 2 prontos"));
+    expect(enviar.mock.calls.map(([f]) => f.name)).toEqual(["ideia.md", "plano.markdown"]);
+  });
+
   it("lote novo substitui o que já terminou; soltar arquivos na área também envia", async () => {
     const usuario = userEvent.setup();
     render(<Envio enviar={() => Promise.resolve({ tipo: "concluida" })} />);

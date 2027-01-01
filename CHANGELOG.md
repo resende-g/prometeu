@@ -6,11 +6,13 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ### Adicionado
 - **Acetes**: página nova que conecta, num clique, ao Acetes aberto no mesmo computador, lista as coletas e cria uma nota para cada registro em `prometeu/notas/Acetes/<bot>/`. O recebimento mostra o andamento, pode ser parado e continua de onde parou. Receber de novo não repete nem reescreve notas. Se o Acetes estiver em outro computador, a página aceita o arquivo `.jsonl` exportado por ele.
+- **Enviar documentos** e a pasta de entrada aceitam Markdown (`.md` e `.markdown`, em UTF-8, até 4 MiB). O arquivo não é convertido: vira nota em `prometeu/notas/` com o mesmo conteúdo. Enviar de novo o mesmo arquivo não repete a nota; outro conteúdo com o mesmo nome ganha um número.
 - Linux: `apps/linux/montar.sh` monta um pacote `.deb` para Ubuntu 22.04, Ubuntu 24.04 e Debian 12 (amd64), com atalho no menu e o comando `prometeu`. Remover o pacote não apaga as notas nem a configuração. Ainda não há pacote publicado.
 - Workflow `release`: a partir da próxima versão, publica o `.deb` do Linux ao lado do instalador do Windows, com as duas somas no mesmo `SHA256SUMS.txt`. Se um dos dois pacotes falhar, nada é publicado.
 - Linux: no pacote `.deb`, **Procurar atualizações** mostra a versão nova, o link dela e o comando para instalar. O Prometeu não baixa nem instala nada sozinho.
 
 ### Corrigido
+- Aplicativo do Windows: a janela e a barra de tarefas mostravam o ícone do Python. Agora mostram o do Prometeu desde a abertura.
 - Conectar com IA, no Hermes: **Reconectar** dizia que conectou, mas deixava o comando antigo. Agora troca o comando e mantém o resto do arquivo. Se o arquivo estiver num formato que não dá para trocar com segurança, avisa e não altera nada.
 - Fechar o Prometeu no meio da leitura de um documento agora encerra a leitura. Antes ela continuava por até 150 s e ainda gravava a nota. O documento fica em `prometeu/_entrada/`; com a leitura automática ligada, é lido na próxima abertura.
 - MCP: o roteiro do `mapa` mandava a IA usar `relacionados`, uma ferramenta que não existe. Agora cita só as que o servidor oferece.

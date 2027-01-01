@@ -5,6 +5,10 @@ decididos só pelos cabeçalhos, antes de ler um byte do corpo; o formato, pelos
 ZIP com ``mimetype`` EPUB, ZIP com ``word/document.xml``), nunca pela extensão. O arquivo vai
 para ``_entrada/`` e a ingestão roda num processo filho (o prazo do pipeline só existe na
 thread principal no POSIX), uma por vez.
+
+Markdown é a exceção: texto puro não tem assinatura, então vale a extensão ``.md`` e o conteúdo
+tem de ser UTF-8. Ele não passa por leitor nenhum: vira nota como veio
+(``application.notas_recebidas``).
 """
 
 import io
@@ -23,6 +27,7 @@ from types import FrameType
 from typing import Any, NoReturn, Protocol
 from urllib.parse import unquote
 
+from prometeu.application.notas_recebidas import e_markdown, receber_markdown
 from prometeu.application.processo import SEM_JANELA
 from prometeu.document.contracts import InputError, PrometeuError
 from prometeu.vault.layout import ROOT_FOLDER, VaultLayout, check_name
@@ -49,6 +54,8 @@ _MAX_ENTRADAS_ZIP = 2000
 _MAX_HISTORICO = 64
 _MIMETYPE_EPUB = b"application/epub+zip"
 _INVALIDO = "WEB_REQUEST_INVALID"
+_ASSINATURAS = (b"%PDF-", b"PK\x03\x04")
+_RECUSAS_DO_MARKDOWN = {"INPUT_FORMAT_UNKNOWN": 415, "INPUT_TOO_LARGE": 413}
 
 Ingestor = Callable[[Path, str], dict[str, Any]]
 
@@ -133,7 +140,7 @@ def detectar_formato_upload(dados: bytes) -> str:
                         return "docx"
         except (zipfile.BadZipFile, OSError, ValueError, NotImplementedError):
             pass
-    raise ErroWeb(415, _INVALIDO, "Formato não reconhecido; envie PDF, EPUB ou DOCX.")
+    raise ErroWeb(415, _INVALIDO, "Formato não reconhecido; envie PDF, EPUB, DOCX ou Markdown.")
 
 
 class IngestaoManager:
@@ -334,6 +341,9 @@ class ServicoUpload:
             dados = ler_corpo_upload(
                 fluxo, max_bytes=LIMITE_UPLOAD_BYTES, timeout=prazo_s, esperado=content_length
             )
+            if e_markdown(nome) and not dados.startswith(_ASSINATURAS):
+                self.ingestoes.concluir(id_, nota=self._guardar_markdown(nome, dados))
+                return id_
             detectar_formato_upload(dados)
             gravado = self._depositar(nome, dados)
             if self.ao_depositar is not None:
@@ -347,6 +357,17 @@ class ServicoUpload:
             if not disparada:
                 self.ingestoes.finalizar(id_)
         return id_
+
+    def _guardar_markdown(self, nome: str, dados: bytes) -> str:
+        try:
+            return receber_markdown(self._vault, nome, dados)
+        except PrometeuError as erro:
+            status = _RECUSAS_DO_MARKDOWN.get(erro.code)
+            if status is not None:
+                raise ErroWeb(status, _INVALIDO, str(erro)) from None
+        except OSError:
+            pass
+        raise ErroWeb(503, "FILESYSTEM_ERROR", "Não foi possível gravar em prometeu/notas/.")
 
     def _depositar(self, nome: str, dados: bytes) -> str:
         """Grava em ``_entrada/`` sem sobrescrever: nome repetido ganha um sufixo."""

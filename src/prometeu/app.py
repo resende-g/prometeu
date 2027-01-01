@@ -22,6 +22,7 @@ import json
 import os
 import sys
 import threading
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final
@@ -142,17 +143,21 @@ def _identidade_no_linux() -> None:
 
 
 def _icone_da_janela(janela: Any) -> None:
-    """No Windows, troca o ícone da barra de título (o do ``pythonw.exe``) pelo do Prometeu."""
+    """No Windows, a janela aparece com o ícone do Prometeu, e não com o do ``pythonw.exe``.
+
+    O pywebview chama a função de ``start`` antes de criar a janela do sistema: ali ainda não há
+    onde pôr o ícone. ``before_show`` roda na thread da janela, já criada e ainda escondida.
+    """
     if sys.platform != "win32" or not _ICONE.is_file():
         return
-    try:
-        from System import Action  # type: ignore[import-not-found]
+
+    def trocar() -> None:
         from System.Drawing import Icon  # type: ignore[import-not-found]
 
-        forma = janela.native
-        forma.Invoke(Action(lambda: setattr(forma, "Icon", Icon(str(_ICONE)))))
-    except Exception:  # cosmético: a janela funciona com o ícone padrão
-        pass
+        janela.native.Icon = Icon(str(_ICONE))
+
+    with suppress(AttributeError):  # pywebview antigo não tem este evento
+        janela.events.before_show += trocar
 
 
 def _perguntar_pasta(janela: Any, webview: Any) -> Path | None:
@@ -179,7 +184,6 @@ class _Sessao:
         self._trava = threading.Lock()
 
     def iniciar(self, janela: Any, webview: Any, config: Configuracao, pasta: Path) -> None:
-        _icone_da_janela(janela)
         vault = config.vault
         if vault is None or not vault_valido(vault):
             janela.load_html(tela("Escolha a pasta das suas notas (o vault)."))
@@ -327,6 +331,7 @@ def main(argv: list[str] | None = None) -> int:
         background_color="#090A0C",
     )
     janela.events.closed += sessao.parar
+    _icone_da_janela(janela)
     # Sem o motor fixo, o pywebview tenta o Qt primeiro no KDE.
     motor = {"gui": "gtk"} if sys.platform == "linux" else {}
     try:

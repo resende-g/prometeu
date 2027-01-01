@@ -158,13 +158,13 @@ O resultado vai para `src/prometeu/web/static`; não o inclua em commits. O apli
 `prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. O menu fica à esquerda no computador e embaixo no celular.
 
 > [!NOTE]
-> O menu com nomes e a página **Acetes** entram na próxima versão. Na 0.3.6, os mesmos comandos ficam numa barra de ícones no topo.
+> O menu com nomes, a página **Acetes** e o envio de Markdown entram na próxima versão. Na 0.3.6, os mesmos comandos ficam numa barra de ícones no topo.
 
 No menu:
 
 - **Universo**: o céu das suas notas. No alto da tela ficam a busca, as vistas **Universo**, **Cérebro** (cada órbita ocupa um lobo) e **Árvore** (cada pasta é um galho e cada nota, uma folha), **Ajustes** (agrupamento, nomes, giro e passeio), **Filtrar** (os tipos de nota que aparecem) e **Criar nota**. Nos botões **+** e **−** do canto, o zoom; a roda do mouse também serve, e arrastar o fundo move.
 - **Grafo detalhado**: o grafo em forma de **Rede** ou de **Árvore**, com busca e filtros.
-- **Enviar documentos**: solte ali um ou vários PDF, EPUB ou DOCX; cada um vira nota e aparece no cosmos.
+- **Enviar documentos**: solte ali um ou vários PDF, EPUB, DOCX ou Markdown; cada um vira nota e aparece no cosmos. O Markdown não é convertido: entra em `prometeu/notas/` com o mesmo conteúdo (texto em UTF-8, até 4 MiB).
 - **Acetes**: recebe as coletas do Acetes e cria uma nota para cada registro ([abaixo](#receber-do-acetes)).
 - **Conectar com IA**: um clique registra o Prometeu no Claude Code, Claude Desktop, Codex ou Hermes; instala também as skills.
 - **Configurações**: mudar de vault (no aplicativo do Windows), pasta de entrada, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.

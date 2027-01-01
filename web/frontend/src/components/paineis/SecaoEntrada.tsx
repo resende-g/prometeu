@@ -11,8 +11,8 @@ export function SecaoEntrada({ entrada }: { entrada: EntradaAutomatica }) {
         <Icone nome="documento" size={18} /> Pasta de entrada
       </h2>
       <p className="painel__dica">
-        Com a opção ligada e o Prometeu aberto, todo PDF, EPUB ou DOCX novo em <code>prometeu/_entrada</code> vira nota
-        sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
+        Com a opção ligada e o Prometeu aberto, todo PDF, EPUB, DOCX ou Markdown novo em{" "}
+        <code>prometeu/_entrada</code> vira nota sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
       </p>
       <label>
         <input

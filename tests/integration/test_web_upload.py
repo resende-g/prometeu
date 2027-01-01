@@ -177,3 +177,53 @@ def test_excecao_do_ingestor_nao_vaza_texto(tmp_path: Path) -> None:
         estado = _esperar(servidor, envio.json()["id"], prazo_s=10)
 
     assert estado == {"estado": "falhou", "codigo": "INGEST_FAILED"}
+
+
+def _enviar(servidor: Any, nome: str, dados: bytes) -> Any:
+    cabecalhos = {"Content-Type": "application/octet-stream", "X-Prometeu-Nome": nome}
+    return requisitar(servidor, "POST", "/api/upload", cabecalhos=cabecalhos, corpo=dados)
+
+
+def test_markdown_enviado_vira_nota_com_o_mesmo_conteudo(tmp_path: Path) -> None:
+    dados = "---\ntags: [lgpd]\n---\n\n# Ação\r\n\nVer [[Lei 13.709]].\n".encode()
+    with servidor_web(tmp_path) as servidor:
+        for _ in range(2):  # enviar de novo não repete a nota
+            envio = _enviar(servidor, "A%C3%A7%C3%A3o.md", dados)
+            assert envio.status == 202
+            estado = _esperar(servidor, envio.json()["id"], prazo_s=10)
+            assert estado == {"estado": "concluida", "nota": "prometeu/notas/Ação.md"}
+        pasta = servidor.vault / "prometeu"
+        assert [p.name for p in (pasta / "notas").iterdir()] == ["Ação.md"]
+        assert (pasta / "notas" / "Ação.md").read_bytes() == dados
+        assert not (pasta / "_entrada" / "Ação.md").exists()
+
+        # a nota aparece no grafo e abre no editor
+        aberta = requisitar(servidor, "GET", "/api/editor?caminho=prometeu/notas/A%C3%A7%C3%A3o.md")
+        assert aberta.status == 200 and "# Ação" in aberta.json()["texto"]
+
+
+def test_markdown_recusado_explica_e_libera_a_vaga(tmp_path: Path) -> None:
+    with servidor_web(tmp_path) as servidor:
+        torta = _enviar(servidor, "a.md", "# Ação".encode("cp1252"))
+        grande = _enviar(servidor, "a.md", b"a" * (4 * _MIB + 1))
+        boa = _enviar(servidor, "a.md", b"# Boa\n")
+        notas = [p.name for p in (servidor.vault / "prometeu" / "notas").iterdir()]
+
+    assert torta.status == 415 and "UTF-8" in torta.json()["mensagem"]
+    assert grande.status == 413 and "4 MiB" in grande.json()["mensagem"]
+    assert {torta.json()["codigo"], grande.json()["codigo"]} == {"WEB_REQUEST_INVALID"}
+    assert boa.status == 202
+    assert notas == ["a.md"]
+
+
+def test_pdf_com_nome_de_markdown_e_lido_como_pdf(tmp_path: Path) -> None:
+    lidos: list[str] = []
+
+    def ingestor(vault: Path, nome: str) -> dict[str, Any]:
+        lidos.append(nome)
+        return {"status": "ingested", "codigo": None, "nota": None}
+
+    with servidor_web(tmp_path, ingestor=ingestor) as servidor:
+        envio = _enviar(servidor, "a.md", b"%PDF-1.4")
+        _esperar(servidor, envio.json()["id"], prazo_s=10)
+    assert lidos == ["a.md"]

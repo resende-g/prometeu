@@ -150,9 +150,10 @@ com token e conferência de `Host` e `Origin`) e só funciona com o servidor web
 (`web/entrada_automatica.py`):
 
 - Lê apenas arquivos comuns diretamente em `prometeu/_entrada/`: links, junções, subpastas,
-  ocultos e o que não começa como PDF ou ZIP são ignorados. O nome passa pelas regras do vault.
-- Cada arquivo passa pelo mesmo processo filho, pelos mesmos limites e pela mesma vaga única do
-  upload. O original não é alterado, movido nem apagado, e nada usa a rede.
+  ocultos e o que não começa como PDF ou ZIP nem termina em `.md` ou `.markdown` são ignorados. O
+  nome passa pelas regras do vault.
+- Cada documento passa pelo mesmo processo filho, pelos mesmos limites e pela mesma vaga única do
+  upload; o Markdown, pelo caminho descrito na próxima seção. O original não é alterado, movido nem apagado, e nada usa a rede.
 - A escolha e a lista do que já foi lido (nome, data, tamanho e código de falha, sem texto de
   documento) ficam em `.prometeu/entrada-automatica.json`. Arquivo inválido, grande demais ou que
   é link vale como desligada.
@@ -179,6 +180,19 @@ a pessoa digita. Exige o token e confere `Host` e `Origin`, como as outras, e s�
 **Mudar de vault** (`POST /api/vault/trocar`) só existe no aplicativo: a requisição não leva caminho
 nenhum, a pasta é escolhida na janela do sistema, e a troca não acontece durante a leitura de um
 documento. No servidor aberto pelo terminal a rota responde 409.
+
+### Markdown recebido pronto
+
+Um arquivo `.md` ou `.markdown`, enviado em Enviar documentos ou posto na pasta de entrada ligada,
+vira nota em `prometeu/notas/` (`application/notas_recebidas.py`):
+
+- Não há conversão nem processo à parte: o Prometeu confere que é texto em UTF-8 com até 4 MiB e
+  grava os bytes como vieram. PDF e ZIP com nome de Markdown seguem para o leitor de documentos.
+- O nome do arquivo passa pelas regras desta seção; nada é gravado fora de `prometeu/notas/`, link
+  e junção não são seguidos e nenhuma nota existente é reescrita.
+- **Limite declarado:** o conteúdo não é limpo. Um Markdown de outra pessoa entra com as
+  propriedades, os links e o HTML que ela escreveu, como se você o copiasse para a pasta. No leitor do
+  Prometeu ele é tratado como dado, igual às outras notas; outro programa pode tratá-lo de outro jeito.
 
 ## Acetes: coletas de outro programa viram notas
 

@@ -137,6 +137,21 @@ def test_ignora_link_pasta_oculto_temporario_e_outros_formatos(c: _Cenario) -> N
     assert c.entrada.estado()["falhas"] == []
 
 
+def test_markdown_vira_nota_sem_passar_pelo_leitor_de_documentos(c: _Cenario) -> None:
+    c.soltar("antiga.md", b"# Antiga\n")
+    c.entrada.ligar()
+    original = c.soltar("Ideia.md", b"# Ideia\n\nVer [[Lei]].\n")
+    c.soltar("Livro.md", PDF)  # os bytes mandam: é um PDF com o nome errado
+    c.soltar("torta.md", b"\xff\xfe\x00")
+    assert c.passar(4) == ["Livro.md"]
+    notas = c.vault / "prometeu" / "notas"
+    assert [p.name for p in notas.iterdir()] == ["Ideia.md"]
+    assert (notas / "Ideia.md").read_bytes() == original.read_bytes()
+    estado = c.entrada.estado()
+    assert {"nome": "Ideia.md", "nota": "prometeu/notas/Ideia.md"} in estado["recentes"]
+    assert estado["falhas"] == [{"nome": "torta.md", "codigo": "INPUT_FORMAT_UNKNOWN"}]
+
+
 def test_upload_em_andamento_segura_a_vez_e_o_enviado_nao_e_lido_duas_vezes(c: _Cenario) -> None:
     c.entrada.ligar()
     id_ = c.vaga.iniciar("enviado.pdf")

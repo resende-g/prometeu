@@ -1,8 +1,8 @@
 """Ingestão automática de ``prometeu/_entrada/``: desligada por padrão, ligada por um clique.
 
-Uma varredura a cada 2 s procura PDF, EPUB e DOCX novos na pasta. Um arquivo só é lido quando
-tamanho e data ficam iguais em duas varreduras seguidas (cópia terminada) e passa pelo mesmo
-processo filho e pela mesma vaga única do upload. O que já foi lido fica em
+Uma varredura a cada 2 s procura PDF, EPUB, DOCX e Markdown novos na pasta. Um arquivo só é lido
+quando tamanho e data ficam iguais em duas varreduras seguidas (cópia terminada) e passa pelo mesmo
+caminho e pela mesma vaga única do upload. O que já foi lido fica em
 ``.prometeu/entrada-automatica.json`` com a assinatura (data e tamanho): sucesso e falha não se
 repetem enquanto o arquivo não mudar. O que já estava na pasta ao ligar não é tocado. O arquivo
 original nunca é movido nem apagado.
@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final
 
+from prometeu.application.notas_recebidas import e_markdown, receber_da_entrada
 from prometeu.document.contracts import PrometeuError
 from prometeu.vault.layout import INDEX_FOLDER, ROOT_FOLDER, VaultLayout, is_link
 from prometeu.web.middleware import ErroWeb
@@ -261,9 +262,11 @@ class EntradaAutomatica:
 
     def _ingerir(self, nome: str, assinatura: Assinatura) -> bool:
         """Lê um arquivo; ``False`` encerra a passada (vaga ocupada ou opção desligada)."""
-        from prometeu.application.ingest import parece_documento
+        from prometeu.application.ingest import arquivo_visivel, parece_documento
 
-        if not parece_documento(self._vault / ROOT_FOLDER / _PASTA / nome):
+        caminho = self._vault / ROOT_FOLDER / _PASTA / nome
+        documento = parece_documento(caminho)
+        if not documento and not (e_markdown(nome) and arquivo_visivel(caminho)):
             return True
         try:
             id_ = self._ingestoes.iniciar(nome)
@@ -279,7 +282,7 @@ class EntradaAutomatica:
                 self._processando = nome
             self._ingestoes.processando(id_)
             try:
-                nota, codigo = self._executar(nome)
+                nota, codigo = self._executar(nome) if documento else self._guardar(nome)
             except LeituraInterrompida:  # sem anotação, ele é relido na próxima vez
                 return False
             try:
@@ -312,6 +315,15 @@ class EntradaAutomatica:
             return None, codigo if _CODIGO.fullmatch(codigo) else "INGEST_FAILED"
         nota = resultado.get("nota")
         return (str(nota) if nota else None), None
+
+    def _guardar(self, nome: str) -> tuple[str | None, str | None]:
+        """Como ``_executar``, para o Markdown, que entra na pasta de notas sem conversão."""
+        try:
+            return receber_da_entrada(self._vault, nome), None
+        except PrometeuError as erro:
+            return None, erro.code if _CODIGO.fullmatch(erro.code) else "INGEST_FAILED"
+        except OSError:
+            return None, "INGEST_FAILED"
 
     # --- thread --------------------------------------------------------------------------------
 
