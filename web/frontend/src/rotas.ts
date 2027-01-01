@@ -2,6 +2,7 @@ export type IdRota =
   | "inicio"
   | "conhecimento"
   | "upload"
+  | "acetes"
   | "conectar-ia"
   | "configuracoes"
   | "termos"
@@ -9,19 +10,19 @@ export type IdRota =
 
 export interface Rota {
   caminho: string;
+  /** Nome no menu e título da página. */
   rotulo: string;
-  /** Aparece na navegação principal. */
-  menu: boolean;
 }
 
 export const ROTAS: Record<IdRota, Rota> = {
-  inicio: { caminho: "/", rotulo: "Universo", menu: true },
-  conhecimento: { caminho: "/conhecimento", rotulo: "Grafo", menu: true },
-  upload: { caminho: "/upload", rotulo: "Enviar documentos", menu: true },
-  "conectar-ia": { caminho: "/conectar-ia", rotulo: "Conectar com IA", menu: true },
-  configuracoes: { caminho: "/configuracoes", rotulo: "Configurações", menu: true },
-  termos: { caminho: "/termos", rotulo: "Termos", menu: true },
-  "erro-auth": { caminho: "/erro-auth", rotulo: "Erro de acesso", menu: false },
+  inicio: { caminho: "/", rotulo: "Universo" },
+  conhecimento: { caminho: "/conhecimento", rotulo: "Grafo detalhado" },
+  upload: { caminho: "/upload", rotulo: "Enviar documentos" },
+  acetes: { caminho: "/acetes", rotulo: "Acetes" },
+  "conectar-ia": { caminho: "/conectar-ia", rotulo: "Conectar com IA" },
+  configuracoes: { caminho: "/configuracoes", rotulo: "Configurações" },
+  termos: { caminho: "/termos", rotulo: "Termos e privacidade" },
+  "erro-auth": { caminho: "/erro-auth", rotulo: "Erro de acesso" },
 };
 
 export const EVENTO_ROTA = "prometeu:rota";

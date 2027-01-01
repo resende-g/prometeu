@@ -13,6 +13,14 @@ const vizinhas = Array.from({ length: LIGACOES }, (_, i) => ({
   pasta: null,
 }));
 
+// Uma nota de cada tipo: a lista das órbitas, embaixo, fica do maior tamanho.
+const demais = ["julgado", "orgao", "obra", "pessoa", "tag", "url"].map((tipo) => ({
+  ...vizinhas[0]!,
+  id: `${tipo}:1`,
+  tipo,
+  titulo: `Nota de ${tipo}`,
+}));
+
 async function abrirPainel(page: Page): Promise<void> {
   const corpos: Record<string, unknown> = {
     "/api/estatisticas": { nos_por_tipo: {}, arestas_por_tipo: {}, arquivos: 1 },
@@ -30,6 +38,7 @@ async function abrirPainel(page: Page): Promise<void> {
           pasta: "prometeu/documentos/Direito do consumidor",
         },
         ...vizinhas,
+        ...demais,
       ],
       arestas: vizinhas.map((v) => ({
         origem: "doc:a",
@@ -39,7 +48,7 @@ async function abrirPainel(page: Page): Promise<void> {
         intensidade: 1,
       })),
       truncado: false,
-      total_nos: LIGACOES + 1,
+      total_nos: LIGACOES + demais.length + 1,
       total_arestas: LIGACOES,
       geracao: 1,
       limite_aplicado: 1000,
@@ -65,29 +74,7 @@ for (const [width, height] of [[320, 568], [721, 600], [844, 390], [1024, 768], 
   });
 }
 
-test("em nenhuma largura o busto do canto encosta na dock, na busca ou no estado do índice", async ({ page }) => {
-  await abrirPainel(page);
-  await page.getByRole("button", { name: "Fechar" }).click();
-  const busto = page.locator(".universo__busto");
-  await expect(busto).toBeVisible();
-  // Imagem de verdade, não o ícone de arquivo quebrado.
-  expect(await busto.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(192);
-  const cobertas: number[] = [];
-  for (let width = 320; width <= 1360; width += 8) {
-    await page.setViewportSize({ width, height: 768 });
-    const encosta = await page.evaluate(() => {
-      const caixa = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      const a = caixa(".universo__busto");
-      return [".dock", ".universo__busca", ".universo__estado"].map(caixa).some(
-        (b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom,
-      );
-    });
-    if (encosta) cobertas.push(width);
-  }
-  expect(cobertas).toEqual([]);
-});
-
-test("em nenhuma largura o lápis e o zoom ficam embaixo de outra coisa", async ({ page }) => {
+test("em nenhuma largura os controles do cosmos encostam uns nos outros ou saem da tela", async ({ page }) => {
   await abrirPainel(page);
   await page.getByRole("button", { name: "Fechar" }).click();
   await expect(page.getByRole("button", { name: "Criar nota" })).toBeVisible();
@@ -95,50 +82,54 @@ test("em nenhuma largura o lápis e o zoom ficam embaixo de outra coisa", async 
   for (let width = 320; width <= 1360; width += 16) {
     await page.setViewportSize({ width, height: 700 });
     const quais = await page.evaluate(() => {
-      const caixa = (s: string) => document.querySelector(s)!.getBoundingClientRect();
-      const outros = [".dock", ".universo__busca", ".universo__estado", ".universo__busto", ".universo__orbitas li:last-child"];
-      return [".criar__botao", ".zoom"].flatMap((s) => {
-        const a = caixa(s);
-        return outros
-          .filter((o) => {
-            const b = caixa(o);
-            return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-          })
-          .map((o) => `${s} × ${o}`);
-      });
+      const nomes = [
+        ".lateral",
+        ".universo__busca",
+        ".ceu__vistas",
+        ".suspenso:nth-of-type(2) .ferramenta",
+        ".suspenso:nth-of-type(3) .ferramenta",
+        ".criar__botao",
+        ".universo__estado",
+        ".zoom",
+        ".universo__orbitas li:last-child",
+      ];
+      const caixas = nomes.map((s) => [s, document.querySelector(s)!.getBoundingClientRect()] as const);
+      const fora = caixas.filter(([, a]) => a.left < 0 || a.right > window.innerWidth).map(([s]) => `${s} fora da tela`);
+      const encostam = caixas.flatMap(([s, a], i) =>
+        caixas
+          .slice(i + 1)
+          .filter(([, b]) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom)
+          .map(([o]) => `${s} × ${o}`),
+      );
+      return [...fora, ...encostam];
     });
     cobertas.push(...quais.map((q) => `${width}: ${q}`));
   }
   expect(cobertas).toEqual([]);
 });
 
-test("no celular, o lápis não cobre o que a busca acha, e o menu dele abre por cima", async ({ page }) => {
+test("em tela estreita, o que a busca acha desce por cima dos controles, e o menu de criar também", async ({ page }) => {
   await abrirPainel(page);
   await page.getByRole("button", { name: "Fechar" }).click();
   await page.setViewportSize({ width: 390, height: 700 });
-  const lapis = page.getByRole("button", { name: "Criar nota" });
-  const noMeio = () =>
-    lapis.evaluate((b) => {
-      const c = b.getBoundingClientRect();
-      return b.contains(document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2));
-    });
-  expect(await noMeio()).toBe(true);
+  // O clique do Playwright só passa se nada estiver por cima do alvo.
   await page.getByRole("searchbox").fill("9.999");
-  await expect(page.getByRole("list", { name: "Notas encontradas" })).toBeVisible();
-  expect(await noMeio()).toBe(false);
+  const achadas = page.getByRole("list", { name: "Notas encontradas" });
+  await achadas.getByRole("button").first().click({ trial: true });
   await page.getByRole("searchbox").fill("");
-  await lapis.click();
+  await page.getByRole("button", { name: "Criar nota" }).click();
+  await page.getByRole("menuitem", { name: /Nota de texto/ }).click({ trial: true });
   await page.getByRole("menuitem", { name: /Canvas/ }).click({ trial: true });
 });
 
-test("em nenhuma largura a dock encosta no painel da nota", async ({ page }) => {
+test("em nenhuma largura o menu encosta no painel da nota", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 768 });
   await abrirPainel(page);
   const cobertas: number[] = [];
   for (let width = 320; width <= 1360; width += 8) {
     await page.setViewportSize({ width, height: 768 });
     const encosta = await page.evaluate(() => {
-      const [a, b] = [".dock", ".universo__selecao"].map((s) =>
+      const [a, b] = [".lateral", ".universo__selecao"].map((s) =>
         document.querySelector(s)!.getBoundingClientRect(),
       ) as [DOMRect, DOMRect];
       return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

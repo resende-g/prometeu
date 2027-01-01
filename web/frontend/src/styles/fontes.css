@@ -1,0 +1,19 @@
+/* Fontes embutidas (licença OFL em public/fontes): a interface continua igual sem internet.
+   O recorte é o latino; letra de outra escrita cai na fonte do sistema. */
+@font-face {
+  font-family: Poppins;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fontes/poppins-400.woff2") format("woff2");
+}
+@font-face {
+  font-family: Poppins;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fontes/poppins-600.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Archivo Black";
+  font-display: swap;
+  src: url("/fontes/archivo-black.woff2") format("woff2");
+}

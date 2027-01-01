@@ -1,17 +1,8 @@
-/* Tela Universo (gate J): o céu ocupa a tela inteira; a dock, a busca e os painéis são vidro
+/* Tela Universo (gate J): o céu ocupa a área toda; a busca, os controles e os painéis são vidro
    solto por cima dele. */
 
-:root[data-rota="inicio"] #raiz {
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
-}
 :root[data-rota="inicio"] main {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  padding: 0;
+  overflow: hidden;
 }
 
 .universo {
@@ -67,10 +58,6 @@
 .universo__nucleo--longe {
   opacity: 0;
 }
-/* Sem o traço de brasa dos outros títulos: o centro fica discreto. */
-.universo__nucleo h1::after {
-  content: none;
-}
 .universo__nucleo p {
   margin: 0.4rem 0 0;
   color: var(--text-muted);
@@ -78,21 +65,35 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Busca, controles e Criar nota numa linha só; quando não cabem, os controles descem. */
 .universo__topo {
+  --topo: 1rem;
   position: absolute;
-  top: 5.4rem;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(23rem, calc(100% - 2rem));
-  z-index: 2;
+  top: calc(var(--topo) + env(safe-area-inset-top));
+  left: 1.25rem;
+  right: 1.25rem;
+  z-index: 4;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  pointer-events: none; /* entre um controle e outro, o clique é do céu */
 }
-
+.universo__topo > * {
+  pointer-events: auto;
+}
+.universo__procura {
+  position: relative;
+  z-index: 1; /* a lista do que se achou desce por cima dos controles */
+  flex: 0 1 21rem;
+  min-width: 0;
+}
 .universo__busca {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: 0.45rem 0.75rem;
-  border-radius: 14px;
+  height: 2.6rem;
+  padding: 0 0.75rem;
+  border-radius: 12px;
   color: var(--text-muted);
 }
 .universo__busca:focus-within {
@@ -120,6 +121,10 @@
 }
 
 .universo__achadas {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
   list-style: none;
   margin: var(--space-1) 0 0;
   padding: var(--space-1);
@@ -135,6 +140,7 @@
   padding: 0.4rem 0.6rem;
   background: transparent;
   color: var(--text);
+  font-weight: 400;
   text-align: left;
   border-radius: 8px;
 }
@@ -152,48 +158,86 @@
   text-align: center;
 }
 
-/* Busto do ícone, assinatura discreta no canto; não recebe clique. */
-.universo__busto {
-  position: absolute;
-  top: 0.95rem;
-  left: 1.25rem;
-  width: 2.5rem;
-  height: 2.5rem;
-  pointer-events: none;
+/* Controles do céu: em que forma ver, ajustes e filtro. */
+.ceu {
+  display: flex;
+  gap: 0.5rem;
 }
-
-/* Lápis embaixo do busto e o menu do que criar. */
-.criar {
-  position: absolute;
-  top: 4.1rem;
-  left: 1.25rem;
-  /* Embaixo da lista da busca, que no celular desce até aqui; só o menu aberto fica por cima. */
-  z-index: 1;
+.ceu__vistas {
+  display: flex;
+  height: 2.6rem;
+  padding: 0.2rem;
+  border-radius: 12px;
 }
-.criar:has([aria-expanded="true"]) {
-  z-index: 4;
+.ceu__vistas button {
+  gap: 0.4rem;
+  padding: 0 0.7rem;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text);
+  font-weight: 400;
 }
-.criar__botao {
-  display: grid;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
+.ceu__vistas button:hover {
+  background: rgba(235, 213, 179, 0.1);
+}
+.ceu__vistas button[aria-pressed="true"] {
+  background: rgba(235, 213, 179, 0.2);
+  font-weight: 600;
+}
+.ferramenta {
+  position: relative;
+  height: 2.6rem;
+  padding: 0 0.85rem;
   border-radius: 12px;
   color: var(--text);
+  font-weight: 400;
 }
-.criar__botao:hover,
-.criar__botao[aria-expanded="true"] {
+.ferramenta:hover,
+.ferramenta[aria-expanded="true"] {
   border-color: var(--text);
+  background: var(--vidro-brilho), var(--chapa-bg);
   color: var(--text);
+}
+/* Há tipos de nota escondidos no cosmos. */
+.ferramenta__marca {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--brasa);
+}
+.suspenso {
+  position: relative;
+}
+.suspenso__painel {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  width: min(23rem, calc(100vw - 1.5rem));
+  max-height: calc(100vh - 6rem);
+  max-height: calc(100dvh - 6rem);
+  padding: 1.1rem 1.25rem;
+  overflow: auto;
+}
+
+.criar {
+  position: relative;
+  margin-left: auto;
+}
+.criar__botao {
+  height: 2.6rem;
+  border-radius: 12px;
+  white-space: nowrap;
 }
 .criar__menu {
   position: absolute;
-  top: 0;
-  left: 3rem;
+  top: calc(100% + 0.5rem);
+  right: 0;
   display: grid;
   gap: 0.15rem;
-  width: min(19rem, calc(100vw - 5rem));
+  width: min(19rem, calc(100vw - 1.5rem));
   padding: 0.35rem;
 }
 .criar__menu button {
@@ -205,11 +249,10 @@
   border-radius: 10px;
   background: transparent;
   color: var(--text);
-  font-family: var(--font-sans);
   font-size: 0.95rem;
-  letter-spacing: normal;
+  font-weight: 400;
+  justify-content: flex-start;
   text-align: left;
-  text-transform: none;
 }
 .criar__menu button:hover,
 .criar__menu button:focus-visible {
@@ -256,10 +299,9 @@
 .zoom .zoom__valor {
   height: 1.5rem;
   color: var(--text-muted);
-  font-family: var(--font-sans);
   font-size: 0.72rem;
+  font-weight: 400;
   font-variant-numeric: tabular-nums;
-  letter-spacing: normal;
 }
 .zoom .zoom__valor:disabled {
   opacity: 1;
@@ -267,7 +309,7 @@
 
 .universo__estado {
   position: absolute;
-  top: 1.35rem;
+  top: 4.4rem;
   right: 1.25rem;
   display: flex;
   align-items: center;
@@ -323,7 +365,7 @@
   position: absolute;
   z-index: 3;
   left: 1.25rem;
-  top: 1.25rem;
+  top: 4.4rem;
   bottom: 1.25rem;
   width: min(24rem, calc(100% - 2.5rem));
   display: flex;
@@ -406,7 +448,7 @@
   display: grid;
   justify-items: center;
   gap: 0.4rem;
-  padding: 0 1.25rem 1rem;
+  padding: 0 5.5rem 1rem; /* os botões de zoom ficam no canto */
   pointer-events: none;
 }
 .universo__orbitas {
@@ -455,61 +497,102 @@
   color: var(--text);
 }
 
-/* Até aqui o painel da nota (1.25rem + 24rem) alcança a dock e a busca, centralizadas: ele
-   começa abaixo das duas. Em janela baixa, só abaixo da dock, para sobrar altura. */
-@media (max-width: 74rem) {
-  .universo__selecao {
-    top: 8.6rem;
-  }
-}
-@media (max-width: 74rem) and (max-height: 32rem) {
-  .universo__selecao {
-    top: 5.2rem;
-  }
-}
-
-@media (max-width: 720px) {
-  /* Só a busca em cima; a dock ocupa o pé da tela. */
+/* Os três grupos já não cabem numa linha: os controles vão para a segunda. */
+@media (max-width: 76rem) {
   .universo__topo {
-    top: calc(0.75rem + env(safe-area-inset-top));
-    width: calc(100% - 1.5rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
   }
-  .universo__rodape {
-    padding-bottom: calc(5.6rem + env(safe-area-inset-bottom));
+  .universo__procura {
+    max-width: 21rem;
   }
-  .universo__busto {
-    top: calc(3.9rem + env(safe-area-inset-top));
-    left: 0.9rem;
-    width: 2rem;
-    height: 2rem;
+  .ceu {
+    grid-row: 2;
+    grid-column: 1 / -1;
   }
-  .criar {
-    top: calc(6.4rem + env(safe-area-inset-top));
-    left: 0.65rem;
+  .universo__estado,
+  .universo__selecao {
+    top: 7.5rem;
   }
-  .zoom {
+}
+@media (max-width: 860px) {
+  .universo__topo {
+    --topo: 0.75rem;
+    left: 0.75rem;
     right: 0.75rem;
-    /* Acima da lista de órbitas, que no celular ocupa até três linhas. */
-    bottom: calc(13.5rem + env(safe-area-inset-bottom));
+  }
+  .universo__procura {
+    max-width: none;
   }
   .universo__estado {
-    top: calc(4.2rem + env(safe-area-inset-top));
+    top: calc(7.1rem + env(safe-area-inset-top));
+    right: 0.75rem;
   }
   .universo__selecao {
     left: 0.75rem;
     width: calc(100% - 1.5rem);
-    top: calc(4.2rem + env(safe-area-inset-top));
-    bottom: calc(5.4rem + env(safe-area-inset-bottom));
+    top: calc(7.1rem + env(safe-area-inset-top));
+    bottom: 0.75rem;
+  }
+  .zoom {
+    right: 0.75rem;
+    /* Acima da lista de órbitas, que em tela estreita ocupa até três linhas. */
+    bottom: 7.9rem;
   }
   .universo__nucleo--neural {
     top: auto;
-    bottom: calc(7.4rem + env(safe-area-inset-bottom));
+    bottom: 5.6rem;
   }
   .universo__lema {
     display: none;
   }
+  .universo__rodape {
+    padding-inline: 1.25rem;
+  }
   .universo__nucleo {
     top: calc(54% + 11.5vw);
+  }
+}
+/* Telefone: nos controles, só as vistas ficam escritas; os painéis abrem na largura da tela. */
+@media (max-width: 560px) {
+  .ceu {
+    gap: 0.35rem;
+  }
+  .ceu__vistas {
+    flex: 1;
+  }
+  .ceu__vistas button {
+    flex: 1;
+    padding: 0 0.3rem;
+    font-size: 0.8rem;
+  }
+  .ceu__vistas svg,
+  .ferramenta__texto {
+    display: none;
+  }
+  .ferramenta {
+    width: 2.6rem;
+    padding: 0;
+  }
+  .suspenso {
+    position: static;
+  }
+  .suspenso__painel {
+    width: 100%;
+  }
+}
+/* Janela baixa: o painel da nota precisa da altura toda e cobre os controles. */
+@media (max-height: 32rem) {
+  /* Celular deitado: o nome e a contagem já ocupam o rodapé. */
+  .universo__orbitas {
+    display: none;
+  }
+  .zoom {
+    bottom: 0.75rem;
+  }
+  .universo__selecao {
+    top: calc(0.75rem + env(safe-area-inset-top));
+    z-index: 5;
   }
 }
 
@@ -528,7 +611,7 @@
     transition: none;
   }
 }
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .cv .zoom {
     bottom: 1rem;
   }

@@ -60,9 +60,7 @@ export function PainelIA() {
   return (
     <div className="painel">
       <section aria-labelledby="ia-titulo">
-        <h2 id="ia-titulo">
-          <Icone nome="conectar-ia" size={18} /> Conectar com IA
-        </h2>
+        <h2 id="ia-titulo">IAs deste computador</h2>
         <p className="painel__dica">Um clique registra o Prometeu na IA. O arquivo de configuração dela ganha uma cópia de segurança antes.</p>
         {integracoes === "carregando" && (
           <p role="status" className="situacao">

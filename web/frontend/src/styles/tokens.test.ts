@@ -177,7 +177,7 @@ describe("vidro", () => {
 
   // O minificador junta as duas e fica só com a última: com a -webkit- por último, o Chrome e o
   // WebView2 ficam sem desfoque nenhum.
-  it.each(["chapa.css", "cabecalho.css", "universo.css"])("%s: backdrop-filter vem depois da versão -webkit-", (arq) => {
+  it.each(["chapa.css", "navegacao.css", "universo.css"])("%s: backdrop-filter vem depois da versão -webkit-", (arq) => {
     expect(ler(arq)).not.toMatch(/[^-]backdrop-filter:[^;]*;\s*-webkit-backdrop-filter/);
   });
 
@@ -194,7 +194,7 @@ describe("vidro", () => {
 });
 
 describe("sem rede em tempo de execução", () => {
-  it.each(["tokens.css", "chapa.css", "reset.css", "paginas.css", "grafo.css", "universo.css", "cabecalho.css"])("%s sem url externa nem @import", (arq) => {
+  it.each(["tokens.css", "chapa.css", "reset.css", "paginas.css", "grafo.css", "universo.css", "navegacao.css", "fontes.css"])("%s sem url externa nem @import", (arq) => {
     const css = ler(arq);
     expect(css).not.toMatch(/https?:\/\//);
     expect(css).not.toMatch(/@import/);

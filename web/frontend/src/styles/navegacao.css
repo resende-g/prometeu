@@ -1,236 +1,116 @@
-/* Dock solta sobre o cosmos, sem barra nem logotipo; os painéis de vidro abrem junto da dock.
-   No computador a dock fica no topo; no celular, embaixo, ao alcance do polegar. */
-
-.cabecalho {
-  --dock-item: 44px;
-  position: fixed;
-  inset: 0 0 auto;
-  z-index: 10;
-  height: 0; /* só ancora os filhos: não cobre o cosmos nem recebe cliques */
+/* Menu lateral, com a marca em cima e a pasta de notas embaixo; em tela estreita, uma barra no pé. */
+#raiz {
+  display: grid;
+  grid-template-columns: calc(16rem + env(safe-area-inset-left)) minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
 }
-.dock {
-  position: fixed;
-  top: 0.9rem;
-  left: 50%;
-  transform: translateX(-50%);
+.lateral {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow-y: auto;
+  padding: calc(0.9rem + env(safe-area-inset-top)) 0.65rem 0.9rem calc(0.65rem + env(safe-area-inset-left));
 }
-/* O vidro fica num pseudo-elemento: um backdrop-filter na própria dock impediria as dicas,
-   que são filhas dela, de desfocar o que está atrás. */
-.dock::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid var(--vidro-fio);
-  border-radius: 20px;
-  background: var(--vidro-brilho), var(--chapa-bg);
-  -webkit-backdrop-filter: var(--chapa-blur);
-  backdrop-filter: var(--chapa-blur);
-  box-shadow: var(--chapa-sombra);
-}
-.dock ul {
-  position: relative;
+.lateral__marca {
   display: flex;
   align-items: center;
-  gap: 0.3rem;
+  gap: 0.65rem;
   margin: 0;
-  padding: 0.4rem;
+  padding: 0 0.5rem;
+  font: 1.3rem/1 var(--font-marca);
+}
+.lateral ul {
+  display: grid;
+  gap: 2px;
+  margin: 1.15rem 0 0;
+  padding: 0;
   list-style: none;
 }
-.dock li {
-  position: relative;
-}
-.dock__item {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: var(--dock-item);
-  height: var(--dock-item);
-  padding: 0;
-  border: 0;
-  border-radius: 14px;
+.lateral__item {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
   background: transparent;
   color: var(--text);
-  transform-origin: 50% 0;
-  transition: transform 0.16s ease-out, background-color 0.16s ease-out;
+  font-size: 0.95rem;
+  font-weight: 400;
+  text-align: left;
 }
-.dock__item:hover {
+.lateral__item:hover {
+  background: rgba(235, 213, 179, 0.08);
+  color: var(--text);
+}
+.lateral__item[aria-current="page"] {
   background: rgba(235, 213, 179, 0.14);
-  color: var(--text);
+  font-weight: 600;
 }
-.dock__item[aria-expanded="true"],
-.dock__item[aria-current="page"] {
-  background: rgba(235, 213, 179, 0.18);
-  box-shadow: inset 0 0 0 1px var(--vidro-fio);
+.lateral__item svg {
+  flex: none;
 }
-.dock__item:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
+.lateral__item[aria-current="page"] svg {
+  color: var(--accent);
 }
-/* Enviar é a ação da dock: a única em brasa. */
-.dock__item--envio,
-.dock__item--envio:hover,
-.dock__item--envio[aria-expanded="true"] {
-  background: var(--brasa);
-  color: var(--tinta);
-}
-.dock__item--envio:hover {
-  background: var(--accent-hover);
-}
-/* Há tipos de nota escondidos no cosmos. */
-.dock__marca {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--brasa);
-}
-.dock__vista {
-  animation: trocar-vista 0.28s ease-out;
-}
-@keyframes trocar-vista {
-  from {
-    opacity: 0;
-    transform: rotate(-70deg) scale(0.6);
-  }
-}
-
-.dock__dica {
-  position: absolute;
-  top: calc(100% + 1.1rem);
-  left: 50%;
-  z-index: 30;
-  display: grid;
-  gap: 0.15rem;
-  width: max-content;
-  max-width: 15rem;
-  padding: 0.35rem 0.7rem;
-  border: 1px solid var(--vidro-fio);
-  border-radius: 10px;
-  background: rgba(20, 18, 17, 0.72);
-  -webkit-backdrop-filter: var(--chapa-blur);
-  backdrop-filter: var(--chapa-blur);
-  color: var(--text);
-  font-size: 0.85rem;
-  line-height: 1.35;
-  text-align: center;
-  pointer-events: none;
-  visibility: hidden;
-  opacity: 0;
-  transform: translate(-50%, -4px);
-  transition: opacity 0.12s ease-out, transform 0.12s ease-out;
-}
-.dock__dica small {
+.lateral__pasta {
+  margin: auto 0 0;
+  padding: 1.25rem 0.65rem 0;
   color: var(--text-muted);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
 }
-.dock__item:focus-visible + .dock__dica {
-  visibility: visible;
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-/* Só com mouse: no toque, o hover ficaria preso depois do dedo. */
-@media (hover: hover) {
-  .dock li:hover .dock__dica {
-    visibility: visible;
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  .dock__item:hover {
-    transform: scale(1.18);
-  }
-  .dock li:hover + li .dock__item,
-  .dock li:has(+ li:hover) .dock__item {
-    transform: scale(1.07);
-  }
-}
-/* Com o painel aberto, a dica ficaria por cima dele. */
-.dock li .dock__item[aria-expanded="true"] + .dock__dica {
-  visibility: hidden;
-}
-
-.cabecalho__painel {
-  position: fixed;
-  top: 5.2rem;
-  left: 50%;
-  z-index: 20;
-  width: min(26rem, calc(100vw - 1.5rem));
-  max-height: calc(100vh - 6.5rem);
-  max-height: calc(100dvh - 6.5rem);
+main {
+  position: relative;
+  min-height: 0;
   overflow: auto;
-  padding: 1.1rem 1.25rem;
-  color: var(--text);
-  transform: translateX(-50%);
-  animation: abrir-painel 0.18s ease-out;
-}
-@keyframes abrir-painel {
-  from {
-    transform: translate(-50%, -10px) scale(0.98);
-  }
-}
-
-@media (max-width: 720px) {
-  .cabecalho {
-    /* sete ícones cabem até em telas de 320 px */
-    --dock-item: min(46px, calc((100vw - 3.2rem) / 7));
-  }
-  .dock {
-    top: auto;
-    bottom: calc(0.75rem + env(safe-area-inset-bottom));
-  }
-  .dock ul {
-    gap: 0.2rem;
-  }
-  .dock__item {
-    transform-origin: 50% 100%;
-  }
-  .dock__dica {
-    top: auto;
-    bottom: calc(100% + 1.1rem);
-  }
-  .cabecalho__painel {
-    top: auto;
-    bottom: calc(5.4rem + env(safe-area-inset-bottom));
-    max-height: calc(100vh - 9.6rem);
-    max-height: calc(100dvh - 9.6rem - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-  }
-  @keyframes abrir-painel {
-    from {
-      transform: translate(-50%, 10px) scale(0.98);
-    }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dock__item,
-  .dock__dica {
-    transition: none;
-  }
-  .dock li .dock__item {
-    transform: none;
-  }
-  .dock__vista,
-  .cabecalho__painel {
-    animation: none;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .dock::before,
-  .dock__dica {
-    background: var(--bg-elevated);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    border-color: var(--text-muted);
-  }
-}
-:root[data-reduzir-transparencia="true"] .dock::before,
-:root[data-reduzir-transparencia="true"] .dock__dica {
+  border: solid var(--vidro-fio);
+  border-width: 1px 0 0 1px;
+  border-radius: 14px 0 0;
   background: var(--bg-elevated);
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  border-color: var(--text-muted);
+}
+
+@media (max-width: 860px) {
+  #raiz {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  main {
+    flex: 1;
+    border: 0;
+    border-radius: 0;
+  }
+  .lateral {
+    flex: none;
+    overflow: visible;
+    padding: 0 0 env(safe-area-inset-bottom);
+    border-top: 1px solid var(--vidro-fio);
+  }
+  .lateral__marca,
+  .lateral__pasta {
+    display: none;
+  }
+  .lateral ul {
+    display: flex;
+    margin: 0;
+    padding: 0.3rem 0.35rem;
+    overflow-x: auto;
+  }
+  .lateral li {
+    flex: 1 0 5.4rem;
+  }
+  .lateral__item {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.2rem;
+    height: 100%;
+    padding: 0.4rem 0.2rem;
+    font-size: 0.7rem;
+    line-height: 1.25;
+    text-align: center;
+  }
 }
 
 .painel {
@@ -249,12 +129,8 @@
 .painel h2 {
   margin: 0 0 0.35rem;
   padding: 0;
-  color: var(--text-muted);
-  font-family: var(--font-sans);
-  font-size: 0.78rem;
+  font-size: 0.9rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 .painel h2 {
   display: flex;
@@ -307,11 +183,11 @@
   gap: 0.4rem;
   padding: 0.4rem 0.8rem;
   border: 1px solid var(--vidro-fio);
-  border-radius: 10px;
+  border-radius: 9px;
   background: rgba(235, 213, 179, 0.1);
   color: var(--text);
-  font: inherit;
-  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 .painel__acao:hover:not(:disabled) {
   border-color: var(--text);
@@ -501,7 +377,7 @@
 /* Aviso de carregando: um só para o app inteiro, por cima de tudo. */
 .atividade {
   position: fixed;
-  left: 1.25rem;
+  left: calc(17.25rem + env(safe-area-inset-left));
   bottom: 1.25rem;
   z-index: 60;
   display: flex;
@@ -528,9 +404,9 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .atividade {
     left: 0.75rem;
-    bottom: calc(5.4rem + env(safe-area-inset-bottom));
+    bottom: calc(4.8rem + env(safe-area-inset-bottom));
   }
 }

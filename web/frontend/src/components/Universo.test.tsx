@@ -45,12 +45,28 @@ describe("Universo", () => {
     expect(within(painel).getByText("4 ligações")).toBeInTheDocument();
   });
 
-  it("o busto fica no canto e sai quando o painel da nota abre ali", async () => {
+  it("a lista do que a busca achou sai quando a nota é escolhida e volta ao buscar de novo", async () => {
     const usuario = userEvent.setup();
-    const { container } = render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
-    expect(container.querySelector(".universo__busto")).toBeInTheDocument();
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
+    const busca = screen.getByRole("searchbox");
+    await usuario.type(busca, "processo");
+    const achadas = screen.getByRole("list", { name: "Notas encontradas" });
+    await usuario.click(within(achadas).getAllByRole("button")[1]!);
+    expect(screen.queryByRole("list", { name: "Notas encontradas" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Estrela selecionada" })).toBeInTheDocument();
+    await usuario.type(busca, " c");
+    expect(screen.getByRole("list", { name: "Notas encontradas" })).toBeInTheDocument();
+  });
+
+  it("Esc fecha o painel de ajustes sem limpar a busca nem a nota escolhida", async () => {
+    const usuario = userEvent.setup();
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
     await usuario.type(screen.getByRole("searchbox"), "processo{Enter}");
-    expect(container.querySelector(".universo__busto")).toBeNull();
+    await usuario.click(screen.getByRole("button", { name: "Ajustes do céu" }));
+    await usuario.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("searchbox")).toHaveValue("processo");
+    expect(screen.getByRole("complementary", { name: "Estrela selecionada" })).toBeInTheDocument();
   });
 
   it("dois dedos aproximam o cosmos, e soltar um deles não vale como toque", () => {
@@ -123,7 +139,7 @@ describe("Universo", () => {
     expect(screen.getByRole("img", { name: /^Cérebro de conhecimento/ })).toBeInTheDocument();
   });
 
-  it("agrupar por pasta (pelo painel do cabeçalho) muda as órbitas", () => {
+  it("agrupar por pasta (pelo painel de ajustes) muda as órbitas", () => {
     mudarAjustes({ agrupamento: "pasta" });
     render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
     const orbitas = screen.getByRole("list", { name: "Órbitas" });
@@ -168,7 +184,7 @@ describe("Universo", () => {
     expect(screen.getByText("Cada pasta, um galho. Cada nota, uma folha.")).toBeInTheDocument();
   });
 
-  it("o lápis fica embaixo do busto; Editar só aparece em nota escrita no Prometeu", async () => {
+  it("Criar nota abre o editor pedido; Editar só aparece em nota escrita no Prometeu", async () => {
     const usuario = userEvent.setup();
     const aoCriar = vi.fn();
     const aoEditar = vi.fn();
@@ -177,8 +193,7 @@ describe("Universo", () => {
       ...GRAFO_EXEMPLO,
       nos: [{ ...primeiro!, tipo: "documento" as const, titulo: "Minha nota", pasta: "prometeu/notas/Ideias" }, ...resto],
     };
-    const { container } = render(<Universo dados={dados} aoVivo={false} aoCriar={aoCriar} aoEditar={aoEditar} />);
-    expect(container.querySelector(".universo__busto")!.nextElementSibling).toHaveClass("criar");
+    render(<Universo dados={dados} aoVivo={false} aoCriar={aoCriar} aoEditar={aoEditar} />);
     await usuario.click(screen.getByRole("button", { name: "Criar nota" }));
     await usuario.click(screen.getByRole("menuitem", { name: /Canvas/ }));
     expect(aoCriar).toHaveBeenCalledWith("canvas");

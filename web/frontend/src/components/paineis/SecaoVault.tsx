@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { acionar } from "../../api/cliente";
 import { mensagemDeErro } from "../../hooks/useApi";
+import { nomeDaPasta } from "../../pages/estado";
 import { Icone } from "../Icone";
 import { Situacao, type Acao } from "./Situacao";
 
@@ -34,7 +35,7 @@ export function SecaoVault({
       <h2 id="cfg-vault">
         <Icone nome="pasta" size={18} /> Vault
       </h2>
-      <p className="painel__caminho">{movel ? vault.split("/").filter(Boolean).at(-1) : vault}</p>
+      <p className="painel__caminho">{movel ? nomeDaPasta(vault) : vault}</p>
       {podeTrocar ? (
         <div className="painel__linha">
           <button type="button" className="painel__acao" onClick={trocar} disabled={acao.tipo === "trabalhando"}>

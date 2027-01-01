@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AJUSTES_PADRAO, lerAjustes, mudarAjustes, obterAjustes, reiniciarAjustes, vistaSeguinte } from "./estado";
+import { AJUSTES_PADRAO, lerAjustes, mudarAjustes, obterAjustes, reiniciarAjustes } from "./estado";
 
 afterEach(() => {
   window.localStorage.clear();
@@ -14,8 +14,7 @@ describe("ajustes do céu", () => {
     expect(lerAjustes({ getItem: () => '{"tiposOcultos":["norma","inventado",3]}' }).tiposOcultos).toEqual(["norma"]);
   });
 
-  it("três vistas, em roda", () => {
-    expect([vistaSeguinte("universo"), vistaSeguinte("neural"), vistaSeguinte("arvore")]).toEqual(["neural", "arvore", "universo"]);
+  it("a vista escolhida volta como estava", () => {
     expect(lerAjustes({ getItem: () => '{"vista":"arvore"}' }).vista).toBe("arvore");
   });
 
