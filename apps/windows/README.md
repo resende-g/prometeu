@@ -74,4 +74,5 @@ continuar mostrando a imagem antiga, que ele guarda pelo caminho do arquivo.
 2. Depois do merge na `main`: aba Actions → **release** → **Run workflow**, na `main`.
 
 O workflow recusa outra branch, versão sem notas e tag que já existe; roda os testes, monta o
-instalador e só então cria a tag `v<versão>` e a release com o `.exe` e o `SHA256SUMS.txt`.
+instalador e o pacote `.deb` do Linux e só então cria a tag `v<versão>` e a release com o `.exe`, o
+`.deb` e o `SHA256SUMS.txt`, que traz as duas somas. Se um dos dois falhar, nada é publicado.

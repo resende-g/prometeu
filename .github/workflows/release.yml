@@ -1,7 +1,7 @@
 name: release
 # Publica a versão do pyproject.toml. Só à mão, a partir da main: aba Actions → release →
-# Run workflow. Confere e testa, monta o instalador do Windows, cria a tag v<versão> e a release
-# com as notas do CHANGELOG, o instalador e o SHA256SUMS.txt.
+# Run workflow. Confere e testa, monta o instalador do Windows e o pacote .deb do Linux, cria a tag
+# v<versão> e a release com as notas do CHANGELOG, os dois pacotes e o SHA256SUMS.txt.
 on:
   workflow_dispatch:
 permissions:
@@ -45,8 +45,15 @@ jobs:
     needs: conferir
     uses: ./.github/workflows/app-windows.yml
 
+  pacote-linux:
+    needs: conferir
+    permissions:
+      contents: read
+      actions: read # o app-linux baixa o pacote do run para instalá-lo nas três distribuições
+    uses: ./.github/workflows/app-linux.yml
+
   publicar:
-    needs: [conferir, instalador]
+    needs: [conferir, instalador, pacote-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -59,14 +66,16 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.13'
-      - name: Instalador deste run e SHA-256
+      - name: Pacotes deste run e SHA-256
         run: |
           gh run download "$GITHUB_RUN_ID" --name Prometeu-Setup-Windows --dir saida
+          gh run download "$GITHUB_RUN_ID" --name Prometeu-Linux --dir saida
           cd saida
-          sha256sum "Prometeu-Setup-$VERSAO.exe" > SHA256SUMS.txt
+          sha256sum "Prometeu-Setup-$VERSAO.exe" "prometeu_${VERSAO}_amd64.deb" > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - name: Tag e release
         run: |
           python .github/scripts/notas_da_versao.py notas > notas.md
           gh release create "v$VERSAO" --target "$GITHUB_SHA" --title "Prometeu v$VERSAO" \
-            --notes-file notas.md "saida/Prometeu-Setup-$VERSAO.exe" saida/SHA256SUMS.txt
+            --notes-file notas.md "saida/Prometeu-Setup-$VERSAO.exe" \
+            "saida/prometeu_${VERSAO}_amd64.deb" saida/SHA256SUMS.txt
