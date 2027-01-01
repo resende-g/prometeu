@@ -22,7 +22,7 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 </p>
 
 > [!NOTE]
-> **Estado atual (2026-12-24):** este repositório está na versão **0.3.6**. O instalador para Windows está na [release mais recente](https://github.com/resende-g/prometeu/releases/latest). O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
+> **Estado atual (2027-01-01):** este repositório está na versão **0.4.0**. O instalador para Windows e, a partir dela, o pacote para Linux estão na [release mais recente](https://github.com/resende-g/prometeu/releases/latest). O que funciona, com evidência e limites, está em [STATUS.md](STATUS.md); o que mudou, no [CHANGELOG.md](CHANGELOG.md).
 
 ## Começar
 
@@ -33,15 +33,30 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 1. Baixe o `Prometeu-Setup-<versão>.exe` da [release mais recente](https://github.com/resende-g/prometeu/releases/latest).
 2. Abra o instalador. Ele não tem assinatura digital: se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. Para conferir o arquivo antes, compare o SHA-256 com o `SHA256SUMS.txt` da release.
 3. Abra o Prometeu pelo Menu Iniciar e escolha a sua pasta de notas Markdown (o vault). Ele lê as notas e abre o [Universo](#universo-o-céu-do-seu-conhecimento).
-4. Solte um PDF, EPUB ou DOCX em **Enviar documentos**, e ele vira nota. Para ligar o vault à sua IA, use **Conectar com IA**.
+4. Solte um PDF, EPUB, DOCX ou Markdown em **Enviar documentos**, e ele vira nota. Para ligar o vault à sua IA, use **Conectar com IA**.
 
 A partir da 0.3.3, as versões seguintes chegam pelo próprio aplicativo: **Configurações → Procurar atualizações → Atualizar agora**. Detalhes em [apps/windows/README.md](apps/windows/README.md).
+
+### Aplicativo para Linux
+
+Para Ubuntu 22.04, Ubuntu 24.04 e Debian 12, em computadores de 64 bits (Intel ou AMD). Não precisa instalar Python.
+
+1. Baixe o `prometeu_<versão>_amd64.deb` da [release mais recente](https://github.com/resende-g/prometeu/releases/latest) (a partir da 0.4.0).
+2. Na pasta do download, instale pelo terminal. Ele pede a sua senha:
+
+   ```sh
+   sudo apt install ./prometeu_<versão>_amd64.deb
+   ```
+
+3. Abra o Prometeu pelo menu do sistema e escolha a sua pasta de notas.
+
+O pacote foi testado em contêineres dos três sistemas, ainda não num computador de verdade. Como conferir, atualizar e remover: [apps/linux/README.md](apps/linux/README.md).
 
 ### iPhone
 
 A primeira versão do aplicativo está em teste: abre a pasta de notas que você escolher, com o Universo, a busca, o leitor e o editor. Ainda não está na App Store. Como instalar e o que falta: [apps/ios/README.md](apps/ios/README.md).
 
-### Linux, macOS ou linha de comando
+### macOS, outros Linux ou linha de comando
 
 Veja [Instalar pela linha de comando](#instalar-pela-linha-de-comando).
 
@@ -74,12 +89,13 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (gate G, 0.3.0) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
 | Interface web | Universo, Cérebro e Árvore, grafo navegável e envio de vários documentos, em `127.0.0.1` | Funciona (gates I e J; interface em vidro na 0.3.3) |
-| Notas a partir do Acetes | Conecta ao Acetes aberto no mesmo computador e cria uma nota por registro coletado | Funciona na `main`; entra na próxima versão |
+| Notas a partir do Acetes | Conecta ao Acetes aberto no mesmo computador e cria uma nota por registro coletado | Funciona (0.4.0) |
 | Notas de texto e canvas | Escreva e desenhe no próprio Prometeu, sempre em Markdown, em `prometeu/notas/` | Funciona (0.3.5) |
 | Pasta de entrada | Com o Prometeu aberto, documento novo em `prometeu/_entrada/` vira nota sozinho | Funciona (0.3.3); desligada por padrão |
 | Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Funciona (gate J, 0.3.1) |
 | `prometeu integrar` | Detecta Obsidian, Claude, Hermes e Codex e instala as skills do Prometeu e do Obsidian | Funciona (gate J, 0.3.1) |
 | Aplicativo do Windows | Instalador com Python próprio, a interface numa janela e atualização em um clique | Funciona (0.3.3); sem assinatura digital |
+| Aplicativo do Linux | Pacote `.deb` com Python próprio, a interface numa janela e o comando `prometeu` | Funciona em contêineres do Ubuntu 22.04, do Ubuntu 24.04 e do Debian 12 (0.4.0); falta conferir num computador de verdade |
 | Aplicativo do iPhone (`apps/ios`) | O motor e a interface dentro do iPhone, na pasta de notas que você escolher | Em teste; conferido só no simulador, ainda não lançado |
 | Desktop (`apps/desktop`) | Interface Tauri para o `convert` | Alpha, testado em macOS arm64 |
 
@@ -99,6 +115,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 - [docs/design/universo.md](docs/design/universo.md): design do Universo, do mapa e da integração (gate J).
 - [docs/design/linux-janela.md](docs/design/linux-janela.md): motor da janela no Linux e o que foi conferido.
 - [apps/windows/README.md](apps/windows/README.md): aplicativo do Windows: instalar, atualizar e montar.
+- [apps/linux/README.md](apps/linux/README.md): aplicativo do Linux: instalar, atualizar, remover e montar.
 - [apps/ios/README.md](apps/ios/README.md): aplicativo do iPhone: instalar, limites e montar.
 - [docs/plans/2026-12-14-gates-g-h-i.md](docs/plans/2026-12-14-gates-g-h-i.md): plano TDD dos gates G, H e I.
 - [docs/architecture.md](docs/architecture.md): contratos do caminho `convert`.
@@ -149,16 +166,13 @@ npm ci
 npm run build:prod
 ```
 
-O resultado vai para `src/prometeu/web/static`; não o inclua em commits. O aplicativo do Windows já vem com ela.
+O resultado vai para `src/prometeu/web/static`; não o inclua em commits. Os aplicativos do Windows e do Linux já vêm com ela.
 
 ## Usar
 
 ### Universo: o céu do seu conhecimento
 
-`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. O menu fica à esquerda no computador e embaixo no celular.
-
-> [!NOTE]
-> O menu com nomes, a página **Acetes** e o envio de Markdown entram na próxima versão. Na 0.3.6, os mesmos comandos ficam numa barra de ícones no topo.
+`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows ou do Linux) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. O menu fica à esquerda no computador e embaixo no celular.
 
 No menu:
 
@@ -167,7 +181,7 @@ No menu:
 - **Enviar documentos**: solte ali um ou vários PDF, EPUB, DOCX ou Markdown; cada um vira nota e aparece no cosmos. O Markdown não é convertido: entra em `prometeu/notas/` com o mesmo conteúdo (texto em UTF-8, até 4 MiB).
 - **Acetes**: recebe as coletas do Acetes e cria uma nota para cada registro ([abaixo](#receber-do-acetes)).
 - **Conectar com IA**: um clique registra o Prometeu no Claude Code, Claude Desktop, Codex ou Hermes; instala também as skills.
-- **Configurações**: mudar de vault (no aplicativo do Windows), pasta de entrada, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.
+- **Configurações**: mudar de vault (no aplicativo), pasta de entrada, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.
 
 **Criar nota** abre uma **nota de texto** ou um **canvas** em `prometeu/notas/`, com tags, propriedades e ligações a outras notas (digite `[[`). Tudo é salvo em Markdown.
 
@@ -251,7 +265,7 @@ prometeu index --vault ~/brain --watch --intervalo 5
 
 ### Conectar com IA (MCP)
 
-`prometeu mcp serve` expõe o grafo do vault a um cliente de IA pelo Model Context Protocol, por stdio, sem rede. As ferramentas são somente leitura. A ingestão só existe com `--permitir-ingestao`. No aplicativo do Windows, basta **Conectar com IA**: um clique registra o Prometeu na IA escolhida, com cópia de segurança do arquivo de configuração antes. O que segue é a configuração à mão.
+`prometeu mcp serve` expõe o grafo do vault a um cliente de IA pelo Model Context Protocol, por stdio, sem rede. As ferramentas são somente leitura. A ingestão só existe com `--permitir-ingestao`. No aplicativo, basta **Conectar com IA**: um clique registra o Prometeu na IA escolhida, com cópia de segurança do arquivo de configuração antes. O que segue é a configuração à mão.
 
 Para usar o servidor a partir do clone, instale o extra `[mcp]`:
 

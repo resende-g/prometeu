@@ -18,7 +18,7 @@ e sem instalar Python à parte.
 
 ## Usar
 
-- **Prometeu**: na primeira vez, pede a pasta do vault do Obsidian e guarda a escolha em
+- **Prometeu**: na primeira vez, pede a pasta das suas notas (o vault) e guarda a escolha em
   `%APPDATA%\Prometeu\app.json`. Indexa o vault, continua observando as mudanças ("Ao vivo") e
   abre o Universo na janela.
 - **Prometeu (trocar o vault)**: pergunta a pasta de novo.
