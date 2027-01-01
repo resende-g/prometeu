@@ -23,7 +23,9 @@ from prometeu.application.atualizar import Atualizador
 from prometeu.document.contracts import InputError
 from prometeu.graph.limites import PRAZO_CONSULTA_WEB_S, TETO_RESPOSTA_WEB_BYTES
 from prometeu.web import integracoes
+from prometeu.web.acetes import PonteAcetes
 from prometeu.web.api import (
+    LIMITE_UPLOAD_BYTES,
     ErroWeb,
     LeituraGrafo,
     RespostaApi,
@@ -32,6 +34,8 @@ from prometeu.web.api import (
     ler_anexo,
     ler_corpo_upload,
     parametros,
+    validar_nome_upload,
+    validar_upload,
     verificar_csrf,
     verificar_host,
     verificar_host_estatico,
@@ -59,10 +63,17 @@ _ROTA_UPLOAD = "/api/upload"
 _ROTA_INTEGRACOES = "/api/integracoes"
 _ROTA_ATUALIZAR = "/api/atualizacoes/instalar"
 _ROTA_ENTRADA = "/api/entrada-automatica"
+_ROTA_ACETES = "/api/acetes"
 _ROTA_EDITOR = "/api/editor"
 _ROTA_TROCAR_VAULT = "/api/vault/trocar"
 # Dependem de processo separado, de outro programa no aparelho ou de trocar o próprio aplicativo.
-_FORA_DO_CELULAR = (_ROTA_UPLOAD, _ROTA_INTEGRACOES, "/api/atualizacoes", _ROTA_ENTRADA + "/")
+_FORA_DO_CELULAR = (
+    _ROTA_UPLOAD,
+    _ROTA_INTEGRACOES,
+    "/api/atualizacoes",
+    _ROTA_ENTRADA + "/",
+    _ROTA_ACETES,
+)
 _ACOES_ENTRADA = {
     _ROTA_ENTRADA + "/ligar": EntradaAutomatica.ligar,
     _ROTA_ENTRADA + "/desligar": EntradaAutomatica.desligar,
@@ -306,7 +317,11 @@ class _Tratador(BaseHTTPRequestHandler):
             {"codigo": erro.codigo, "mensagem": erro.mensagem}, ensure_ascii=False
         ).encode("utf-8")
         caminho = getattr(self, "path", "").partition("?")[0]
-        so_post = caminho in (_ROTA_UPLOAD, _ROTA_TROCAR_VAULT) or caminho in _ACOES_ENTRADA
+        so_post = (
+            caminho in (_ROTA_UPLOAD, _ROTA_TROCAR_VAULT)
+            or caminho in _ACOES_ENTRADA
+            or caminho.startswith(_ROTA_ACETES + "/")
+        )
         permitido = "POST" if so_post else "GET, HEAD"
         if caminho == _ROTA_EDITOR:
             permitido = "GET, HEAD, POST"
@@ -433,6 +448,8 @@ class _Tratador(BaseHTTPRequestHandler):
             self._integracoes(caminho[len(_ROTA_INTEGRACOES) :].lstrip("/"))
         elif caminho == _ROTA_ENTRADA or caminho in _ACOES_ENTRADA:
             self._entrada_automatica(_ACOES_ENTRADA.get(caminho))
+        elif caminho == _ROTA_ACETES or caminho.startswith(_ROTA_ACETES + "/"):
+            self._acetes(caminho[len(_ROTA_ACETES) :].lstrip("/"))
         elif caminho == _ROTA_EDITOR or caminho.startswith(_ROTA_EDITOR + "/"):
             self._editor(caminho[len(_ROTA_EDITOR) :].lstrip("/"), query)
         elif caminho == _ROTA_TROCAR_VAULT:
@@ -482,6 +499,50 @@ class _Tratador(BaseHTTPRequestHandler):
             json.dumps(entrada.estado(), ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
             "application/json",
         )
+
+    def _acetes(self, acao: str) -> None:
+        """``GET`` mostra a conexão e as coletas; os ``POST`` agem e devolvem o estado novo."""
+        ponte = self.server.web.acetes
+        if self.command not in (("POST",) if acao else ("GET", "HEAD")):
+            raise ErroWeb(405, *_MENSAGENS_HTTP[405])
+        simples = {
+            "": lambda: None,
+            "conectar": ponte.conectar,
+            "desconectar": ponte.desconectar,
+            "parar": ponte.parar,
+        }
+        if acao in simples:
+            simples[acao]()
+        elif acao.startswith("receber/"):
+            ponte.receber(acao.removeprefix("receber/"))
+        elif acao == "arquivo":
+            nome, dados = self._ler_arquivo()
+            ponte.receber_arquivo(nome, dados)
+        else:
+            raise ErroWeb(404, *_MENSAGENS_HTTP[404])
+        self._enviar(
+            200,
+            json.dumps(ponte.estado(), ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
+            "application/json",
+        )
+
+    def _ler_arquivo(self) -> tuple[str, bytes]:
+        """Nome e conteúdo de um arquivo enviado como no upload, com os mesmos limites."""
+        texto = self.headers.get("Content-Length")
+        tamanho = None if texto is None else int(texto) if len(texto) <= 18 else 10**18
+        cabecalhos = {nome: valor for nome, valor in self.headers.items()}
+        validar_upload(headers=cabecalhos, content_length=tamanho)
+        try:
+            nome = validar_nome_upload(self.headers.get("X-Prometeu-Nome"))
+        except InputError as erro:
+            raise ErroWeb(400, erro.code, str(erro)) from None
+        dados = ler_corpo_upload(
+            self._leitor,
+            max_bytes=LIMITE_UPLOAD_BYTES,
+            timeout=self.server.web.prazo_corpo,
+            esperado=tamanho,
+        )
+        return nome, dados
 
     def _editor(self, rota: str, query: str) -> None:
         """``GET`` abre (``?caminho=``), lista pastas ou sugere links; ``POST`` salva a nota."""
@@ -561,6 +622,7 @@ class ServidorWeb:
         intervalo_entrada_s: float = INTERVALO_S,
         trocar_vault: Callable[[], bool] | None = None,
         movel: bool = False,
+        pasta_do_acetes: Path | None = None,
     ) -> None:
         self.estaticos = _montar_estaticos(_PASTA_ESTATICA)
         if not vault.is_dir():
@@ -585,6 +647,7 @@ class ServidorWeb:
         )
         self.upload.ao_depositar = self.entrada.registrar
         self.upload.ao_interromper = self.entrada.esquecer
+        self.acetes = PonteAcetes(vault, indexar=not watch, pasta=pasta_do_acetes)
         self.token = gerar_token()
         self.porta = 0
         self._http: _Http | None = None
@@ -657,6 +720,7 @@ class ServidorWeb:
     def parar(self) -> None:
         """Encerra a leitura em andamento, a varredura e a escuta; o servidor não volta."""
         self._leitor.parar()
+        self.acetes.encerrar()
         self.upload.aguardar(1)
         self.entrada.parar()
         self._desligar_escuta()
