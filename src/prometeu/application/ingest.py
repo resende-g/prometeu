@@ -106,8 +106,8 @@ def _signature(path: Path) -> bytes | None:
         os.close(fd)
 
 
-def parece_documento(entry: Path) -> bool:
-    """Arquivo comum, visível, que não é link e começa como PDF ou ZIP (EPUB, DOCX)."""
+def arquivo_visivel(entry: Path) -> bool:
+    """Arquivo comum, que não é link nem está oculto."""
     if entry.name.startswith("."):
         return False
     try:
@@ -116,7 +116,12 @@ def parece_documento(entry: Path) -> bool:
         return False
     if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
         return False
-    if getattr(info, "st_file_attributes", 0) & _HIDDEN:
+    return not getattr(info, "st_file_attributes", 0) & _HIDDEN
+
+
+def parece_documento(entry: Path) -> bool:
+    """Arquivo comum, visível, que não é link e começa como PDF ou ZIP (EPUB, DOCX)."""
+    if not arquivo_visivel(entry):
         return False
     head = _signature(entry)
     return head is not None and head.startswith((_PDF_SIGNATURE, _ZIP_SIGNATURE))

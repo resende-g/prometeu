@@ -218,7 +218,7 @@ Cada tela tem: objetivo, componentes, conteúdo, ações, dados (rota de API do 
 - **NUNCA** mostra: caminho absoluto do arquivo, texto do documento em notificação, token, vault path.
 
 **Ações**:
-- Drag & drop ou clique → abre seletor nativo (`<input type="file" multiple accept=".pdf,.epub,.docx">`).
+- Drag & drop ou clique → abre seletor nativo (`<input type="file" multiple accept=".pdf,.epub,.docx,.md,.markdown">`).
 - Enviar → POST + polling.
 - Clique em "Recusado" → expande detalhe: código + mensagem curta.
 - "Abrir no Obsidian" → `navigator.clipboard.writeText('prometeu/documentos/…')`.

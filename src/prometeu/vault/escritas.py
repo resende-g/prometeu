@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final
 
-from prometeu.document.contracts import InputError, VaultConflictError
+from prometeu.document.contracts import InputError, PrometeuError, VaultConflictError
 from prometeu.vault.layout import ROOT_FOLDER, VaultLayout, check_name, is_link
 from prometeu.vault.publish import (
     _link_failure,
@@ -36,6 +36,7 @@ __all__ = [
     "NotaEmDisco",
     "NotasEscritas",
     "NotaSalva",
+    "ler_entrada",
     "nome_da_nota",
     "partes_da_pasta",
 ]
@@ -116,8 +117,25 @@ def _sumiu() -> InputError:
     return InputError(_SUMIU, "O arquivo desta nota mudou de lugar ou foi apagado.")
 
 
+def _tem_a_versao(pasta: _Pinned, nome: str, versao: str) -> bool:
+    try:
+        return pasta.digest(nome) == versao
+    except (PrometeuError, OSError):  # link, pasta ou arquivo preso: não é a mesma nota
+        return False
+
+
 def _juntar(partes: tuple[str, ...], nome: str) -> str:
     return _PREFIXO + "/".join((*partes, nome))
+
+
+def ler_entrada(vault: Path, nome: str, *, max_bytes: int) -> bytes:
+    """Bytes de ``prometeu/_entrada/<nome>``: arquivo comum, sem seguir link nem junção."""
+    check_name(nome)
+    with _pinned(VaultLayout(vault), ROOT_FOLDER, "_entrada") as pasta:
+        dados = pasta.read(nome, max_bytes)
+    if dados is None:
+        raise InputError("INPUT_NOT_FOUND", "O arquivo saiu da pasta de entrada.")
+    return dados
 
 
 class NotasEscritas:
@@ -182,12 +200,16 @@ class NotasEscritas:
             raise _sumiu()
         return NotaEmDisco(caminho, dados, _versao(dados))
 
-    def criar(self, pasta: str, titulo: str, dados: bytes) -> NotaSalva:
+    def criar(
+        self, pasta: str, titulo: str, dados: bytes, *, reaproveitar: bool = False
+    ) -> NotaSalva:
+        """Nota nova; com ``reaproveitar``, a que já tem este nome e este conteúdo é devolvida."""
         partes = partes_da_pasta(pasta)
+        igual = _versao(dados) if reaproveitar else None
         with _pinned(self._layout, ROOT_FOLDER, NOTES_FOLDER, *partes, create=True) as destino:
             temporario = destino.write_temporary("nota", dados)
             try:
-                nome = self._ligar_livre(destino, temporario, destino, nome_da_nota(titulo))
+                nome = self._ligar_livre(destino, temporario, destino, nome_da_nota(titulo), igual)
             finally:
                 destino.discard(temporario)
             destino.sync()
@@ -276,13 +298,20 @@ class NotasEscritas:
         return novo
 
     @staticmethod
-    def _ligar_livre(origem: _Pinned, fonte: str, destino: _Pinned, base: str) -> str:
-        """Liga ``fonte`` ao primeiro nome livre; ``os.link`` falha se o nome já existe."""
+    def _ligar_livre(
+        origem: _Pinned, fonte: str, destino: _Pinned, base: str, igual: str | None = None
+    ) -> str:
+        """Liga ``fonte`` ao primeiro nome livre; ``os.link`` falha se o nome já existe.
+
+        Com ``igual``, para antes, na nota que já tem essa versão.
+        """
         for numero in range(1, _MAX_REPETIDOS):
             nome = f"{base}.md" if numero == 1 else f"{base} {numero}.md"
             try:
                 origem.link(fonte, nome, into=destino)
             except FileExistsError:
+                if igual is not None and _tem_a_versao(destino, nome, igual):
+                    return nome
                 continue
             except OSError as erro:
                 raise _link_failure(erro) from erro

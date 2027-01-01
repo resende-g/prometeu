@@ -24,7 +24,8 @@ const MOTIVOS: Record<string, string> = {
   EPUB_DRM: "O EPUB está protegido por DRM.",
   EPUB_FIXED_LAYOUT: "EPUB de layout fixo não é suportado.",
   VAULT_NOTE_EDITED: "A nota deste documento foi editada à mão e não foi alterada.",
-  INPUT_FORMAT_UNKNOWN: "Não é um PDF, EPUB nem DOCX.",
+  INPUT_FORMAT_UNKNOWN: "Não é um PDF, EPUB, DOCX nem Markdown (texto em UTF-8).",
+  INPUT_TOO_LARGE: "O arquivo é grande demais.",
   VAULT_PATH_OUTSIDE: "O nome do arquivo não é aceito. Renomeie e tente de novo.",
   VAULT_NOTE_LOCKED: "A nota está aberta em outro programa. Feche e tente de novo.",
 };

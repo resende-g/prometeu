@@ -4,7 +4,7 @@ import { formatarBytes } from "../../pages/estado";
 import { Icone } from "../Icone";
 import { ListaEnvio } from "../ListaEnvio";
 
-const ACEITOS = ".pdf,.epub,.docx";
+const ACEITOS = ".pdf,.epub,.docx,.md,.markdown";
 
 /** Área de envio: soltar os arquivos aqui (ou escolher) e acompanhar cada um. */
 export function PainelEnvio({ fila }: { fila: FilaEnvio }) {
@@ -29,7 +29,7 @@ export function PainelEnvio({ fila }: { fila: FilaEnvio }) {
         onDrop={soltar}
       >
         <Icone nome="upload" size={32} />
-        <p>Solte aqui seus PDF, EPUB ou DOCX</p>
+        <p>Solte aqui seus PDF, EPUB, DOCX ou Markdown</p>
         <button type="button" onClick={() => campo.current?.click()}>
           Escolher arquivos
         </button>
@@ -46,7 +46,7 @@ export function PainelEnvio({ fila }: { fila: FilaEnvio }) {
           }}
         />
         <small>
-          Até {formatarBytes(fila.limiteBytes)} cada. PDF digitalizado (só imagem) não é lido.
+          Até {formatarBytes(fila.limiteBytes)} cada; Markdown, até 4 MiB. PDF digitalizado (só imagem) não é lido.
         </small>
       </div>
       <ListaEnvio itens={fila.itens} />
