@@ -70,6 +70,14 @@ gerado por `docs/brand/gerar_icones.py`; o mesmo script desenha as telas do inst
 também esse nome em `montar.ps1`, `prometeu.iss` e `testar_atualizacao.ps1`, senão o Windows pode
 continuar mostrando a imagem antiga, que ele guarda pelo caminho do arquivo.
 
+## Pacote da Microsoft Store
+
+Ainda em teste, sem versão para o público. `montar.ps1 -SoPasta` para na pasta do aplicativo, sem gerar
+o instalador. No CI, `testar_msix.ps1` a empacota em MSIX com o manifesto de `msix/`, instala com um
+certificado de teste e mede o que muda. O resultado está em
+[docs/design/msix.md](../../docs/design/msix.md). Não rode esse teste na sua máquina: ele confia num
+certificado e grava no `AppData`.
+
 ## Publicar uma versão
 
 1. No PR, suba a versão em `pyproject.toml` e `src/prometeu/__init__.py` e escreva a seção
