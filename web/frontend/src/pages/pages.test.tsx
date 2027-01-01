@@ -9,7 +9,6 @@ import { Inicio } from "./Inicio";
 import { Termos } from "./Termos";
 import type { ItemEnvio } from "../hooks/useFilaEnvio";
 import { Upload } from "./Upload";
-import { Navegacao } from "../components/Navegacao";
 import { GRAFO_EXEMPLO } from "../grafo/exemplo";
 
 const html = (el: React.ReactElement): string => renderToStaticMarkup(el);
@@ -19,20 +18,6 @@ const CONFIG = {
   limite_upload_bytes: 52428800,
   versao: "0.3.0",
 };
-
-describe("Navegação", () => {
-  it("a dock só tem ícones com nome, sem logotipo nem barra", () => {
-    const m = html(<Navegacao atual="inicio" fila={{ itens: [], limiteBytes: 1024, adicionar: () => {} }} />);
-    expect(m).not.toContain("<img");
-    expect(m).not.toContain("Conhecimento local");
-    expect(m).toContain('aria-expanded="false"');
-    expect(m).toContain('aria-label="Enviar documentos"');
-    expect(m).not.toContain("aria-current");
-    expect(html(<Navegacao atual="conhecimento" fila={{ itens: [], limiteBytes: 1024, adicionar: () => {} }} />)).toContain(
-      'aria-current="page"',
-    );
-  });
-});
 
 describe("Início (Universo)", () => {
   it("carregando", () => {
@@ -116,7 +101,7 @@ describe("Upload", () => {
 });
 
 describe("Conectar com IA", () => {
-  it("traz um trecho por cliente do README (4 clientes)", () => {
+  it("traz, para configurar à mão, um trecho por cliente do README (4 clientes)", () => {
     const m = html(<ConectarIA />);
     for (const nome of ["Claude Code", "Claude Desktop", "Codex", "Hermes"]) {
       expect(m).toContain(nome);
@@ -131,12 +116,12 @@ describe("Conectar com IA", () => {
 });
 
 describe("Configurações", () => {
-  it("mostra vault, watch e limite só para leitura", () => {
+  it("mostra vault, atualização do índice e limite só para leitura", () => {
     const m = html(
       <Configuracoes estado={{ tipo: "pronto", dados: CONFIG }} reduzirTransparencia={false} aoAlternar={() => {}} />,
     );
     expect(m).toContain("C:\\cofre\\secreto");
-    expect(m).toContain("--watch");
+    expect(m).toContain("Aparecem sozinhas");
     expect(m).toContain("50 MiB");
     expect(m).not.toMatch(/<input[^>]*name="vault"/);
     expect(m).toContain("Reduzir transparência");

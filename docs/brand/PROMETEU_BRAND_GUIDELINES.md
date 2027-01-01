@@ -91,5 +91,5 @@ Uma peça está alinhada quando:
 ## 9. Pendências
 
 - teste da marca em 16 e 32 px;
-- família tipográfica própria para títulos, com licença verificada (hoje: pilha condensada do sistema);
+- família tipográfica própria para títulos, com licença verificada (hoje: Poppins na interface web e pilha condensada do sistema no desktop);
 - versão vetorial do logotipo, se for preciso imprimir grande.

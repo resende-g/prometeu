@@ -18,7 +18,7 @@
 O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/resende-g/d-BMO/tree/main/stomach), onde alimenta o BMO Knowledge.
 
 <p align="center">
-  <img src="docs/brand/assets/readme-universo.jpg" alt="Tela Universo do Prometeu, com notas de exemplo: uma pequena esfera de Dyson de anéis no centro e três órbitas de estrelas ao redor (documentos, normas e tags); no alto, a dock de vidro com sete ícones e o campo de busca" width="100%">
+  <img src="docs/brand/assets/readme-universo.jpg" alt="Tela Universo do Prometeu, com notas de exemplo: à esquerda, o menu com Universo, Grafo detalhado, Enviar documentos, Acetes, Conectar com IA e Configurações; no centro, uma pequena esfera de Dyson e sete órbitas de estrelas; no alto, a busca, as vistas e o botão Criar nota" width="100%">
 </p>
 
 > [!NOTE]
@@ -33,7 +33,7 @@ O Prometeu é o submódulo `stomach/prometeu` do [d-BMO](https://github.com/rese
 1. Baixe o `Prometeu-Setup-<versão>.exe` da [release mais recente](https://github.com/resende-g/prometeu/releases/latest).
 2. Abra o instalador. Ele não tem assinatura digital: se o Windows mostrar "O Windows protegeu o computador", clique em **Mais informações** e em **Executar assim mesmo**. Para conferir o arquivo antes, compare o SHA-256 com o `SHA256SUMS.txt` da release.
 3. Abra o Prometeu pelo Menu Iniciar e escolha a sua pasta de notas Markdown (o vault). Ele lê as notas e abre o [Universo](#universo-o-céu-do-seu-conhecimento).
-4. Solte um PDF, EPUB ou DOCX em **Enviar**, e ele vira nota. Para ligar o vault à sua IA, use **Conectar com IA**.
+4. Solte um PDF, EPUB ou DOCX em **Enviar documentos**, e ele vira nota. Para ligar o vault à sua IA, use **Conectar com IA**.
 
 A partir da 0.3.3, as versões seguintes chegam pelo próprio aplicativo: **Configurações → Procurar atualizações → Atualizar agora**. Detalhes em [apps/windows/README.md](apps/windows/README.md).
 
@@ -74,6 +74,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 | `prometeu index` | Indexa o vault e gera as notas de entidade (`--watch`, `--rebuild`) | Funciona (gate G, 0.3.0) |
 | Servidor MCP | Consultas somente leitura ao grafo para clientes de IA | Funciona (gate H, 0.3.0) |
 | Interface web | Universo, Cérebro e Árvore, grafo navegável e envio de vários documentos, em `127.0.0.1` | Funciona (gates I e J; interface em vidro na 0.3.3) |
+| Notas a partir do Acetes | Conecta ao Acetes aberto no mesmo computador e cria uma nota por registro coletado | Funciona na `main`; entra na próxima versão |
 | Notas de texto e canvas | Escreva e desenhe no próprio Prometeu, sempre em Markdown, em `prometeu/notas/` | Funciona (0.3.5) |
 | Pasta de entrada | Com o Prometeu aberto, documento novo em `prometeu/_entrada/` vira nota sozinho | Funciona (0.3.3); desligada por padrão |
 | Mapa para agentes | Ferramenta MCP `mapa`: pastas, documentos centrais com caminho, entidades, tags e roteiro | Funciona (gate J, 0.3.1) |
@@ -154,22 +155,40 @@ O resultado vai para `src/prometeu/web/static`; não o inclua em commits. O apli
 
 ### Universo: o céu do seu conhecimento
 
-`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. A dock, no topo no computador e embaixo no celular, tem só ícones; passe o mouse para ver o nome:
+`prometeu graph serve --vault ~/brain` (ou o aplicativo do Windows) abre o Universo: cada nota é uma estrela e as órbitas agrupam por tipo de nota ou por pasta do vault. O menu fica à esquerda no computador e embaixo no celular.
 
-- **Ver como cérebro / árvore / universo**: alterna as três vistas do cosmos. No cérebro, cada órbita ocupa um lobo. Na árvore, cada pasta é um galho e cada nota, uma folha.
-- **Ajustes do céu**: agrupamento, nomes, giro e passeio.
-- **Filtrar notas**: os tipos de nota que aparecem no cosmos.
-- **Grafo detalhado**: abre o grafo em outra tela, em forma de **Rede** ou de **Árvore** (as pastas são galhos e as notas, folhas), com busca e filtros.
-- **Enviar** (o ícone em brasa): solte ali um ou vários PDF, EPUB ou DOCX; cada um vira nota e aparece no cosmos.
-- **Pasta de entrada** (em Configurações, desligada por padrão): com a opção ligada e o Prometeu aberto, todo documento novo que você puser em `prometeu/_entrada/` vira nota sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
-- **Lápis** (embaixo do busto): cria uma **nota de texto** ou um **canvas** em `prometeu/notas/`, com tags, propriedades e ligações a outras notas (digite `[[`). Tudo é salvo em Markdown.
-- **+ e −** (no canto): zoom em qualquer uma das vistas; a roda do mouse também serve, e arrastar o fundo move.
+> [!NOTE]
+> O menu com nomes e a página **Acetes** entram na próxima versão. Na 0.3.6, os mesmos comandos ficam numa barra de ícones no topo.
+
+No menu:
+
+- **Universo**: o céu das suas notas. No alto da tela ficam a busca, as vistas **Universo**, **Cérebro** (cada órbita ocupa um lobo) e **Árvore** (cada pasta é um galho e cada nota, uma folha), **Ajustes** (agrupamento, nomes, giro e passeio), **Filtrar** (os tipos de nota que aparecem) e **Criar nota**. Nos botões **+** e **−** do canto, o zoom; a roda do mouse também serve, e arrastar o fundo move.
+- **Grafo detalhado**: o grafo em forma de **Rede** ou de **Árvore**, com busca e filtros.
+- **Enviar documentos**: solte ali um ou vários PDF, EPUB ou DOCX; cada um vira nota e aparece no cosmos.
+- **Acetes**: recebe as coletas do Acetes e cria uma nota para cada registro ([abaixo](#receber-do-acetes)).
 - **Conectar com IA**: um clique registra o Prometeu no Claude Code, Claude Desktop, Codex ou Hermes; instala também as skills.
 - **Configurações**: mudar de vault (no aplicativo do Windows), pasta de entrada, **Procurar atualizações** e, no aplicativo do Windows, **Atualizar agora** (as únicas idas à internet, só quando você clica), aparência, sobre e termos.
+
+**Criar nota** abre uma **nota de texto** ou um **canvas** em `prometeu/notas/`, com tags, propriedades e ligações a outras notas (digite `[[`). Tudo é salvo em Markdown.
+
+A **pasta de entrada** vem desligada. Com ela ligada e o Prometeu aberto, todo documento novo que você puser em `prometeu/_entrada/` vira nota sozinho. O que já estava na pasta fica como está, e o arquivo original não é alterado.
 
 <p align="center">
   <img src="docs/brand/assets/readme-cerebro.jpg" alt="A mesma tela na vista Cérebro: as notas de exemplo brilham sobre um cérebro desenhado com pontos" width="100%">
 </p>
+
+### Receber do Acetes
+
+O Acetes é um programa à parte, que coleta dados de sites. Com ele aberto no mesmo computador:
+
+1. Abra **Acetes** no menu do Prometeu e clique em **Conectar ao Acetes**.
+2. Clique em **Receber** na coleta que você quer, ou em **Receber todas**.
+
+Cada registro vira uma nota Markdown em `prometeu/notas/Acetes/<bot>/`: campo curto é propriedade, texto longo é seção, endereço é link, e o texto do documento entra junto quando o Acetes já o converteu. Cada nota leva a tag `acetes/<bot>` e pode ser editada como qualquer outra.
+
+Receber de novo cria só o que falta: nota que já existe não é reescrita. A única mudança que ele faz nela é pôr o texto do documento no lugar do aviso de que ainda não veio. Nota apagada volta na próxima vez que você receber a coleta. São até 10 mil notas por vez; para continuar, receba de novo.
+
+Se o Acetes estiver em outro computador, baixe a coleta nele em JSON Lines e use **Escolher arquivo** (até 50 MiB). Nada passa pela internet.
 
 Clique numa estrela para ver as ligações dela no painel lateral. **Ler nota** abre o leitor em tela cheia: a nota formatada como no arquivo (títulos, tabelas, tarefas, avisos, notas de rodapé e imagens do documento), com sumário, tags e propriedades. Os links entre notas abrem ali mesmo, com voltar e avançar; Esc volta ao cosmos. O leitor só lê: para editar, use o seu editor de notas.
 

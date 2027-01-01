@@ -6,6 +6,7 @@ describe("rotas", () => {
     expect(resolverRota("/")).toBe("inicio");
     expect(resolverRota("/conhecimento")).toBe("conhecimento");
     expect(resolverRota("/upload")).toBe("upload");
+    expect(resolverRota("/acetes")).toBe("acetes");
     expect(resolverRota("/conectar-ia")).toBe("conectar-ia");
     expect(resolverRota("/configuracoes")).toBe("configuracoes");
     expect(resolverRota("/termos")).toBe("termos");

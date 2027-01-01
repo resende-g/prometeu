@@ -2,14 +2,14 @@
 .ed {
   position: fixed;
   inset: 0;
-  z-index: 24; /* acima da dock e do leitor */
+  z-index: 24; /* acima do menu e do leitor */
   padding-top: env(safe-area-inset-top);
   display: flex;
   flex-direction: column;
   background: #0b0a0a;
   color: var(--text);
 }
-/* Os controles daqui são de ferramenta: sem a caixa alta condensada do app. */
+/* Os controles daqui são de ferramenta: menores que os botões das páginas. */
 .ed button {
   display: inline-flex;
   align-items: center;
@@ -22,10 +22,8 @@
   border-radius: 8px;
   background: transparent;
   color: var(--text);
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
   font-size: 0.88rem;
-  letter-spacing: normal;
-  text-transform: none;
 }
 .ed button:not(:disabled):hover {
   background: rgba(235, 213, 179, 0.12);
@@ -239,12 +237,7 @@
   color: var(--text);
   font-family: var(--font-serif);
   font-weight: 600;
-  letter-spacing: normal;
   line-height: 1.25;
-  text-transform: none;
-}
-.ed-papel :is(h1, h2, h3, h4, h5, h6)::after {
-  display: none;
 }
 .ed-papel h1 {
   font-size: 2rem;

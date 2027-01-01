@@ -43,9 +43,9 @@ _MAX_LINKS: Final = 2_000
 _ALVO_WIKI: Final = re.compile(r"\[\[([^\[\]|#^\n]{1,400})")
 _ALVO_MARKDOWN: Final = re.compile(r"\]\(([^()\s<>\"#]{1,400}\.md)[)#]")
 _CHAVE_VALOR: Final = re.compile(r"([^:\n]{1,80}):(?: (.*))?")
-# Tags já vêm do índice; as outras são de aparência e não dizem nada a quem lê.
+# Tags já vêm do índice; as outras são de aparência ou de controle e não dizem nada a quem lê.
 _SEM_EXIBIR: Final = frozenset(
-    {"tags", "tag", "cssclasses", "cssclass", "publish", "titulo", "canvas"}
+    {"tags", "tag", "cssclasses", "cssclass", "publish", "titulo", "canvas", "acetes"}
 )
 
 _NOMES: Final = {"aliases": "Outros nomes", "alias": "Outros nomes"}

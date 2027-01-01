@@ -90,6 +90,7 @@ def test_escreve_nota_na_pasta(vault: Path, tmp_path: Path) -> None:
         "/api/atualizacoes",
         "/api/atualizacoes/instalar",
         "/api/entrada-automatica/ligar",
+        "/api/acetes/conectar",
     ],
 )
 def test_recusa_o_que_o_celular_nao_faz(vault: Path, tmp_path: Path, rota: str) -> None:

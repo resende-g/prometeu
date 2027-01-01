@@ -6,7 +6,7 @@ import { ListaEnvio } from "../ListaEnvio";
 
 const ACEITOS = ".pdf,.epub,.docx";
 
-/** Painel do botão de envio: soltar os arquivos aqui (ou escolher) e acompanhar cada um. */
+/** Área de envio: soltar os arquivos aqui (ou escolher) e acompanhar cada um. */
 export function PainelEnvio({ fila }: { fila: FilaEnvio }) {
   const [sobre, setSobre] = useState(false);
   const campo = useRef<HTMLInputElement>(null);
@@ -30,7 +30,7 @@ export function PainelEnvio({ fila }: { fila: FilaEnvio }) {
       >
         <Icone nome="upload" size={32} />
         <p>Solte aqui seus PDF, EPUB ou DOCX</p>
-        <button type="button" className="painel__acao" onClick={() => campo.current?.click()}>
+        <button type="button" onClick={() => campo.current?.click()}>
           Escolher arquivos
         </button>
         <input

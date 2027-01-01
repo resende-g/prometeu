@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const painel = (podeTrocarVault: boolean) => (
   <PainelConfiguracoes
-    servidor={{ vault: "D:/Notas", versao: "1.2.3", podeTrocarVault }}
+    servidor={{ vault: "D:/Notas", versao: "1.2.3", watch: true, limite_upload_bytes: 52428800, pode_trocar_vault: podeTrocarVault }}
     entrada={{ estado: null, erro: null, ligar: vi.fn() } as never}
     reduzirTransparencia={false}
     aoAlternarTransparencia={vi.fn()}
@@ -48,7 +48,14 @@ describe("Configurações", () => {
   it("no celular mostra só o nome da pasta e esconde atualizações e pasta de entrada", () => {
     render(
       <PainelConfiguracoes
-        servidor={{ vault: "/private/var/mobile/Containers/X/Minhas notas", versao: "1", podeTrocarVault: true, movel: true }}
+        servidor={{
+          vault: "/private/var/mobile/Containers/X/Minhas notas",
+          versao: "1",
+          watch: true,
+          limite_upload_bytes: 52428800,
+          pode_trocar_vault: true,
+          movel: true,
+        }}
         entrada={{ estado: null, erro: null, ligar: vi.fn() } as never}
         reduzirTransparencia={false}
         aoAlternarTransparencia={vi.fn()}

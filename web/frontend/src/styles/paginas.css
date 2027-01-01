@@ -1,13 +1,3 @@
-body {
-  /* Brasa ao longe: fora do cosmos, é o que o vidro das páginas tem para desfocar. */
-  background:
-    radial-gradient(60rem 40rem at 85% -5%, rgba(236, 32, 36, 0.22), transparent 70%),
-    radial-gradient(50rem 40rem at 5% 100%, rgba(232, 145, 90, 0.12), transparent 70%),
-    var(--bg);
-  background-attachment: fixed;
-  min-height: 100vh;
-}
-
 a {
   color: var(--text);
   text-decoration-color: var(--accent);
@@ -19,66 +9,239 @@ a:hover {
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+summary:focus-visible {
   outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 h1,
-h2 {
-  font-family: var(--font-titulo);
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  line-height: 1.1;
+h2,
+h3 {
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
 }
 h1 {
-  font-size: 2.2rem;
-  margin: 0 0 var(--space-3);
+  margin: 0;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
 }
-h1::after {
-  content: "";
-  display: block;
-  width: 3rem;
-  height: 4px;
-  margin-top: var(--space-2);
-  background: var(--brasa);
+h2 {
+  margin: 2.5rem 0 0.6rem;
+  font-size: 1.15rem;
+}
+h3 {
+  margin: 0;
+  font-size: 1rem;
 }
 
-/* A dock flutua sobre a página: o conteúdo começa abaixo dela (no celular, termina acima). */
-main {
-  padding: 6.5rem var(--space-3) var(--space-4);
+.pagina {
+  max-width: 62rem;
+  margin: 0 auto;
+  padding: 2.75rem clamp(1.25rem, 5vw, 4rem) 5rem;
 }
-@media (max-width: 720px) {
-  main {
-    padding: calc(var(--space-3) + env(safe-area-inset-top)) var(--space-3) calc(6rem + env(safe-area-inset-bottom));
+.pagina__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+.pagina__topo > :first-child {
+  flex: 1 1 20rem;
+}
+.apoio {
+  max-width: 68ch;
+  margin: 0;
+  color: var(--text-muted);
+}
+h1 + .apoio {
+  margin-top: 0.6rem;
+}
+.acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+@media (max-width: 860px) {
+  .pagina {
+    padding-top: calc(1.5rem + env(safe-area-inset-top));
+    padding-bottom: 2rem;
   }
 }
-.pagina {
-  padding: var(--space-4);
-  max-width: 880px;
-  margin: 0 auto var(--space-3);
-  color: var(--text);
+
+/* Numa página, cada seção do painel ganha a largura de leitura e um respiro maior. */
+.pagina .painel {
+  max-width: 40rem;
+  gap: 0;
+  font-size: 1rem;
 }
-.pagina-grafo {
+.pagina .painel h2 {
+  margin-bottom: 0;
+  font-size: 1.05rem;
+}
+.pagina .painel section {
+  gap: 0.75rem;
+  padding: 1.6rem 0;
+}
+.pagina .painel > section:first-child {
+  padding-top: 0;
+}
+.pagina .painel__dica,
+.pagina .painel dl {
+  font-size: 0.9rem;
+}
+.pagina .painel__soltar {
+  padding: 3rem var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.pagina .painel__portfolio {
+  margin-top: 0.5rem;
+}
+
+.a-mao {
+  max-width: 40rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--vidro-fio);
+}
+.a-mao h3 {
+  margin-top: 1.5rem;
+}
+.a-mao h3 + p {
+  margin: 0.25rem 0 0.5rem;
+  color: var(--text-muted);
+}
+summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+/* --- Acetes --------------------------------------------------------------------------------- */
+.abertura {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2.5rem 0 3.5rem;
+  text-align: center;
+}
+.abertura > svg {
+  color: var(--accent);
+}
+.abertura h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+.abertura .apoio {
+  max-width: 48ch;
+  margin-bottom: 0.75rem;
+}
+.quadro {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-bottom: 2rem;
+  padding: 1.25rem 1.4rem;
+  border-radius: 12px;
+  background: rgba(235, 213, 179, 0.07);
+}
+.quadro > *,
+.quadro h2 {
+  margin: 0;
+}
+.quadro progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--brasa);
+}
+.placar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 2.25rem;
+}
+.placar > div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+.placar dt {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.placar dd {
+  font-size: 1.5rem;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.coletas > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.coletas h2 {
+  margin: 0;
+}
+.coletas .painel__link {
+  align-self: center;
+}
+.coletas ul {
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+.coletas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 1rem 0;
+  border-top: 1px solid var(--vidro-fio);
+}
+.coletas li:last-child {
+  border-bottom: 1px solid var(--vidro-fio);
+}
+.coletas li > div {
+  flex: 1 1 18rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.coletas li .apoio {
+  font-size: 0.9rem;
+}
+.de-arquivo {
+  display: grid;
+  justify-items: start;
+  gap: 0.6rem;
+  margin-top: 2.5rem;
+}
+.de-arquivo h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.de-arquivo .apoio {
+  font-size: 0.9rem;
+}
+
+/* Grafo detalhado: o desenho ocupa o que sobra da janela. */
+.pagina--grafo {
+  display: flex;
+  flex-direction: column;
   max-width: none;
-  background: none;
-  box-shadow: none;
-  border: 0;
+  min-height: 100%;
+  padding: 1.75rem 1.5rem 1.5rem;
 }
-.titulo-flutuante {
-  display: inline-block;
-  padding: var(--space-2) var(--space-3);
-  font-size: 1.4rem;
-}
-.titulo-flutuante::after {
-  display: none;
+.pagina--grafo .pagina__topo {
+  margin-bottom: 1rem;
 }
 
 table {
   border-collapse: collapse;
   margin-top: var(--space-3);
-  font-family: var(--font-mono);
 }
 caption {
   text-align: left;
@@ -97,7 +260,10 @@ td {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+.aviso svg {
+  flex: none;
 }
 .aviso-erro {
   color: var(--danger);
@@ -128,22 +294,27 @@ pre {
   color: var(--text);
 }
 
-/* Botão: tinta osso, como o logotipo; em foco ou hover, a brasa */
+/* O botão principal é osso, como o logotipo; o secundário é .painel__acao. */
 button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: 9px;
   background: var(--primary);
   color: var(--primary-on);
-  border: 0;
-  border-radius: 3px;
-  padding: var(--space-2) var(--space-3);
-  font-family: var(--font-titulo);
-  font-size: 1rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font: 600 0.875rem/1.5 var(--font-ui);
   cursor: pointer;
 }
 button:hover {
-  background: var(--accent);
-  color: var(--accent-on);
+  background: #fff3dd;
+  color: var(--primary-on);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 input,
 select {
@@ -154,7 +325,8 @@ select {
   border-radius: 8px;
   padding: var(--space-1) var(--space-2);
 }
-input[type="checkbox"] {
+input[type="checkbox"],
+input[type="radio"] {
   accent-color: var(--brasa);
 }
 dt {

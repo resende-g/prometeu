@@ -180,6 +180,28 @@ a pessoa digita. Exige o token e confere `Host` e `Origin`, como as outras, e s�
 nenhum, a pasta é escolhida na janela do sistema, e a troca não acontece durante a leitura de um
 documento. No servidor aberto pelo terminal a rota responde 409.
 
+## Acetes: coletas de outro programa viram notas
+
+Pedido do mantenedor. O Acetes é outro programa local, com um painel em `127.0.0.1`. A página
+**Acetes** (`/api/acetes`, com o mesmo token, `Host` e `Origin` das outras rotas) lê as coletas dele.
+No aplicativo de celular, as rotas respondem 409 (`MOBILE_NOT_SUPPORTED`).
+
+- **Só depois do clique.** Antes de **Conectar ao Acetes**, nada procura a pasta nem a porta do
+  Acetes. A escolha fica em `.prometeu/acetes.json` do vault; **Desconectar** a desfaz.
+- **O que é lido fora do vault:** `painel.txt`, de onde saem só a porta e a chave do painel, e os
+  textos convertidos em `vaults/` da pasta do acervo que o painel informa. Link simbólico, junção e
+  `..` no caminho são recusados, e cada texto vai até 2 MiB. O `ajustes.json` do Acetes, que pode
+  ter a senha do banco, não é aberto.
+- **Conexão** só com o literal `127.0.0.1`, sem proxy e sem seguir redirecionamento, e só com um
+  servidor que se identifica como Acetes. A chave não vai para log, mensagem nem resposta.
+- **O conteúdo é hostil**, porque veio de sites: cada linha tem teto de 1 MiB, HTML e marcação do
+  Markdown são escapados, só `http` e `https` viram link, e o nome do arquivo passa pelas regras de
+  nome do vault. A escrita usa `vault/escritas.py`, só em `prometeu/notas/Acetes/`, e não sobrescreve.
+- **Tetos:** um recebimento por vez, 10 mil notas em cada um, 50 MiB no arquivo enviado à mão.
+
+**Limite:** um programa do mesmo usuário que escreva em `painel.txt` pode apontar o Prometeu para
+outra porta local. Ele já teria acesso ao vault e às coletas de qualquer forma.
+
 ## Aplicativo do iPhone
 
 O servidor é o mesmo: só `127.0.0.1`, com token novo a cada abertura e conferência de `Host` e

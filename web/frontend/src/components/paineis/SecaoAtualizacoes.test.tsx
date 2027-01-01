@@ -23,7 +23,10 @@ const procurar = async (resposta: object) => {
 describe("Atualizações", () => {
   it("fora do aplicativo do Windows, só o link para baixar", async () => {
     await procurar({ ...NOVA, pode_instalar: false });
-    expect(await screen.findByRole("link", { name: "Baixar a versão nova" })).toHaveAttribute("href", NOVA.url);
+    const link = await screen.findByRole("link", { name: "Baixar a versão nova" });
+    expect(link).toHaveAttribute("href", NOVA.url);
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByText(/nenhum dado seu é enviado/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Atualizar agora" })).toBeNull();
   });
 

@@ -5,6 +5,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 ## [Não lançado]
 
 ### Adicionado
+- **Acetes**: página nova que conecta, num clique, ao Acetes aberto no mesmo computador, lista as coletas e cria uma nota para cada registro em `prometeu/notas/Acetes/<bot>/`. O recebimento mostra o andamento, pode ser parado e continua de onde parou. Receber de novo não repete nem reescreve notas. Se o Acetes estiver em outro computador, a página aceita o arquivo `.jsonl` exportado por ele.
 - Linux: `apps/linux/montar.sh` monta um pacote `.deb` para Ubuntu 22.04, Ubuntu 24.04 e Debian 12 (amd64), com atalho no menu e o comando `prometeu`. Remover o pacote não apaga as notas nem a configuração. Ainda não há pacote publicado.
 - Workflow `release`: a partir da próxima versão, publica o `.deb` do Linux ao lado do instalador do Windows, com as duas somas no mesmo `SHA256SUMS.txt`. Se um dos dois pacotes falhar, nada é publicado.
 - Linux: no pacote `.deb`, **Procurar atualizações** mostra a versão nova, o link dela e o comando para instalar. O Prometeu não baixa nem instala nada sozinho.
@@ -15,9 +16,12 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - MCP: o roteiro do `mapa` mandava a IA usar `relacionados`, uma ferramenta que não existe. Agora cita só as que o servidor oferece.
 
 ### Segurança
-- O servidor MCP, a leitura de documentos e o `prometeu.cmd` não carregam mais código Python da pasta em que são abertos. **Se você já conectou uma IA, clique em Reconectar no painel Conectar com IA** e reinicie o cliente: a conexão antiga continua com o comando anterior.
+- O servidor MCP, a leitura de documentos e o `prometeu.cmd` não carregam mais código Python da pasta em que são abertos. **Se você já conectou uma IA, clique em Reconectar na página Conectar com IA** e reinicie o cliente: a conexão antiga continua com o comando anterior.
 
 ### Alterado
+- **Interface**: menu lateral com o nome de cada seção (barra embaixo no celular) no lugar da barra de ícones. Enviar documentos, Conectar com IA e Configurações viraram páginas. No Universo, as vistas, os ajustes, o filtro e **Criar nota** ficam no alto, com nome. O busto saiu do canto e foi para o menu.
+- Os textos da interface usam a fonte Poppins, e o nome no menu, a Archivo Black. As duas vão junto com o aplicativo; nada é baixado.
+- Universo: a lista do que a busca achou some quando você escolhe uma nota, em vez de ficar sobre o painel dela.
 - Linux: a janela do aplicativo usa sempre o GTK com o WebKitGTK 4.1 e, se ele faltar, diz quais pacotes instalar ([decisão](docs/design/linux-janela.md)).
 
 ## [0.3.6] — 2026-12-24 — Árvore no grafo detalhado e mais avisos de PDF

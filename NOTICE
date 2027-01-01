@@ -31,3 +31,10 @@ Os ícones da interface web (web/frontend/src/components/iconesKit.ts) são extr
 alteração de traço, de docs/brand/fonte/icones.svg, folha de ícones fornecida pelo mantenedor
 em 2026-12-21 para uso no projeto. A folha parece vir do mesmo kit de interface citado acima,
 cuja licença não foi confirmada aqui; a verificação da licença é do mantenedor.
+
+Fontes da interface web
+
+web/frontend/public/fontes/ traz, sem alteração, os arquivos woff2 (latim) dos pacotes npm
+@fontsource/poppins 6.0.0 (pesos 400 e 600) e @fontsource/archivo-black 6.0.1, distribuídos sob a
+SIL Open Font License 1.1. O texto da licença e os direitos autorais de cada fonte estão em
+OFL-poppins.txt e OFL-archivo-black.txt, na mesma pasta, e vão junto com a interface compilada.

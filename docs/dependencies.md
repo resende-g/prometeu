@@ -175,6 +175,18 @@ Nenhum pacote novo: o motor do celular usa só a biblioteca padrão. O aplicativ
 `apps/ios/montar.sh` e sem os módulos `_ssl` e `_hashlib`. `pdfplumber` e as demais dependências
 não vão no aplicativo.
 
+## Fontes da interface web — 2026-12-31
+
+Poppins (400 e 600) e Archivo Black vão como arquivos em `web/frontend/public/fontes/`, sem pacote
+novo no `package.json`. Vieram do npm, só o subconjunto latino, sem alteração:
+
+| Fonte | Origem | Licença | Uso |
+| --- | --- | --- | --- |
+| Poppins | `@fontsource/poppins` 6.0.0 | OFL-1.1 | textos da interface |
+| Archivo Black | `@fontsource/archivo-black` 6.0.1 | OFL-1.1 | o nome no menu |
+
+A OFL permite distribuir as fontes junto com o aplicativo desde que a licença vá ao lado, e ela vai.
+
 ## Desktop — 2026-09-13
 
 Dependências separadas em apps/desktop; opcionais para usuários da CLI. Nenhuma

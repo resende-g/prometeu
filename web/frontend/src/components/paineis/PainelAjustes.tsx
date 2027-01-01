@@ -1,4 +1,4 @@
-import { mudarAjustes, useAjustes, type Passeio, type Vista } from "../../universo/estado";
+import { mudarAjustes, useAjustes, type Passeio } from "../../universo/estado";
 
 const PASSEIOS: readonly [Passeio, string][] = [
   ["desligado", "Desligado"],
@@ -6,31 +6,11 @@ const PASSEIOS: readonly [Passeio, string][] = [
   ["5", "Depois de 5 minutos"],
 ];
 
-const VISTAS: readonly [Vista, string][] = [
-  ["universo", "Universo"],
-  ["neural", "Cérebro"],
-  ["arvore", "Árvore"],
-];
-
 /** Painel Ajustes do céu: valem para as três vistas, universo, cérebro e árvore. */
 export function PainelAjustes() {
   const ajustes = useAjustes();
   return (
     <div className="painel">
-      <fieldset>
-        <legend>Ver como</legend>
-        {VISTAS.map(([valor, rotulo]) => (
-          <label key={valor}>
-            <input
-              type="radio"
-              name="vista"
-              checked={ajustes.vista === valor}
-              onChange={() => mudarAjustes({ vista: valor })}
-            />
-            {rotulo}
-          </label>
-        ))}
-      </fieldset>
       <fieldset disabled={ajustes.vista === "arvore"}>
         <legend>Agrupar por</legend>
         <label>

@@ -12,7 +12,7 @@ body,
 }
 
 body {
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
   color: var(--text);
   background: var(--bg);
   line-height: 1.5;

@@ -305,6 +305,9 @@ não exigem token: não contêm dados do vault.
 | `POST /api/editor` | JSON `{caminho\|null,versao,titulo,pasta,tags,propriedades,canvas,texto,forcar}`, nota até 4 MiB | `{caminho,versao,titulo,pasta,id,copia,links_atualizados}`; 409 `NOTE_CHANGED` se o arquivo mudou no disco |
 | `GET /api/editor/pastas` | — | `{pastas}` de `prometeu/notas/` |
 | `GET /api/editor/ligar` | `q` | `{notas≤20:[{alvo,titulo,pasta}]}`: `alvo` é o que vai em `[[...]]`, o nome mais curto sem ambiguidade |
+| `GET /api/acetes` | — | `{conectado,problema,versao,coletas:[{id,rota,fonte,criada_em,registros,por_baixar,coletando,recebida}],recebendo,ultimo}`. Desconectado, não procura o Acetes. `recebendo` tem o andamento (`coletas` vem vazia enquanto isso) e `ultimo`, o resultado do último recebimento |
+| `POST /api/acetes/<ação>` | `conectar`, `desconectar`, `parar`, `receber/<coleta>` ou `receber/todas` | o mesmo estado, depois da ação; 409 `ACETES_CLOSED`, `ACETES_ERROR` ou `ACETES_NOT_CONNECTED`; 429 `WEB_BUSY` com outro recebimento em andamento |
+| `POST /api/acetes/arquivo` | corpo cru, `X-Prometeu-Nome`, `Content-Length ≤ 50 MiB` | o mesmo estado: recebe um `.jsonl` exportado pelo Acetes, sem conexão |
 | `POST /api/vault/trocar` | — | `{trocou}`, depois de a pessoa escolher a pasta; 409 `VAULT_SWITCH_NOT_SUPPORTED` fora do aplicativo, 429 `WEB_BUSY` durante uma leitura |
 
 Códigos HTTP: 400 parâmetro inválido; 401 token ausente ou errado; 403 `Origin` diferente
@@ -630,6 +633,7 @@ Seguem o padrão de `document/codes.py`; nada é registrado antes da aprovação
 | `MCP_UNAVAILABLE` | `InputError` (2) | `mcp serve` sem o extra `[mcp]` | H |
 | `WEB_UNAVAILABLE` | `InputError` (2) | Front não empacotado (instalação de desenvolvimento) | I |
 | `NOTE_CHANGED`, `NOTE_UNAVAILABLE`, `NOTE_HEADER_INVALID`, `NOTE_NOT_SAVED`, `VAULT_SWITCH_NOT_SUPPORTED` | só no corpo HTTP | Editor de notas e troca de vault (seção 3.6) | J |
+| `ACETES_CLOSED`, `ACETES_ERROR`, `ACETES_NOT_CONNECTED` | só no corpo HTTP | Acetes fechado; resposta que o Prometeu não entende ou banco do Acetes fora do ar; pedido de recebimento sem ter conectado (seção 3.6) | — |
 | `MOBILE_NOT_SUPPORTED`, `MOBILE_FAILED` | só no corpo HTTP; resposta ao aplicativo | Rota que o celular não faz; falha inesperada do motor no celular (`movel.py`) | — |
 | `WEB_TOKEN_INVALID`, `WEB_HOST_INVALID`, `WEB_ORIGIN_INVALID`, `WEB_REQUEST_INVALID`, `WEB_BUSY` | `InputError` (só no corpo HTTP) | Seção 3.6 | I |
 | `INDEX_NOTE_SKIPPED` | aviso | Nota com link, grande demais, não UTF-8, frontmatter ilegível | G |

@@ -24,11 +24,13 @@ import {
   montarCena,
 } from "../universo/cena";
 import { pintarFundo, pintarQuadro, pintarQuadroArvore, pintarQuadroNeural } from "../universo/desenho";
+import { plural } from "../pages/estado";
 import { useAjustes, type Vista } from "../universo/estado";
 import { Pinca } from "../universo/pinca";
 import { avancarMolas, type Deslocamento } from "../universo/mola";
 import { gerarCerebro, geometriaNeural, posicoesNeurais } from "../universo/neural";
 import { BotaoCriar, type TipoNovo } from "./BotaoCriar";
+import { ControlesDoCeu } from "./ControlesDoCeu";
 import { ControlesZoom } from "./ControlesZoom";
 import { Icone } from "./Icone";
 import { LeitorNota, type NotaLida } from "./LeitorNota";
@@ -66,7 +68,7 @@ interface Props {
   aoVivo: boolean;
   lerNota?: (id: string) => Promise<NotaLida>;
   obterContexto?: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null;
-  /** O lápis embaixo do busto; sem ele, a tela é só de leitura. */
+  /** O botão Criar nota; sem ele, a tela é só de leitura. */
   aoCriar?: (tipo: TipoNovo) => void;
   /** Abre no editor uma nota escrita no Prometeu, pelo caminho. */
   aoEditar?: (caminho: string) => void;
@@ -76,10 +78,6 @@ interface Props {
 
 function formatarHora(d: Date): string {
   return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-}
-
-function plural(n: number, um: string, varios: string): string {
-  return `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
 }
 
 export function Universo({
@@ -94,6 +92,8 @@ export function Universo({
 }: Props) {
   const ajustes = useAjustes();
   const [busca, setBusca] = useState("");
+  // A lista do que a busca achou some quando a pessoa escolhe: ela cobriria o painel da nota.
+  const [procurando, setProcurando] = useState(false);
   const [hover, setHover] = useState<string | null>(null);
   const [passeioId, setPasseioId] = useState<string | null>(null);
   const [selecionado, setSelecionado] = useState<string | null>(null);
@@ -345,10 +345,12 @@ export function Universo({
       ? `${sel.pasta}/${sel.titulo}.md`
       : null;
 
+  const escolher = (id: string) => {
+    setProcurando(false);
+    selecionar(id);
+  };
   const aoTeclarBusca = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && achadas[0] !== undefined) {
-      selecionar(achadas[0].id);
-    }
+    if (e.key === "Enter" && achadas[0] !== undefined) escolher(achadas[0].id);
   };
 
   return (
@@ -451,14 +453,6 @@ export function Universo({
         onPointerLeave={() => setHover(null)}
       />
 
-      {/* O painel da nota abre neste canto: com ele aberto, o busto sai. */}
-      {sel === undefined && (
-        <>
-          <img className="universo__busto" src="./icone-192.png" alt="" width={40} height={40} />
-          {aoCriar !== undefined && <BotaoCriar aoCriar={aoCriar} />}
-        </>
-      )}
-
       <div className={`universo__nucleo${ajustes.vista === "universo" ? "" : " universo__nucleo--neural"}${noInicio ? "" : " universo__nucleo--longe"}`}>
         <h1 id="t-universo">Prometeu</h1>
         <p>
@@ -469,37 +463,45 @@ export function Universo({
       </div>
 
       <div className="universo__topo">
-        <label className="universo__busca chapa">
-          <Icone nome="buscar" />
-          <span className="visually-hidden">Buscar notas no céu</span>
-          <input
-            ref={busca$}
-            type="search"
-            placeholder="Buscar notas"
-            value={busca}
-            onChange={(e) => setBusca(e.target.value)}
-            onKeyDown={aoTeclarBusca}
-            aria-controls="universo-achadas"
-          />
-          <kbd aria-hidden="true">/</kbd>
-        </label>
-        {achadas.length > 0 && (
-          <ul id="universo-achadas" className="universo__achadas chapa" aria-label="Notas encontradas">
-            {achadas.map((e) => (
-              <li key={e.id}>
-                <button type="button" onClick={() => selecionar(e.id)}>
-                  <span>{e.titulo}</span>
-                  <small>{ROTULO_TIPO[e.tipo]}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {busca.trim() !== "" && achadas.length === 0 && (
-          <p role="status" className="universo__nada">
-            Nenhuma nota com esse nome. Tente outra palavra.
-          </p>
-        )}
+        <div className="universo__procura">
+          <label className="universo__busca chapa">
+            <Icone nome="buscar" />
+            <span className="visually-hidden">Buscar notas no céu</span>
+            <input
+              ref={busca$}
+              type="search"
+              placeholder="Buscar notas"
+              value={busca}
+              onChange={(e) => {
+                setBusca(e.target.value);
+                setProcurando(true);
+              }}
+              onFocus={() => setProcurando(true)}
+              onKeyDown={aoTeclarBusca}
+              aria-controls="universo-achadas"
+            />
+            <kbd aria-hidden="true">/</kbd>
+          </label>
+          {procurando && achadas.length > 0 && (
+            <ul id="universo-achadas" className="universo__achadas chapa" aria-label="Notas encontradas">
+              {achadas.map((e) => (
+                <li key={e.id}>
+                  <button type="button" onClick={() => escolher(e.id)}>
+                    <span>{e.titulo}</span>
+                    <small>{ROTULO_TIPO[e.tipo]}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {busca.trim() !== "" && achadas.length === 0 && (
+            <p role="status" className="universo__nada">
+              Nenhuma nota com esse nome. Tente outra palavra.
+            </p>
+          )}
+        </div>
+        <ControlesDoCeu />
+        {aoCriar !== undefined && <BotaoCriar aoCriar={aoCriar} />}
       </div>
 
       <p className={`universo__estado${aoVivo ? " universo__estado--vivo" : ""}`} role="status">

@@ -1,7 +1,9 @@
+import { Pagina } from "../components/Pagina";
+import { ROTAS } from "../rotas";
+
 export function Termos({ movel = false }: { movel?: boolean }) {
   return (
-    <section className="chapa pagina" aria-labelledby="t-termos">
-      <h1 id="t-termos">Termos e privacidade</h1>
+    <Pagina titulo={ROTAS.termos.rotulo}>
       <ul>
         <li>O Prometeu é local: suas notas e o grafo ficam no seu {movel ? "aparelho" : "computador"}.</li>
         {movel && (
@@ -19,6 +21,10 @@ export function Termos({ movel = false }: { movel?: boolean }) {
               O Prometeu só usa a internet em dois botões, e só quando você clica: Procurar
               atualizações lê a lista de versões no GitHub, e Atualizar agora baixa de lá o
               instalador. Nenhum envia dados seus.
+            </li>
+            <li>
+              O Acetes só é procurado depois que você clica em Conectar ao Acetes, e só neste
+              computador. As coletas viram notas aqui mesmo.
             </li>
             <li>
               Conectar com IA grava a configuração da IA escolhida no seu computador, com uma cópia
@@ -43,6 +49,6 @@ export function Termos({ movel = false }: { movel?: boolean }) {
           não provam ausência de vulnerabilidades.
         </li>
       </ul>
-    </section>
+    </Pagina>
   );
 }

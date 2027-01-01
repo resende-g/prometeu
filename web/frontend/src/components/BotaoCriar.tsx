@@ -1,38 +1,29 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSuspenso } from "../hooks/useSuspenso";
 import { Icone } from "./Icone";
 
 export type TipoNovo = "texto" | "canvas";
 
-/** Lápis embaixo do busto: escolhe entre escrever uma nota de texto e desenhar um canvas. */
+/** Botão Criar nota: escolhe entre escrever uma nota de texto e desenhar um canvas. */
 export function BotaoCriar({ aoCriar }: { aoCriar: (tipo: TipoNovo) => void }) {
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const botao = useRef<HTMLButtonElement>(null);
 
+  useSuspenso(aberto, useCallback(() => setAberto(false), []), caixa, botao);
+
   useEffect(() => {
     if (!aberto) return;
     caixa.current?.querySelector<HTMLButtonElement>("[role='menuitem']")?.focus();
-    const fora = (e: PointerEvent) => {
-      if (!caixa.current?.contains(e.target as Node)) setAberto(false);
-    };
     const tecla = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.stopImmediatePropagation();
-        setAberto(false);
-        botao.current?.focus();
-      } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-        e.preventDefault();
-        const itens = [...(caixa.current?.querySelectorAll<HTMLButtonElement>("[role='menuitem']") ?? [])];
-        const i = itens.indexOf(document.activeElement as HTMLButtonElement);
-        itens[(i + (e.key === "ArrowDown" ? 1 : -1) + itens.length) % itens.length]?.focus();
-      }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const itens = [...(caixa.current?.querySelectorAll<HTMLButtonElement>("[role='menuitem']") ?? [])];
+      const i = itens.indexOf(document.activeElement as HTMLButtonElement);
+      itens[(i + (e.key === "ArrowDown" ? 1 : -1) + itens.length) % itens.length]?.focus();
     };
-    document.addEventListener("pointerdown", fora);
     window.addEventListener("keydown", tecla, true);
-    return () => {
-      document.removeEventListener("pointerdown", fora);
-      window.removeEventListener("keydown", tecla, true);
-    };
+    return () => window.removeEventListener("keydown", tecla, true);
   }, [aberto]);
 
   const criar = (tipo: TipoNovo) => {
@@ -45,14 +36,12 @@ export function BotaoCriar({ aoCriar }: { aoCriar: (tipo: TipoNovo) => void }) {
       <button
         ref={botao}
         type="button"
-        className="criar__botao chapa"
-        aria-label="Criar nota"
-        title="Criar nota"
+        className="criar__botao"
         aria-haspopup="menu"
         aria-expanded={aberto}
         onClick={() => setAberto((a) => !a)}
       >
-        <Icone nome="lapis" size={20} />
+        <Icone nome="lapis" size={18} /> Criar nota
       </button>
       {aberto && (
         <div className="criar__menu chapa" role="menu" aria-label="O que criar">
