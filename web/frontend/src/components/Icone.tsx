@@ -8,6 +8,7 @@ export const ICONES = {
   upload: "upload",
   conhecimento: "camadas",
   "conectar-ia": "link",
+  acetes: "baixar",
   configuracoes: "configuracoes",
   termos: "cadeado",
   buscar: "buscar",

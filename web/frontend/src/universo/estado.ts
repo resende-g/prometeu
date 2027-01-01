@@ -1,4 +1,4 @@
-// Ajustes do céu compartilhados entre o cosmos e os painéis da dock (gate J).
+// Ajustes do céu compartilhados entre o cosmos e os controles dele (gate J).
 // Um armazém mínimo para useSyncExternalStore, salvo no localStorage do navegador.
 
 import { useSyncExternalStore } from "react";
@@ -8,12 +8,7 @@ import type { Agrupamento } from "./cena";
 export type Passeio = "desligado" | "1" | "5";
 export type Vista = "universo" | "neural" | "arvore";
 
-/** Ordem em que o ícone da dock passa pelas vistas. */
-export const VISTAS: readonly Vista[] = ["universo", "neural", "arvore"];
-
-export function vistaSeguinte(vista: Vista): Vista {
-  return VISTAS[(VISTAS.indexOf(vista) + 1) % VISTAS.length] ?? "universo";
-}
+const VISTAS: readonly Vista[] = ["universo", "neural", "arvore"];
 
 export interface AjustesCeu {
   vista: Vista;

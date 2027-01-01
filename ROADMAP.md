@@ -94,6 +94,9 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 
 ## Depois da 0.3.6
 
+- [x] Menu lateral com nomes, páginas próprias e botões com texto, no lugar da dock de ícones
+- [x] Conectar ao Acetes e transformar as coletas dele em notas
+- [ ] (proposta) Receber do Acetes sozinho, quando uma coleta termina
 - [ ] Aplicativo para iPhone: feito e testado no simulador; falta conferir no aparelho e publicar
 - [ ] Aplicativo para Android
 - [ ] (proposta) `.canvas` e `.base` do Obsidian gerados a partir do mapa

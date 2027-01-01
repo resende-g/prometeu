@@ -1,5 +1,5 @@
 import { Carregando, Erro } from "../components/Aviso";
-import { LinkSpa } from "../components/Navegacao";
+import { LinkSpa } from "../components/LinkSpa";
 import type { TipoNovo } from "../components/BotaoCriar";
 import type { NotaLida } from "../components/LeitorNota";
 import { Universo } from "../components/Universo";
@@ -41,8 +41,8 @@ export function Inicio({ estado, mapa = null, aoVivo = false, lerNota, aoCriar, 
       />
       {estado.dados.nos.length === 0 && (
         <p className="universo__vazio chapa">
-          Nenhum documento no vault ainda. <LinkSpa para="upload">Envie um documento</LinkSpa> ou escreva uma nota pelo
-          lápis para acender a primeira estrela.
+          Nenhum documento no vault ainda. <LinkSpa para="upload">Envie um documento</LinkSpa> ou crie uma nota
+          para acender a primeira estrela.
         </p>
       )}
     </>

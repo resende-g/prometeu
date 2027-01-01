@@ -55,7 +55,7 @@ Esta documentação registra a direção visual adotada em 2026-12-21 por decis�
 - Logotipo: recortado da arte.
 - Herói: o retrato da arte; outras poses não existem.
 - Marca (chama): desenhada por código; teste em 16 e 32 px pendente.
-- Tipografia de títulos: pilha do sistema com fontes condensadas; família própria pendente.
+- Tipografia: Poppins na interface web ([DESIGN_TOKENS §4](DESIGN_TOKENS.md#4-tipografia)); no desktop, pilha do sistema com fontes condensadas.
 - Interface web e desktop: aplicadas.
 
 ## Direção anterior

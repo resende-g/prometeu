@@ -1,13 +1,13 @@
 import { Erro } from "../components/Aviso";
+import { Pagina } from "../components/Pagina";
 
 export function ErroAuth({ aoFechar }: { aoFechar: () => void }) {
   return (
-    <section className="chapa pagina" aria-labelledby="t-auth">
-      <h1 id="t-auth">Acesso negado</h1>
+    <Pagina titulo="Acesso negado">
       <Erro mensagem="Esta janela não tem permissão. Abra o endereço completo mostrado no terminal." />
       <button type="button" onClick={aoFechar}>
         Fechar janela
       </button>
-    </section>
+    </Pagina>
   );
 }

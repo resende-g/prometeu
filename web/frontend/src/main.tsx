@@ -3,11 +3,12 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./styles/reset.css";
 import "./styles/tokens.css";
+import "./styles/fontes.css";
 import "./styles/chapa.css";
 import "./styles/grafo.css";
 import "./styles/paginas.css";
 import "./styles/universo.css";
-import "./styles/cabecalho.css";
+import "./styles/navegacao.css";
 import "./styles/leitor.css";
 import "./styles/editor.css";
 

@@ -145,7 +145,7 @@ export function posicoesNeurais(cena: Cena): Map<string, Ponto3> {
 export function geometriaNeural(largura: number, altura: number): Geometria {
   return {
     cx: largura / 2,
-    // Entre a dock com a busca, em cima, e o nome, embaixo.
+    // Entre a busca, em cima, e o nome, embaixo.
     cy: altura * 0.47,
     raio: Math.min(largura * 0.32, altura * 0.5),
     inclinacao: 1,

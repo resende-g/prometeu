@@ -71,5 +71,7 @@
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --font-titulo: Impact, Haettenschweiler, "Arial Narrow Bold", "Roboto Condensed", "Helvetica Neue", sans-serif;
+  /* Interface e marca: fontes embutidas em fontes.css */
+  --font-ui: Poppins, var(--font-sans);
+  --font-marca: "Archivo Black", "Arial Black", var(--font-sans);
 }

@@ -5,15 +5,18 @@ import { Navegacao } from "./components/Navegacao";
 import type { NotaLida } from "./components/LeitorNota";
 import type { MapaVault, RespostaGrafo } from "./grafo/tipos";
 import { mensagemDeErro, useApi } from "./hooks/useApi";
+import { useAcetes } from "./hooks/useAcetes";
 import { useEntradaAutomatica } from "./hooks/useEntradaAutomatica";
 import { motivoDaFalha, useFilaEnvio, type ResultadoEnvio } from "./hooks/useFilaEnvio";
 import type { AlvoEditor } from "./editor/FolhaEditor";
 import { Icone } from "./components/Icone";
 import { useRota } from "./hooks/useRota";
+import { Acetes } from "./pages/Acetes";
 import { ConectarIA } from "./pages/ConectarIA";
-import { Configuracoes, type ConfigServidor } from "./pages/Configuracoes";
+import { Configuracoes } from "./pages/Configuracoes";
 import { Conhecimento } from "./pages/Conhecimento";
 import { ErroAuth } from "./pages/ErroAuth";
+import type { ConfigServidor } from "./pages/estado";
 import { Inicio } from "./pages/Inicio";
 import { Termos } from "./pages/Termos";
 import { Upload } from "./pages/Upload";
@@ -152,10 +155,10 @@ export default function App() {
   const [reduzir, setReduzir] = useState(lerTransparencia);
   const config = useApi<ConfigServidor>("/api/config");
   const entrada = useEntradaAutomatica();
-  const fila = useFilaEnvio(
-    enviarArquivo,
-    config.tipo === "pronto" ? config.dados.limite_upload_bytes : LIMITE_PADRAO_BYTES,
-  );
+  const acetes = useAcetes();
+  const servidor = config.tipo === "pronto" ? config.dados : null;
+  const limiteBytes = servidor?.limite_upload_bytes ?? LIMITE_PADRAO_BYTES;
+  const fila = useFilaEnvio(enviarArquivo, limiteBytes);
 
   useEffect(() => {
     document.documentElement.dataset.reduzirTransparencia = String(reduzir);
@@ -175,40 +178,25 @@ export default function App() {
   };
 
   const enviando = fila.itens.find((i) => i.estado.tipo === "enviando")?.nome ?? entrada.estado?.processando;
+  const recebendo = acetes.estado?.recebendo?.nome;
+  const tarefa = enviando ? `Lendo ${enviando}…` : recebendo ? `Recebendo ${recebendo} do Acetes…` : null;
 
   return (
     <>
-      <IndicadorAtividade tarefa={enviando ? `Lendo ${enviando}…` : null} />
-      <Navegacao
-        atual={rota}
-        fila={fila}
-        entrada={entrada}
-        servidor={
-          config.tipo === "pronto"
-            ? {
-                vault: config.dados.vault,
-                versao: config.dados.versao,
-                podeTrocarVault: config.dados.pode_trocar_vault,
-                movel: config.dados.movel,
-              }
-            : null
-        }
-        reduzirTransparencia={reduzir}
-        aoAlternarTransparencia={alternar}
-      />
+      <Navegacao atual={rota} servidor={servidor} />
       <main>
-        {rota === "inicio" && (
-          <PaginaInicio aoVivo={config.tipo === "pronto" && config.dados.watch} />
-        )}
+        {rota === "inicio" && <PaginaInicio aoVivo={servidor?.watch ?? false} />}
         {rota === "conhecimento" && <PaginaConhecimento />}
         {rota === "upload" && <Upload fila={fila} />}
+        {rota === "acetes" && <Acetes ponte={acetes} limiteBytes={limiteBytes} />}
         {rota === "conectar-ia" && <ConectarIA />}
         {rota === "configuracoes" && (
-          <Configuracoes estado={config} reduzirTransparencia={reduzir} aoAlternar={alternar} />
+          <Configuracoes estado={config} entrada={entrada} reduzirTransparencia={reduzir} aoAlternar={alternar} />
         )}
-        {rota === "termos" && <Termos movel={config.tipo === "pronto" && config.dados.movel} />}
+        {rota === "termos" && <Termos movel={servidor?.movel ?? false} />}
         {rota === "erro-auth" && <ErroAuth aoFechar={() => window.close()} />}
       </main>
+      <IndicadorAtividade tarefa={tarefa} />
     </>
   );
 }

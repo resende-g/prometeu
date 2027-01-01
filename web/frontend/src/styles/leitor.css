@@ -4,7 +4,7 @@
   --leitor-coluna: 44rem;
   position: fixed;
   inset: 0;
-  z-index: 20; /* acima da dock */
+  z-index: 20; /* acima do menu */
   padding-top: env(safe-area-inset-top);
   display: flex;
   flex-direction: column;
@@ -71,12 +71,6 @@
   display: grid;
   grid-template-columns: minmax(0, var(--leitor-coluna));
   justify-content: center;
-}
-
-/* O título condensado em caixa alta é do app; aqui os nomes aparecem como foram escritos. */
-.leitor :is(h2, button) {
-  letter-spacing: normal;
-  text-transform: none;
 }
 
 /* --- a nota --- */
@@ -408,7 +402,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .painel-md {
     padding-top: 1rem;
   }

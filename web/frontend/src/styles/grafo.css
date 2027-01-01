@@ -11,8 +11,8 @@
   position: relative;
   width: 100%;
   height: 100%;
-  /* Do título ao fim da janela. */
-  min-height: max(24rem, calc(100dvh - 15rem));
+  flex: 1;
+  min-height: 24rem;
 }
 
 .grafo__canvas {
@@ -56,9 +56,23 @@
 .grafo__formas legend,
 .grafo__tipos legend,
 .grafo__tag {
-  font-family: var(--font-titulo);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  font-weight: 600;
+}
+.grafo__tag {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.grafo__painel legend {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.25rem;
+  padding: 0;
+}
+.grafo__painel legend svg {
+  width: 18px;
+  height: 18px;
 }
 
 .grafo__formas label,
@@ -99,8 +113,8 @@
   font-size: 0.85rem;
 }
 
-/* No celular o painel ocupa a largura toda: o grafo vem abaixo dele, não atrás. */
-@media (max-width: 720px) {
+/* Em tela estreita o painel ocupa a largura toda: o grafo vem abaixo dele, não atrás. */
+@media (max-width: 860px) {
   .grafo__painel {
     position: relative;
     top: 0;

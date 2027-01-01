@@ -51,7 +51,17 @@ _CRUA: Final = re.compile(r"[^\s\[\]{}&*!|>'\"%@`#,?:-][^#]*")
 _DATA: Final = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _NUMERO: Final = re.compile(r"0|-?[1-9][0-9]{0,17}")
 _RESERVADAS: Final = frozenset(
-    {"prometeu", "id", "titulo", "conversor", "ingerido_em", "gerado_sha256", "tags", "canvas"}
+    {
+        "prometeu",
+        "id",
+        "titulo",
+        "conversor",
+        "ingerido_em",
+        "gerado_sha256",
+        "tags",
+        "canvas",
+        "acetes",
+    }
 )
 _LINK: Final = re.compile(r"\[\[([^\[\]|#^\n]{1,400})(?=[\]|#^])")
 _CERCA: Final = re.compile(r" {0,3}(`{3,}|~{3,})[ \t]*([^`\n]*)$")
