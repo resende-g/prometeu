@@ -199,50 +199,155 @@ def _toml_com_prometeu(texto: str | None, comando: Sequence[str], arquivo: Path)
     return novo
 
 
-_MCP_YAML: Final = re.compile(r"(?m)^mcp_servers:[ \t]*(?:#.*)?$")
+_MCP_YAML: Final = re.compile(r"mcp_servers:[ \t]*(?:#.*)?")
+_MCP_YAML_VAZIO: Final = re.compile(r"(?m)^mcp_servers:[ \t]*(?:\{[ \t]*\}|null|~)[ \t]*(?=#|$)")
+_MCP_YAML_OUTRO: Final = re.compile(r"(?m)^([\"']?)mcp_servers\1[ \t]*:")
+_CHAVE_YAML: Final = re.compile(r"""[ ]*(["']?)([\w.$/@][\w.$/@ -]*?)\1[ ]*:(?:[ ]+(.*))?""")
+
+
+@dataclass(frozen=True, slots=True)
+class _ServidoresYaml:
+    """Onde está o bloco ``mcp_servers``, em índices de linha (``fim`` fica fora)."""
+
+    inicio: int
+    fim: int
+    recuo: int
+    entradas: tuple[int, ...]  # linhas ``prometeu:``; mais de uma é arquivo inválido
+
+
+def _recuo(linha: str) -> int | None:
+    """Espaços antes do texto; ``None`` para linha vazia ou só de comentário."""
+    texto = linha.lstrip(" ")
+    return None if not texto.strip() or texto.startswith("#") else len(linha) - len(texto)
+
+
+def _chave(linha: str) -> tuple[str, str] | None:
+    """Nome e valor de ``chave: valor``, com valor ``""`` se só há comentário; senão ``None``."""
+    achado = _CHAVE_YAML.fullmatch(linha.rstrip())
+    if achado is None:
+        return None
+    valor = (achado[3] or "").strip()
+    return achado[2], "" if valor.startswith("#") else valor
+
+
+def _comeca_com_chaves(linhas: Sequence[str]) -> bool:
+    return next((ln for ln in linhas if _recuo(ln) is not None), "").lstrip().startswith("{")
+
+
+def _fim_do_bloco(linhas: Sequence[str], inicio: int, recuo: int) -> int:
+    """Primeira linha desde ``inicio`` que não está dentro de uma chave com esse recuo."""
+    return next(
+        (
+            i
+            for i in range(inicio, len(linhas))
+            if (r := _recuo(linhas[i])) is not None and r <= recuo
+        ),
+        len(linhas),
+    )
+
+
+def _servidores_yaml(linhas: Sequence[str]) -> _ServidoresYaml | None:
+    inicio = next((i for i, linha in enumerate(linhas) if _MCP_YAML.fullmatch(linha)), None)
+    if inicio is None:
+        return None
+    fim = _fim_do_bloco(linhas, inicio + 1, 0)
+    recuo = next((r for i in range(inicio + 1, fim) if (r := _recuo(linhas[i])) is not None), 2)
+    entradas = tuple(
+        i
+        for i in range(inicio + 1, fim)
+        if _recuo(linhas[i]) == recuo and (_chave(linhas[i]) or ("",))[0] == NOME_SERVIDOR
+    )
+    return _ServidoresYaml(inicio, fim, recuo, entradas)
 
 
 def _yaml_conectado(texto: str | None) -> bool:
-    if not texto or not _MCP_YAML.search(texto):
-        return False
-    depois = texto[_MCP_YAML.search(texto).end() :]  # type: ignore[union-attr]
-    for linha in depois.splitlines()[1:]:
-        if linha.strip() and not linha[:1].isspace():
-            break  # outra chave de primeiro nível: acabou mcp_servers
-        if re.match(r"^\s+prometeu:\s*(#.*)?$", linha):
-            return True
-    return False
+    servidores = _servidores_yaml((texto or "").split("\n"))
+    return servidores is not None and bool(servidores.entradas)
+
+
+def _trocar_comando_yaml(
+    linhas: Sequence[str], servidores: _ServidoresYaml, novos: Mapping[str, str]
+) -> list[str] | None:
+    """Troca só os valores de ``novos`` na entrada ``prometeu``; o resto das linhas fica igual.
+
+    ``None`` se a entrada não está no formato de uma chave por linha: sem um leitor de YAML, mexer
+    nela poderia deixar o arquivo inválido.
+    """
+    entrada, recuo = servidores.entradas[0], servidores.recuo
+    if len(servidores.entradas) > 1 or _chave(linhas[entrada]) != (NOME_SERVIDOR, ""):
+        return None
+    fim = _fim_do_bloco(linhas, entrada + 1, recuo)
+    if fim < len(linhas) and linhas[fim].rstrip() not in ("---", "..."):
+        # o que vem depois é outra chave, e não o fecho de uma lista aberta na entrada
+        if _recuo(linhas[fim]) not in (0, recuo) or _chave(linhas[fim]) is None:
+            return None
+    recuos = [r for i in range(entrada + 1, fim) if (r := _recuo(linhas[i])) is not None]
+    filho = recuos[0] if recuos else recuo + 2
+
+    trechos: dict[str, tuple[int, int]] = {}  # chave de ``novos`` → linhas que ela ocupa
+    atual: str | None = None
+    for i in range(entrada + 1, fim):
+        r = _recuo(linhas[i])
+        if r is None:
+            continue
+        if r < filho:
+            return None
+        item = r == filho and re.match(r" *-(?: |$)", linhas[i]) is not None
+        if r == filho and not item:
+            chave = _chave(linhas[i])
+            if chave is None or chave[0] in trechos:
+                return None
+            atual = chave[0] if chave[0] in novos else None
+            if atual is not None:
+                trechos[atual] = (i, i + 1)
+        elif atual is not None:  # continuação do valor: lista com hífens ou texto quebrado
+            trechos[atual] = (trechos[atual][0], i + 1)
+
+    saida = list(linhas)
+    pre = " " * filho
+    faltam = [f"{pre}{nome}: {valor}" for nome, valor in novos.items() if nome not in trechos]
+    depois_de = max((ate for _, ate in trechos.values()), default=entrada + 1)
+    saida[depois_de:depois_de] = faltam
+    for nome, (de, ate) in sorted(trechos.items(), key=lambda t: t[1], reverse=True):
+        saida[de:ate] = [f"{pre}{nome}: {novos[nome]}"]
+    return saida
 
 
 def _yaml_com_prometeu(texto: str | None, comando: Sequence[str], arquivo: Path) -> str:
-    """Acrescenta a entrada ``prometeu`` em ``mcp_servers`` (estilo de fluxo, válido em YAML)."""
-    atual = texto or ""
-    if _yaml_conectado(atual):
-        return atual
+    """Cria a entrada ``prometeu`` em ``mcp_servers`` ou troca o comando da que já existe."""
+    atual = _MCP_YAML_VAZIO.sub("mcp_servers:", texto or "", count=1)
     if "\t" in atual:
         raise ConexaoRecusada(f"{arquivo} usa tabulação; para não quebrá-lo, edite-o à mão.")
-    args = json.dumps(list(comando[1:]), ensure_ascii=False)
-    achado = _MCP_YAML.search(atual)
-    if achado is None:
+    novos = {
+        "command": json.dumps(comando[0], ensure_ascii=False),
+        "args": json.dumps(list(comando[1:]), ensure_ascii=False),
+    }
+    em_linha = ConexaoRecusada(
+        f"`mcp_servers` em {arquivo} não tem uma chave por linha; edite-o à mão."
+    )
+    linhas = atual.split("\n")
+    servidores = _servidores_yaml(linhas)
+    if servidores is None:
+        if _MCP_YAML_OUTRO.search(atual) or _comeca_com_chaves(linhas):
+            raise em_linha
         separador = "" if not atual or atual.endswith("\n") else "\n"
-        bloco = (
-            "mcp_servers:\n  prometeu:\n"
-            f"    command: {json.dumps(comando[0], ensure_ascii=False)}\n    args: {args}\n"
-        )
-        return atual + separador + bloco
-    resto = atual[achado.end() :]
-    linhas = resto.split("\n")
-    recuo = next(
-        (len(ln) - len(ln.lstrip(" ")) for ln in linhas[1:] if ln.strip() and ln[:1] == " "), 2
-    )
-    if resto.strip().startswith("{"):
-        raise ConexaoRecusada(f"`mcp_servers` em {arquivo} está em uma linha só; edite-o à mão.")
-    pre = " " * recuo
-    bloco = (
-        f"\n{pre}prometeu:\n{pre}  command: {json.dumps(comando[0], ensure_ascii=False)}\n"
-        f"{pre}  args: {args}"
-    )
-    return atual[: achado.end()] + bloco + resto
+        bloco = "".join(f"    {nome}: {valor}\n" for nome, valor in novos.items())
+        return f"{atual}{separador}mcp_servers:\n  prometeu:\n{bloco}"
+    if servidores.entradas:
+        trocadas = _trocar_comando_yaml(linhas, servidores, novos)
+        if trocadas is None:
+            raise ConexaoRecusada(
+                f"Não deu para trocar o comando do Prometeu em {arquivo} com segurança; nada foi"
+                f" alterado. Ponha à mão, na entrada `prometeu`: command: {novos['command']} e"
+                f" args: {novos['args']}"
+            )
+        return "\n".join(trocadas)
+    corpo = linhas[servidores.inicio + 1 : servidores.fim]
+    if _comeca_com_chaves(corpo):
+        raise em_linha
+    pre = " " * servidores.recuo
+    entrada = [f"{pre}prometeu:", *(f"{pre}  {nome}: {valor}" for nome, valor in novos.items())]
+    return "\n".join([*linhas[: servidores.inicio + 1], *entrada, *linhas[servidores.inicio + 1 :]])
 
 
 # --- clientes -----------------------------------------------------------------------------------

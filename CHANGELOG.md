@@ -8,6 +8,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - Linux: `apps/linux/montar.sh` monta um pacote `.deb` para Ubuntu 22.04, Ubuntu 24.04 e Debian 12 (amd64), com atalho no menu e o comando `prometeu`. Remover o pacote não apaga as notas nem a configuração. Ainda não há pacote publicado.
 
 ### Corrigido
+- Conectar com IA, no Hermes: **Reconectar** dizia que conectou, mas deixava o comando antigo. Agora troca o comando e mantém o resto do arquivo. Se o arquivo estiver num formato que não dá para trocar com segurança, avisa e não altera nada.
 - Fechar o Prometeu no meio da leitura de um documento agora encerra a leitura. Antes ela continuava por até 150 s e ainda gravava a nota. O documento fica em `prometeu/_entrada/`; com a leitura automática ligada, é lido na próxima abertura.
 
 ### Segurança
