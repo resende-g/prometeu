@@ -54,13 +54,19 @@ jobs:
   msix:
     # Medições do pacote da Microsoft Store (docs/design/msix.md). Fica fora do workflow release.
     if: github.workflow == 'app-windows'
-    runs-on: windows-latest
+    runs-on: ${{ matrix.sistema }}
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # O único Windows 11 do GitHub é ARM; lá o pacote x64 roda pela emulação do sistema.
+        sistema: [windows-latest, windows-2022, windows-11-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: '3.13'
+          architecture: x64
       - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
         with:
           node-version: '22'
@@ -75,7 +81,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: Medidas-MSIX
+          name: Medidas-MSIX-${{ matrix.sistema }}
           path: |
             build/windows/msix/medidas.md
             build/windows/msix/janela.png

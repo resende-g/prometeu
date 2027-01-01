@@ -44,6 +44,31 @@ function Medir([string]$exe, [string[]]$argumentos) {
     try { ($texto -split "`n" | Where-Object { $_ -like "{*" } | Select-Object -Last 1) | ConvertFrom-Json }
     catch { [pscustomobject]@{ falhou = $texto.Trim(); codigo = $LASTEXITCODE } }
 }
+function MedirSemAdministrador([string]$exe, [string[]]$argumentos) {
+    # O CI roda como administrador; quem instala pela loja, não. O runas tira esses poderes.
+    $resposta = Join-Path $saida "comum.json"
+    $cmd = Join-Path $saida "comum.cmd"
+    Remove-Item $resposta -ErrorAction SilentlyContinue
+    $texto = ($argumentos | ForEach-Object { "`"$_`"" }) -join " "
+    Set-Content $cmd "@echo off`r`n`"$exe`" `"$medir`" $texto > `"$resposta.parcial`" 2>&1`r`nmove /y `"$resposta.parcial`" `"$resposta`" >nul"
+    foreach ($maquina in @("/machine:$($env:PROCESSOR_ARCHITECTURE.ToLower())", "")) {
+        # Desde o Windows 11 22H2 o runas só aceita /trustlevel junto com /machine.
+        & cmd /c "runas /trustlevel:0x20000 $maquina `"cmd /c $cmd`"" | Out-Null
+        if ($LASTEXITCODE -eq 0) { break }
+    }
+    $prazo = (Get-Date).AddSeconds(90)
+    while (-not (Test-Path $resposta) -and (Get-Date) -lt $prazo) { Start-Sleep -Milliseconds 500 }
+    $lido = if (Test-Path $resposta) { Get-Content -Raw $resposta } else { "sem resposta (runas: $LASTEXITCODE)" }
+    try { ($lido -split "`n" | Where-Object { $_ -like "{*" } | Select-Object -Last 1) | ConvertFrom-Json }
+    catch { [pscustomobject]@{ falhou = "$lido".Trim() } }
+}
+function CompararAppData([string]$rodada, $dentro, $deFora) {
+    if (-not $dentro.PSObject.Properties["visto"]) { Registrar "AppData${rodada}: falhou" $dentro; return }
+    foreach ($caso in $deFora.PSObject.Properties.Name) {
+        $erro = $dentro.erros.PSObject.Properties[$caso]
+        Registrar "AppData${rodada}: $caso" "dentro: $($dentro.visto.$caso); fora: $($deFora.$caso)$(if ($erro) { "; $($erro.Value)" })"
+    }
+}
 function Tentar([scriptblock]$bloco) {
     try { & $bloco; "certo" } catch { "erro: $($_.Exception.Message.Trim() -replace '\s+', ' ')" }
 }
@@ -94,12 +119,7 @@ Conferir (Test-Path $alias) "o alias existe"
 Registrar "processo aberto pelo alias" (Medir $alias @("quem"))
 Registrar "processo de fora" (Medir $fora @("quem"))
 Medir $fora @("preparar") | Out-Null
-$dentro = Medir $alias @("gravar")
-$deFora = Medir $fora @("ler")
-foreach ($caso in $deFora.PSObject.Properties.Name) {
-    $erro = $dentro.erros.PSObject.Properties[$caso]
-    Registrar "AppData: $caso" "dentro: $($dentro.visto.$caso); fora: $($deFora.$caso)$(if ($erro) { "; $($erro.Value)" })"
-}
+CompararAppData "" (Medir $alias @("gravar")) (Medir $fora @("ler"))
 $privada = Join-Path $env:LOCALAPPDATA "Packages\$familia\LocalCache"
 Registrar "AppData: o que foi para a área privada" (@(Get-ChildItem -Recurse -File $privada -ErrorAction SilentlyContinue |
     ForEach-Object { $_.FullName.Substring($privada.Length) }) -join "; ")
@@ -107,6 +127,14 @@ $roaming = Join-Path $env:APPDATA "PrometeuMedida"
 Registrar "filho com o Python do pacote" (Medir $alias @("filho", $pythonDoPacote, "$roaming\filho-dentro.txt"))
 Registrar "filho com um Python de fora" (Medir $alias @("filho", $fora, "$roaming\filho-fora.txt"))
 foreach ($f in "filho-dentro", "filho-fora") { Registrar "$f.txt visto de fora" "$(Test-Path "$roaming\$f.txt")" }
+
+# O mesmo, sem os poderes de administrador
+Registrar "sem administrador, pelo alias" (MedirSemAdministrador $alias @("quem"))
+Registrar "sem administrador, pelo caminho do python.exe" (MedirSemAdministrador $pythonDoPacote @("quem"))
+$env:PROMETEU_MEDIDA = "Comum"
+Medir $fora @("preparar") | Out-Null
+CompararAppData ", sem administrador" (MedirSemAdministrador $alias @("gravar")) (Medir $fora @("ler"))
+Remove-Item Env:PROMETEU_MEDIDA
 
 # A função do botão "Conectar com IA", com e sem o arquivo do Claude Desktop
 Set-Content (Join-Path $vault "nota.md") "# Alfa`n`nTermo magnolia.`n"
@@ -124,6 +152,8 @@ Registrar "o Claude Desktop vê (com arquivo)" "$((Get-Content -Raw $config) -ma
 Rodar $alias @("-P", "-m", "prometeu", "index", "--vault", $vault)
 Registrar "MCP pelo caminho do python.exe do pacote" (Medir $fora @("mcp", $vault, $pythonDoPacote, "-P"))
 Registrar "MCP pelo alias, caminho completo" (Medir $fora @("mcp", $vault, $alias, "-P"))
+Registrar "MCP sem administrador, pelo caminho do python.exe" (MedirSemAdministrador $fora @("mcp", $vault, $pythonDoPacote, "-P"))
+Registrar "MCP sem administrador, pelo alias" (MedirSemAdministrador $fora @("mcp", $vault, $alias, "-P"))
 Registrar "MCP pelo alias, só o nome" (Medir $fora @("mcp", $vault, "prometeu-python.exe", "-P"))
 # O Claude Desktop é em Node e abre o servidor com o cross-spawn, como o SDK de TypeScript do MCP.
 $js = Join-Path $saida "cliente.cjs"
@@ -170,6 +200,7 @@ do {
 Registrar "título da janela" "$(if ($janela) { $janela.MainWindowTitle } else { 'nenhum processo' })"
 if ($janela) {
     Start-Sleep -Seconds 12
+    Registrar "executável da janela" $janela.Path
     Registrar "servidor da janela" (@(Get-NetTCPConnection -OwningProcess $janela.Id -State Listen -ErrorAction SilentlyContinue |
         ForEach-Object { "$($_.LocalAddress)" } | Sort-Object -Unique) -join ", ")
     Add-Type -AssemblyName System.Drawing, System.Windows.Forms

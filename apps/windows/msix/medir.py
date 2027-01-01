@@ -19,18 +19,20 @@ ANTES, DEPOIS = "antes", "depois"
 def casos() -> dict[str, Path]:
     """Um arquivo por jeito de gravar. ``preparar`` cria os que já existiam antes do pacote."""
     roaming, local = Path(os.environ["APPDATA"]), Path(os.environ["LOCALAPPDATA"])
-    pasta = roaming / "PrometeuMedida"
-    outro = local / "Packages" / "Outro.Programa_medida" / "LocalCache" / "Roaming"
+    rodada = os.environ.get("PROMETEU_MEDIDA", "")
+    pasta = roaming / f"PrometeuMedida{rodada}"
+    outro = local / "Packages" / f"Outro.Programa_medida{rodada}" / "LocalCache" / "Roaming"
     return {
-        "novo, em pasta nova do AppData": roaming / "PrometeuMedidaNova" / "a.txt",
+        "novo, em pasta nova do AppData": roaming / f"PrometeuMedidaNova{rodada}" / "a.txt",
+        "novo, em pasta nova dentro de uma que existia": pasta / "nova" / "b.txt",
         "novo, em pasta que existia no AppData": pasta / "novo.txt",
         "existente, aberto com w": pasta / "existente-w.txt",
         "existente, aberto com r+": pasta / "existente-r.txt",
         "existente, temporário ao lado e os.replace": pasta / "existente-replace.txt",
         "existente, temporário fora do AppData e os.replace": pasta / "existente-replace-fora.txt",
         "novo, temporário fora do AppData e os.replace": pasta / "novo-replace-fora.txt",
-        "novo, na pasta temporária": Path(tempfile.gettempdir()) / "prometeu-medida.txt",
-        "novo, na pasta do usuário": Path.home() / "prometeu-medida.txt",
+        "novo, na pasta temporária": Path(tempfile.gettempdir()) / f"prometeu-medida{rodada}.txt",
+        "novo, na pasta do usuário": Path.home() / f"prometeu-medida{rodada}.txt",
         "novo, nos dados de outro pacote": outro / "novo.txt",
         "existente, nos dados de outro pacote, com w": outro / "existente-w.txt",
     }
@@ -86,7 +88,7 @@ def gravar_um(caminho: str) -> dict[str, Any]:
 
 
 def quem() -> dict[str, Any]:
-    """Executável, identidade de pacote deste processo e se ele já está num Job Object."""
+    """Executável, pacote a que este processo pertence, e se ele é administrador ou está num Job."""
     import ctypes
 
     nucleo, shell = ctypes.windll.kernel32, ctypes.windll.shell32  # type: ignore[attr-defined]
@@ -101,6 +103,7 @@ def quem() -> dict[str, Any]:
     return {
         "executavel": sys.executable,
         "pacote": nome.value if codigo == 0 else None,
+        "administrador": bool(shell.IsUserAnAdmin()),
         "em_job": bool(em_job.value),
         "aumid": f"0x{aumid & 0xFFFFFFFF:08X}",
     }
