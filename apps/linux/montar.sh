@@ -3,7 +3,7 @@
 # com Docker, curl e Node 22. Saída: build/linux/prometeu_<versão>_amd64.deb
 #
 # Na máquina:
-#   1. compila a interface web, sem mexer em src/, e junta as licenças das bibliotecas dela;
+#   1. compila a interface web, com as licenças das bibliotecas dela, sem mexer em src/;
 #   2. baixa o Python 3.13 do python-build-standalone e confere o SHA-256.
 # Num contêiner do Ubuntu 22.04, o sistema mais antigo que o pacote aceita: o que é compilado
 # nele abre também nos mais novos.
@@ -31,7 +31,6 @@ na_maquina() {
   cd "$raiz/web/frontend"
   npm ci --no-audit --no-fund
   npm run build -- --outDir "$saida/interface" --emptyOutDir
-  licencas_da_interface > "$saida/licencas-da-interface.txt"
 
   # 2. Python, com o hash conferido
   curl --fail --location --silent --show-error --output "$saida/python.tar.gz" "$PYTHON_URL"
@@ -42,21 +41,6 @@ na_maquina() {
     --env SOURCE_DATE_EPOCH="$(git -C "$raiz" log -1 --format=%ct)" \
     "$IMAGEM" /fonte/apps/linux/montar.sh --no-conteiner
   echo "Pacote: $(ls "$saida"/prometeu_*_amd64.deb)"
-}
-
-licencas_da_interface() {
-  local pasta licenca
-  echo "Licenças das bibliotecas que vão na interface web do Prometeu."
-  npm ls --omit=dev --all --parseable | tail -n +2 | sort -u | while read -r pasta; do
-    licenca="$(find "$pasta" -maxdepth 1 -iname 'licen[cs]e*' | head -n 1)"
-    if [ -z "$licenca" ]; then
-      echo "Biblioteca sem arquivo de licença: $pasta" >&2
-      exit 1
-    fi
-    printf '\n%s\n%s\n%s\n\n' "$(printf '=%.0s' {1..80})" "${pasta##*/node_modules/}" \
-      "$(printf '=%.0s' {1..80})"
-    cat "$licenca"
-  done
 }
 
 no_conteiner() {
@@ -125,7 +109,8 @@ no_conteiner() {
   appstreamcli validate --no-net "$pacote/usr/share/metainfo/$ID.metainfo.xml"
   install -D -m 644 "$linux/debian/copyright" "$pacote/usr/share/doc/prometeu/copyright"
   # Em /opt: instalações mínimas do Ubuntu descartam o resto de /usr/share/doc.
-  cp "$linux/licencas-do-python.txt" /saida/licencas-da-interface.txt /fonte/NOTICE "$app/licencas"
+  cp "$linux/licencas-do-python.txt" /fonte/NOTICE "$app/licencas"
+  cp /saida/interface/licencas.txt "$app/licencas/licencas-da-interface.txt"
   chmod -R u=rwX,go=rX "$pacote"
   mkdir "$pacote/DEBIAN"
   (cd "$pacote" && find opt usr -type f -print0 | sort -z | xargs -0 md5sum) > /tmp/md5sums
@@ -149,6 +134,8 @@ cortar() {
   cd lib/python3.13
   rm -rf config-3.13-* ensurepip idlelib pydoc_data tkinter turtle.py turtledemo \
     site-packages/pip site-packages/pip-*.dist-info
+  # Só para Windows e Android: o WebView2 da Microsoft e o pywebview-android.jar.
+  rm -rf site-packages/webview/lib
   rm -f lib-dynload/{_tkinter,_dbm,_xxtestfuzz,xxsubtype}.*
   cd /
 }

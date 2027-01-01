@@ -38,3 +38,11 @@ web/frontend/public/fontes/ traz, sem alteração, os arquivos woff2 (latim) dos
 @fontsource/poppins 6.0.0 (pesos 400 e 600) e @fontsource/archivo-black 6.0.1, distribuídos sob a
 SIL Open Font License 1.1. O texto da licença e os direitos autorais de cada fonte estão em
 OFL-poppins.txt e OFL-archivo-black.txt, na mesma pasta, e vão junto com a interface compilada.
+
+Bibliotecas dos aplicativos
+
+Os avisos das bibliotecas JavaScript da interface são reunidos a cada montagem em licencas.txt, na
+pasta da interface compilada (web/frontend/licencas.ts). O instalador do Windows leva também, na pasta
+licencas, os do WebView2 da Microsoft e do proxy-tools (apps/windows/licencas-de-terceiros.txt). As
+demais bibliotecas Python trazem os delas na própria pasta. No pacote do Linux, a lista de tudo está
+em /usr/share/doc/prometeu/copyright.

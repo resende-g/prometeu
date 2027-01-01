@@ -73,6 +73,13 @@ Copy-Item (Join-Path $PSScriptRoot "prometeu.cmd") (Join-Path $app "prometeu.cmd
 Copy-Item (Join-Path $raiz "LICENSE") (Join-Path $app "LICENSE.txt")
 Copy-Item (Join-Path $raiz "NOTICE") (Join-Path $app "NOTICE.txt")
 
+# Avisos de licença. O Python traz o dele em python\LICENSE.txt, e cada biblioteca Python, em
+# <biblioteca>.dist-info; licencas-de-terceiros.txt tem os que faltam nelas.
+$licencas = Join-Path $app "licencas"
+New-Item -ItemType Directory -Force $licencas | Out-Null
+Copy-Item (Join-Path $python "Lib\site-packages\prometeu\web\static\licencas.txt") (Join-Path $licencas "interface.txt")
+Copy-Item (Join-Path $PSScriptRoot "licencas-de-terceiros.txt") $licencas
+
 # 6. instalador, com o busto nas telas dele
 $assistente = Join-Path $saida "assistente"
 Rodar $py @((Join-Path $raiz "docs\brand\gerar_icones.py"), "--assistente", $assistente)
