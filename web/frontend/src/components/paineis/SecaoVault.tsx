@@ -46,7 +46,7 @@ export function SecaoVault({
       ) : (
         <p className="painel__dica">
           No navegador, o vault é escolhido ao abrir: <code>prometeu graph serve --vault &lt;pasta&gt;</code>. No
-          aplicativo do Windows, o botão de mudar fica aqui.
+          aplicativo, o botão de mudar fica aqui.
         </p>
       )}
     </section>

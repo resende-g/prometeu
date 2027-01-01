@@ -11,6 +11,8 @@ interface Versoes {
   url: string;
   /** Só no aplicativo instalado no Windows, e se a release traz o instalador. */
   pode_instalar?: boolean;
+  /** Só no pacote do Linux: o arquivo da release e o comando com que a pessoa o instala. */
+  pacote?: { arquivo: string; comando: string } | null;
 }
 
 type Andamento =
@@ -31,7 +33,7 @@ function texto(a: Andamento): string {
   return "Preparando o download…";
 }
 
-/** Atualizações: procurar versão nova e, no aplicativo do Windows, instalar com um clique. */
+/** Atualizações: procurar versão nova; no Windows, instalar com um clique; no Linux, dizer como. */
 export function SecaoAtualizacoes() {
   const [procura, setProcura] = useState<Acao>({ tipo: "ocioso" });
   const [nova, setNova] = useState<Versoes | null>(null);
@@ -116,6 +118,20 @@ export function SecaoAtualizacoes() {
         <p role="alert" className="aviso-erro">
           {andamento.mensagem}
         </p>
+      )}
+      {nova?.pacote && (
+        <>
+          <p className="painel__dica">
+            Baixe o <code>{nova.pacote.arquivo}</code> na página da versão, feche o Prometeu e abra o arquivo. Se preferir o
+            terminal, rode este comando na pasta do download:
+          </p>
+          <p className="painel__caminho">
+            <code>{nova.pacote.comando}</code>
+          </p>
+          <p className="painel__dica">
+            O Prometeu não instala nada sozinho. Seu vault e suas configurações não mudam.
+          </p>
+        </>
       )}
       {nova && (!nova.pode_instalar || andamento.estado === "falhou") && (
         <a href={nova.url} target="_blank" rel="noopener noreferrer">

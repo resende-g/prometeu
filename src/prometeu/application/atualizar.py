@@ -1,5 +1,7 @@
 """Atualizar agora: baixa o instalador da release oficial, confere e o abre (só Windows).
 
+No pacote ``.deb`` do Linux nada disso roda: a interface mostra o comando e quem instala é a pessoa.
+
 Existe só no aplicativo instalado e só roda no clique em "Atualizar agora". O navegador não
 escolhe nada: a versão vem da consulta de ``atualizacoes.procurar`` e os endereços são montados
 aqui, sempre no repositório do Prometeu. O arquivo só é aberto se o SHA-256 bater com o
@@ -32,7 +34,13 @@ from prometeu.application.atualizacoes import (
     procurar,
 )
 
-__all__ = ["Atualizador", "abrir_instalador", "baixar_instalador", "pasta_da_instalacao"]
+__all__ = [
+    "Atualizador",
+    "abrir_instalador",
+    "baixar_instalador",
+    "pasta_da_instalacao",
+    "veio_do_deb",
+]
 
 _MAX_INSTALADOR: Final = 400 * 1024 * 1024
 _MAX_SOMAS: Final = 64 * 1024
@@ -46,6 +54,7 @@ _LINHA_SOMA: Final = re.compile(r"([0-9a-fA-F]{64}) [ *](\S+)")
 # O GitHub redireciona o download para o armazenamento dele.
 _DOMINIO: Final = "github.com"
 _DOMINIO_ARQUIVOS: Final = ".githubusercontent.com"
+_PYTHON_DO_DEB: Final = Path("/opt/prometeu/python/bin")  # apps/linux/montar.sh
 
 
 class Resposta(Protocol):
@@ -180,6 +189,11 @@ def pasta_da_instalacao(executavel: Path | None = None) -> Path | None:
     if pasta.name.lower() != "python" or not (raiz / "unins000.exe").is_file():
         return None
     return raiz
+
+
+def veio_do_deb() -> bool:
+    """Se este Prometeu roda com o Python do pacote do Linux."""
+    return Path(sys.executable).parent == _PYTHON_DO_DEB
 
 
 def pasta_de_downloads() -> Path:

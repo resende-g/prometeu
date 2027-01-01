@@ -7,9 +7,13 @@ comum. Usa uma configuração e dois vaults sintéticos numa pasta temporária: 
 
 1. primeira abertura: o seletor de pasta aparece e a escolha abre o Universo;
 2. o Universo desenha, e o Grafo detalhado tem um contexto WebGL vivo;
-3. "Mudar de vault" pergunta outra pasta e reabre nela;
-4. com um PDF grande em leitura, fechar a janela encerra o servidor, a observação e os processos
+3. "Procurar atualizações" mostra a versão nova e o link abre no navegador do sistema; com o Python
+   do pacote, mostra também o comando de instalação, que dá para selecionar;
+4. "Mudar de vault" pergunta outra pasta e reabre nela;
+5. com um PDF grande em leitura, fechar a janela encerra o servidor, a observação e os processos
    filhos, e nenhuma nota aparece depois.
+
+A consulta ao GitHub e o ``xdg-open`` são de mentira: o roteiro não usa a internet.
 
 O produto não tem gancho de teste. O roteiro guarda a janela que o ``prometeu.app`` cria, lê a
 página por ``run_js`` (o ``evaluate_js`` usa ``eval``, que a CSP não libera) e responde ao seletor
@@ -67,11 +71,22 @@ _VIDRO = """(() => {
 })()"""
 
 
-def clicar(rotulo: str) -> str:
-    """Clica no botão com esse nome (``aria-label`` ou texto); devolve ``"true"`` se achou."""
+_COMANDO = """(() => {
+  const c = document.querySelector('.painel__caminho code');
+  if (!c) return JSON.stringify(null);
+  const e = getComputedStyle(c);
+  return JSON.stringify({ texto: c.textContent, selecao: e.userSelect || e.webkitUserSelect });
+})()"""
+
+NOVA = "99.0.0"
+PAGINA_DA_NOVA = f"https://github.com/resende-g/prometeu/releases/tag/v{NOVA}"
+
+
+def clicar(rotulo: str, tipo: str = "button") -> str:
+    """Clica no botão (ou no link, com ``tipo="a"``) com esse nome; ``"true"`` se achou."""
     alvo = json.dumps(rotulo)
     return f"""(() => {{
-      const b = [...document.querySelectorAll('button')].find(
+      const b = [...document.querySelectorAll('{tipo}')].find(
         (x) => x.getAttribute('aria-label') === {alvo} || x.textContent.trim() === {alvo});
       if (b) b.click();
       return JSON.stringify(Boolean(b));
@@ -90,8 +105,9 @@ def marcar(rotulo: str) -> str:
 
 
 class Roteiro:
-    def __init__(self, vaults: list[Path], capturas: Path | None) -> None:
+    def __init__(self, vaults: list[Path], capturas: Path | None, abertos: Path) -> None:
         self.vaults = vaults
+        self.abertos = abertos  # o que foi pedido ao navegador do sistema
         self.capturas = capturas
         self.janela: Any = None
         self.endereco = ("", 0)
@@ -114,8 +130,8 @@ class Roteiro:
         texto = self.janela.run_js(script)
         return json.loads(texto) if isinstance(texto, str) and texto else None
 
-    def clicar(self, rotulo: str) -> bool:
-        return self.esperar(lambda: self.ler(clicar(rotulo)) is True, 15)
+    def clicar(self, rotulo: str, tipo: str = "button") -> bool:
+        return self.esperar(lambda: self.ler(clicar(rotulo, tipo)) is True, 15)
 
     def capturar(self, nome: str) -> None:
         if self.capturas is None or not os.environ.get("DISPLAY"):
@@ -185,12 +201,32 @@ class Roteiro:
         self.conferir(self.clicar("Configurações"), "abre as Configurações")
         time.sleep(1)
         self.capturar("configuracoes")
+        self._procurar_atualizacoes()
         self.conferir(self.clicar("Mudar de vault"), "pede para mudar de vault")
         self.conferir(self.responder_seletor(outro), "o seletor aparece de novo")
         self.conferir(self.interface_aberta(outro), "reabre no outro vault")
         self.conferir(not atende(antigo), "o servidor do vault anterior parou")
         self.capturar("outro-vault")
         self._ler_documento(outro)
+
+    def _procurar_atualizacoes(self) -> None:
+        from prometeu.application.atualizacoes import nome_do_deb
+        from prometeu.application.atualizar import veio_do_deb
+
+        pagina = self.janela.get_current_url()
+        self.conferir(self.clicar("Procurar atualizações"), "procura atualizações")
+        self.conferir(self.clicar("Baixar a versão nova", "a"), "mostra o link da versão nova")
+        certo = self.esperar(self.abertos.exists, 15)
+        pedidos = self.abertos.read_text("utf-8").split() if certo else []
+        self.conferir(pedidos == [PAGINA_DA_NOVA], "o link abre no navegador do sistema", pedidos)
+        self.conferir(self.janela.get_current_url() == pagina, "a janela continua no Prometeu")
+        comando = self.ler(_COMANDO)
+        self.capturar("atualizacoes")
+        if veio_do_deb():
+            esperado = {"texto": f"sudo apt install ./{nome_do_deb(NOVA)}", "selecao": "text"}
+            self.conferir(comando == esperado, "mostra o comando do pacote", comando)
+        else:
+            self.conferir(comando is None, "fora do pacote, não mostra o comando dele", comando)
 
     def _ler_documento(self, vault: Path) -> None:
         """Deixa um PDF grande em leitura, para a janela fechar no meio dela."""
@@ -238,6 +274,18 @@ def criar_vault(pasta: Path, quantas: int) -> Path:
     return pasta
 
 
+def navegador_de_mentira(pasta: Path) -> Path:
+    """Põe na frente do ``PATH`` um ``xdg-open`` que só anota o endereço; devolve a anotação."""
+    anotacao = pasta / "abertos.txt"
+    programa = pasta / "bin" / "xdg-open"
+    programa.parent.mkdir()
+    programa.write_text(f"#!/bin/sh\nprintf '%s\\n' \"$1\" >> '{anotacao}'\n", "utf-8")
+    programa.chmod(0o755)
+    os.environ["PATH"] = f"{programa.parent}{os.pathsep}{os.environ['PATH']}"
+    os.environ.pop("BROWSER", None)
+    return anotacao
+
+
 def criar_pdf(destino: Path) -> None:
     sys.path.insert(0, str(RAIZ))
     from tests.support.pdf import TextLine, write_pdf
@@ -255,12 +303,17 @@ def main(argv: list[str] | None = None) -> int:
         temp = Path(nome).resolve()
         os.environ["XDG_CONFIG_HOME"] = str(temp / "config")
         vaults = [criar_vault(temp / "primeiro", 24), criar_vault(temp / "segundo", 6)]
-        roteiro = Roteiro(vaults, args.capturas)
+        roteiro = Roteiro(vaults, args.capturas, navegador_de_mentira(temp))
 
         import webview
 
+        import prometeu
         from prometeu import app
+        from prometeu.application import atualizacoes
 
+        atualizacoes.procurar = lambda: atualizacoes.Resultado(
+            prometeu.__version__, NOVA, True, PAGINA_DA_NOVA, None, instalador=True, deb=True
+        )
         criar = webview.create_window
 
         def guardar(*posicionais: Any, **nomeados: Any) -> Any:

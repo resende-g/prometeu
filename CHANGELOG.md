@@ -8,6 +8,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - **Acetes**: página nova que conecta, num clique, ao Acetes aberto no mesmo computador, lista as coletas e cria uma nota para cada registro em `prometeu/notas/Acetes/<bot>/`. O recebimento mostra o andamento, pode ser parado e continua de onde parou. Receber de novo não repete nem reescreve notas. Se o Acetes estiver em outro computador, a página aceita o arquivo `.jsonl` exportado por ele.
 - Linux: `apps/linux/montar.sh` monta um pacote `.deb` para Ubuntu 22.04, Ubuntu 24.04 e Debian 12 (amd64), com atalho no menu e o comando `prometeu`. Remover o pacote não apaga as notas nem a configuração. Ainda não há pacote publicado.
 - Workflow `release`: a partir da próxima versão, publica o `.deb` do Linux ao lado do instalador do Windows, com as duas somas no mesmo `SHA256SUMS.txt`. Se um dos dois pacotes falhar, nada é publicado.
+- Linux: no pacote `.deb`, **Procurar atualizações** mostra a versão nova, o link dela e o comando para instalar. O Prometeu não baixa nem instala nada sozinho.
 
 ### Corrigido
 - Conectar com IA, no Hermes: **Reconectar** dizia que conectou, mas deixava o comando antigo. Agora troca o comando e mantém o resto do arquivo. Se o arquivo estiver num formato que não dá para trocar com segurança, avisa e não altera nada.
