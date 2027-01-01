@@ -24,6 +24,7 @@ __all__ = [
     "URL_VERSOES",
     "AtualizacaoIndisponivel",
     "Resultado",
+    "nome_do_deb",
     "nome_do_instalador",
     "procurar",
 ]
@@ -52,10 +53,17 @@ class Resultado:
     publicada_em: str | None
     instalador: bool = False
     """A release traz o instalador do Windows e o SHA-256 dele."""
+    deb: bool = False
+    """A release traz o pacote do Linux e o SHA-256 dele."""
 
 
 def nome_do_instalador(versao: str) -> str:
     return f"Prometeu-Setup-{versao}.exe"
+
+
+def nome_do_deb(versao: str) -> str:
+    """O mesmo nome que ``apps/linux/montar.sh`` dá ao pacote."""
+    return f"prometeu_{versao}_amd64.deb"
 
 
 def _numeros(texto: str) -> tuple[int, int, int] | None:
@@ -119,4 +127,5 @@ def procurar(*, atual: str = prometeu.__version__, buscar: Buscar = _buscar_padr
         else PAGINA_VERSOES,
         publicada_em=publicada if isinstance(publicada, str) else None,
         instalador={nome_do_instalador(ultima), SOMAS} <= nomes,
+        deb={nome_do_deb(ultima), SOMAS} <= nomes,
     )

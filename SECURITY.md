@@ -122,7 +122,9 @@ clique** na interface web local (que já exige token e confere `Host` e `Origin`
 - **Procurar atualizações** (`POST /api/atualizacoes`, `application/atualizacoes.py`): uma
   requisição HTTPS à API pública do GitHub (`api.github.com/repos/resende-g/prometeu/releases`),
   com `User-Agent` genérico, prazo de 8 s e teto de 1 MiB. Não envia nada do vault nem do
-  computador; o link devolvido só é usado se for de `https://github.com/`.
+  computador; o link devolvido só é usado se for de `https://github.com/`. No pacote `.deb` do
+  Linux, a interface mostra também o nome do arquivo e o comando para instalá-lo. O Prometeu não o
+  baixa, não o instala e não pede senha: quem faz isso é a pessoa.
 - **Atualizar agora** (`POST /api/atualizacoes/instalar`, `application/atualizar.py`): só existe no
   aplicativo instalado pelo instalador do Windows; em qualquer outro modo a rota responde 409.
   O pedido não leva versão nem endereço: a versão vem de uma consulta nova à lista de releases e

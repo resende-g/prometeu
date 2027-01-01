@@ -9,7 +9,8 @@
 # 2. roda o comando, lê um PDF sintético e responde como servidor MCP;
 # 3. abre a janela de verdade (testar_janela.py) com o Python do pacote, em X11 e em Wayland;
 # 4. abre pelo atalho do menu e confere o nome e o ícone que a janela informa ao sistema;
-# 5. remove (com remove e com purge) e confere que as notas e a configuração não mudaram.
+# 5. instala uma versão mais nova por cima, com o comando que a interface mostra;
+# 6. remove (com remove e com purge) e confere que as notas e a configuração não mudaram.
 set -euo pipefail
 
 if [ ! -f /.dockerenv ]; then
@@ -30,6 +31,10 @@ etapa() { printf '\n== %s\n' "$*"; }
 falhar() {
   echo "FALHOU: $*" >&2
   exit 1
+}
+igual_a_antes() {
+  retrato > /tmp/depois
+  cmp /tmp/antes /tmp/depois || falhar "as notas ou a configuração mudaram"
 }
 retrato() { (cd "$casa" && find "Minhas notas" .config -type f -print0 | sort -z | xargs -0 sha256sum); }
 
@@ -139,14 +144,24 @@ xprop -id "${janela:?a janela não apareceu com o nome do atalho}" WM_CLASS
 xprop -id "$janela" _NET_WM_ICON | grep -q "Icon (" && echo "tem o ícone do Prometeu"
 SH
 
+etapa "atualizar por cima, com o comando que a interface mostra"
+pkill -u pessoa || true
+retrato > /tmp/antes
+mkdir /tmp/download
+dpkg-deb --raw-extract "$deb" /tmp/nova
+sed -i 's/^Version: .*/Version: 99.0.0/' /tmp/nova/DEBIAN/control
+dpkg-deb --root-owner-group -Znone --build /tmp/nova /tmp/download/prometeu_99.0.0_amd64.deb > /dev/null
+(cd /tmp/download && instalar ./prometeu_99.0.0_amd64.deb)
+[ "$(dpkg-query -W -f '${Version}' prometeu)" = 99.0.0 ] || falhar "a versão nova não entrou"
+dpkg --verify prometeu
+como_pessoa prometeu --help > /dev/null
+igual_a_antes
+
 etapa "remover sem apagar nada da pessoa"
 conferir_remocao() {
   [ ! -e /opt/prometeu ] && [ ! -e /usr/bin/prometeu ] || falhar "sobrou arquivo do pacote"
-  retrato > /tmp/depois
-  cmp /tmp/antes /tmp/depois || falhar "as notas ou a configuração mudaram"
+  igual_a_antes
 }
-pkill -u pessoa || true
-retrato > /tmp/antes
 apt-get remove -y -qq prometeu > /dev/null
 conferir_remocao
 instalar "$deb"

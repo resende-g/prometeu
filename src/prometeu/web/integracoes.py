@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from prometeu.application import atualizacoes, conectar_ia
-from prometeu.application.atualizar import Atualizador, Liberar
+from prometeu.application.atualizar import Atualizador, Liberar, veio_do_deb
 from prometeu.application.integracao import detectar, instalar_skills, skills_empacotadas
 from prometeu.web.middleware import ErroWeb
 from prometeu.web.upload import IngestaoManager
@@ -54,7 +54,11 @@ def procurar_atualizacoes(atualizador: Atualizador | None = None) -> dict[str, A
     except atualizacoes.AtualizacaoIndisponivel as erro:
         raise ErroWeb(503, "UPDATE_CHECK_UNAVAILABLE", str(erro)) from None
     pode = atualizador is not None and achado.ha_nova and achado.instalador
-    return {**asdict(achado), "pode_instalar": pode}
+    pacote = None
+    if achado.ha_nova and achado.deb and achado.ultima is not None and veio_do_deb():
+        arquivo = atualizacoes.nome_do_deb(achado.ultima)
+        pacote = {"arquivo": arquivo, "comando": f"sudo apt install ./{arquivo}"}
+    return {**asdict(achado), "pode_instalar": pode, "pacote": pacote}
 
 
 def atualizar(

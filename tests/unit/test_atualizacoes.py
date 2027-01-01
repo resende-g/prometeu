@@ -2,6 +2,7 @@
 
 import json
 import urllib.error
+from pathlib import Path
 
 import pytest
 
@@ -85,3 +86,22 @@ def test_diz_se_a_release_traz_o_instalador_e_o_sha256(anexos: list[str], tem: b
     release = {"tag_name": "v0.4.0", "assets": [{"name": n} for n in anexos]}
     assert at.procurar(atual="0.3.3", buscar=_resposta(release)).instalador is tem
     assert at.procurar(atual="0.3.3", buscar=_resposta({"tag_name": "v0.4.0"})).instalador is False
+
+
+@pytest.mark.parametrize(
+    "anexos, tem",
+    [
+        (["prometeu_0.4.0_amd64.deb", "SHA256SUMS.txt"], True),
+        (["prometeu_0.4.0_amd64.deb"], False),
+        (["prometeu_0.3.9_amd64.deb", "SHA256SUMS.txt"], False),
+        (["Prometeu-Setup-0.4.0.exe", "SHA256SUMS.txt"], False),
+    ],
+)
+def test_diz_se_a_release_traz_o_pacote_do_linux_e_o_sha256(anexos: list[str], tem: bool) -> None:
+    release = {"tag_name": "v0.4.0", "assets": [{"name": n} for n in anexos]}
+    assert at.procurar(atual="0.3.7", buscar=_resposta(release)).deb is tem
+
+
+def test_o_nome_do_deb_e_o_que_o_montar_gera() -> None:
+    montar = Path(__file__).resolve().parents[2] / "apps" / "linux" / "montar.sh"
+    assert at.nome_do_deb("${versao}") in montar.read_text("utf-8")
