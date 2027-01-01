@@ -4,12 +4,14 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ## [Não lançado]
 
+## [0.4.0] — 2027-01-01 — Aplicativo para Linux, Acetes, Markdown e menu novo
+
 ### Adicionado
+- **Aplicativo para Linux**: pacote `.deb` para Ubuntu 22.04, Ubuntu 24.04 e Debian 12 (64 bits, Intel ou AMD), com a janela própria, o atalho no menu e o comando `prometeu`. Traz o próprio Python. Instala com `sudo apt install ./prometeu_0.4.0_amd64.deb`; removê-lo não apaga as notas nem a configuração. Foi testado em contêineres dos três sistemas, ainda não num computador de verdade. [Como instalar](https://github.com/resende-g/prometeu/blob/main/apps/linux/README.md).
 - **Acetes**: página nova que conecta, num clique, ao Acetes aberto no mesmo computador, lista as coletas e cria uma nota para cada registro em `prometeu/notas/Acetes/<bot>/`. O recebimento mostra o andamento, pode ser parado e continua de onde parou. Receber de novo não repete nem reescreve notas. Se o Acetes estiver em outro computador, a página aceita o arquivo `.jsonl` exportado por ele.
 - **Enviar documentos** e a pasta de entrada aceitam Markdown (`.md` e `.markdown`, em UTF-8, até 4 MiB). O arquivo não é convertido: vira nota em `prometeu/notas/` com o mesmo conteúdo. Enviar de novo o mesmo arquivo não repete a nota; outro conteúdo com o mesmo nome ganha um número.
-- Linux: `apps/linux/montar.sh` monta um pacote `.deb` para Ubuntu 22.04, Ubuntu 24.04 e Debian 12 (amd64), com atalho no menu e o comando `prometeu`. Remover o pacote não apaga as notas nem a configuração. Ainda não há pacote publicado.
-- Workflow `release`: a partir da próxima versão, publica o `.deb` do Linux ao lado do instalador do Windows, com as duas somas no mesmo `SHA256SUMS.txt`. Se um dos dois pacotes falhar, nada é publicado.
-- Linux: no pacote `.deb`, **Procurar atualizações** mostra a versão nova, o link dela e o comando para instalar. O Prometeu não baixa nem instala nada sozinho.
+- A release traz o `.deb` do Linux ao lado do instalador do Windows, com as duas somas no mesmo `SHA256SUMS.txt`. Se um dos dois pacotes falhar, nada é publicado.
+- No Linux, **Procurar atualizações** mostra a versão nova, o link dela e o comando para instalar. O Prometeu não baixa nem instala nada sozinho.
 
 ### Corrigido
 - Aplicativo do Windows: a janela e a barra de tarefas mostravam o ícone do Python. Agora mostram o do Prometeu desde a abertura.
@@ -24,7 +26,7 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 - **Interface**: menu lateral com o nome de cada seção (barra embaixo no celular) no lugar da barra de ícones. Enviar documentos, Conectar com IA e Configurações viraram páginas. No Universo, as vistas, os ajustes, o filtro e **Criar nota** ficam no alto, com nome. O busto saiu do canto e foi para o menu.
 - Os textos da interface usam a fonte Poppins, e o nome no menu, a Archivo Black. As duas vão junto com o aplicativo; nada é baixado.
 - Universo: a lista do que a busca achou some quando você escolhe uma nota, em vez de ficar sobre o painel dela.
-- Linux: a janela do aplicativo usa sempre o GTK com o WebKitGTK 4.1 e, se ele faltar, diz quais pacotes instalar ([decisão](docs/design/linux-janela.md)).
+- Linux: a janela do aplicativo usa sempre o GTK com o WebKitGTK 4.1 e, se ele faltar, diz quais pacotes instalar ([decisão](https://github.com/resende-g/prometeu/blob/main/docs/design/linux-janela.md)).
 
 ## [0.3.6] — 2026-12-24 — Árvore no grafo detalhado e mais avisos de PDF
 

@@ -92,10 +92,17 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 - [x] Grafo detalhado em forma de rede ou de árvore
 - [x] PDF: aviso de tabelas e de idioma; limite de páginas conferido antes da leitura
 
-## Depois da 0.3.6
+## Versão 0.4.0
 
+- [x] Aplicativo para Linux em `.deb`: Ubuntu 22.04, Ubuntu 24.04 e Debian 12 ([plano](docs/plans/2026-12-24-linux-e-loja.md))
 - [x] Menu lateral com nomes, páginas próprias e botões com texto, no lugar da dock de ícones
 - [x] Conectar ao Acetes e transformar as coletas dele em notas
+- [x] Markdown em Enviar documentos e na pasta de entrada
+
+## Depois da 0.4.0
+
+- [ ] Conferir o aplicativo do Linux num computador de verdade: GNOME ou KDE, placa de vídeo e um cliente de IA
+- [ ] Versão para a Microsoft Store (etapa 2 do [plano](docs/plans/2026-12-24-linux-e-loja.md))
 - [ ] (proposta) Receber do Acetes sozinho, quando uma coleta termina
 - [ ] Aplicativo para iPhone: feito e testado no simulador; falta conferir no aparelho e publicar
 - [ ] Aplicativo para Android
