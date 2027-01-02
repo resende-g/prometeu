@@ -259,6 +259,7 @@ class TestValidacao:
     def test_compilador_fts_cita_cada_termo(self) -> None:
         assert _compilar_fts5("lei  13.709/2018") == '"lei" "13.709/2018"'
         assert _compilar_fts5('NEAR("a" b)') == '"NEAR(""a""" "b)"'
+        assert _compilar_fts5("lei compl*", prefixo=True) == '"lei" "compl*"*'
         with pytest.raises(InputError) as caught:
             _compilar_fts5(5)  # type: ignore[arg-type]
         assert caught.value.code == "QUERY_INVALID"

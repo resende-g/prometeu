@@ -91,6 +91,23 @@ def test_api_buscar(tmp_path: Path) -> None:
     assert tipos.status == 200
 
 
+def test_api_buscar_prefixo(tmp_path: Path) -> None:
+    def itens(servidor: object, query: str) -> list[dict[str, object]]:
+        resposta = requisitar(servidor, "GET", f"/api/buscar?{query}")  # type: ignore[arg-type]
+        assert resposta.status == 200
+        return resposta.json()["itens"]  # type: ignore[no-any-return]
+
+    with servidor_web(tmp_path, preparar=_semear_pequeno) as servidor:
+        assert itens(servidor, "q=term") == []
+        assert itens(servidor, "q=term&prefixo=0") == []
+        assert itens(servidor, "q=term&prefixo=1")
+        # Operador e pontuação continuam texto, e nada quebra.
+        for q in ("-", "%22", "*", "term*", "NEAR("):
+            itens(servidor, f"q={q}&prefixo=1")
+        ruim = requisitar(servidor, "GET", "/api/buscar?q=term&prefixo=sim")
+    assert (ruim.status, ruim.json()["codigo"]) == (400, "QUERY_INVALID")
+
+
 def test_api_estatisticas_config(tmp_path: Path) -> None:
     with servidor_web(tmp_path, indexar=True) as servidor:
         estatisticas = requisitar(servidor, "GET", "/api/estatisticas")

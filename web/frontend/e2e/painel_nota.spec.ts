@@ -122,6 +122,20 @@ test("em tela estreita, o que a busca acha desce por cima dos controles, e o men
   await page.getByRole("menuitem", { name: /Canvas/ }).click({ trial: true });
 });
 
+test("o aviso da busca flutua: não empurra os controles nem fica sobre o painel da nota", async ({ page }) => {
+  await abrirPainel(page);
+  await page.getByRole("button", { name: "Fechar" }).click();
+  await page.setViewportSize({ width: 900, height: 700 });
+  const criar = page.getByRole("button", { name: "Criar nota" });
+  const antes = await criar.boundingBox();
+  await page.route("**/api/buscar?**", (rota) => rota.fulfill({ status: 503, json: { codigo: "X", mensagem: "Parado." } }));
+  await page.getByRole("searchbox").fill("9.999");
+  await expect(page.getByText("A busca no texto falhou. Parado.")).toBeVisible();
+  expect(await criar.boundingBox()).toEqual(antes);
+  await page.getByRole("searchbox").press("Enter");
+  await expect(page.getByText("A busca no texto falhou. Parado.")).toHaveCount(0);
+});
+
 test("em nenhuma largura o menu encosta no painel da nota", async ({ page }) => {
   await page.setViewportSize({ width: 1360, height: 768 });
   await abrirPainel(page);

@@ -29,6 +29,8 @@ import { useAjustes, type Vista } from "../universo/estado";
 import { Pinca } from "../universo/pinca";
 import { avancarMolas, type Deslocamento } from "../universo/mola";
 import { gerarCerebro, geometriaNeural, posicoesNeurais } from "../universo/neural";
+import { type BuscarNoTexto, useBuscaNoTexto } from "../hooks/useBuscaNoTexto";
+import { AchadasDaBusca } from "./AchadasDaBusca";
 import { BotaoCriar, type TipoNovo } from "./BotaoCriar";
 import { ControlesDoCeu } from "./ControlesDoCeu";
 import { ControlesZoom } from "./ControlesZoom";
@@ -42,6 +44,8 @@ const LIMIAR_ARRASTO_PX = 4;
 const POEIRA_DO_CEREBRO = gerarCerebro();
 /** Quanto da distância até o alvo do zoom se percorre por segundo (amortecimento exponencial). */
 const PRESSA_DO_ZOOM = 12;
+/** Quantas notas achadas pelo texto cabem na lista. */
+const MAXIMO_NO_TEXTO = 12;
 const PASTA_DAS_NOTAS = "prometeu/notas";
 const NOME_DA_VISTA: Record<Vista, string> = { universo: "Céu", neural: "Cérebro", arvore: "Árvore" };
 
@@ -67,6 +71,8 @@ interface Props {
   /** O índice é observado (`--watch`): o céu está ao vivo. */
   aoVivo: boolean;
   lerNota?: (id: string) => Promise<NotaLida>;
+  /** Busca no texto das notas; sem ela, a busca olha só os títulos. */
+  buscarNoTexto?: BuscarNoTexto;
   obterContexto?: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null;
   /** O botão Criar nota; sem ele, a tela é só de leitura. */
   aoCriar?: (tipo: TipoNovo) => void;
@@ -85,6 +91,7 @@ export function Universo({
   mapa,
   aoVivo,
   lerNota,
+  buscarNoTexto,
   obterContexto = contextoPadrao,
   aoCriar,
   aoEditar,
@@ -115,6 +122,15 @@ export function Universo({
   const camera = useRef<Camera>(CAMERA_INICIAL);
   const quantosRotulos = rotulosPara(alvoCamera.zoom);
   const achadas = useMemo(() => buscarEstrelas(cena, busca), [cena, busca]);
+  const noTexto = useBuscaNoTexto(busca, buscarNoTexto);
+  const achadasNoTexto = useMemo(() => {
+    if (noTexto.tipo !== "pronta") return [];
+    const peloTitulo = new Set(achadas.map((e) => e.id));
+    return noTexto.achadas
+      .filter((a) => !peloTitulo.has(a.id) && (cena.porId.has(a.id) || lerNota !== undefined))
+      .slice(0, MAXIMO_NO_TEXTO)
+      .map((a) => ({ ...a, titulo: cena.porId.get(a.id)?.titulo ?? a.titulo }));
+  }, [noTexto, achadas, cena, lerNota]);
   const neurais = useMemo(() => posicoesNeurais(cena), [cena]);
   const ocultas = useMemo(() => {
     const tipos = new Set(ajustes.tiposOcultos);
@@ -138,7 +154,7 @@ export function Universo({
   // Arrasto: a nota segurada segue o mouse; ao soltar, volta ao lugar com mola.
   const molas = useRef(new Map<string, Deslocamento>());
   const segurada = useRef<{ id: string; inicioX: number; inicioY: number; base: Projecao; moveu: boolean } | null>(null);
-  const destaque = useMemo(() => new Set(achadas.map((e) => e.id)), [achadas]);
+  const destaque = useMemo(() => new Set([...achadas, ...achadasNoTexto].map((e) => e.id)), [achadas, achadasNoTexto]);
   const passeando = useRef<{ x: number; y: number; moveu: boolean } | null>(null);
   const pinca = useRef(new Pinca());
   const coberto = lendo !== null || cobertoPorFora;
@@ -347,10 +363,13 @@ export function Universo({
 
   const escolher = (id: string) => {
     setProcurando(false);
-    selecionar(id);
+    // Vault grande: a nota pode não estar entre as desenhadas. Ela abre direto no leitor.
+    if (cena.porId.has(id)) selecionar(id);
+    else setLendo(id);
   };
   const aoTeclarBusca = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Enter" && achadas[0] !== undefined) escolher(achadas[0].id);
+    const primeira = achadas[0] ?? achadasNoTexto[0];
+    if (e.key === "Enter" && primeira !== undefined) escolher(primeira.id);
   };
 
   return (
@@ -482,23 +501,14 @@ export function Universo({
             />
             <kbd aria-hidden="true">/</kbd>
           </label>
-          {procurando && achadas.length > 0 && (
-            <ul id="universo-achadas" className="universo__achadas chapa" aria-label="Notas encontradas">
-              {achadas.map((e) => (
-                <li key={e.id}>
-                  <button type="button" onClick={() => escolher(e.id)}>
-                    <span>{e.titulo}</span>
-                    <small>{ROTULO_TIPO[e.tipo]}</small>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {busca.trim() !== "" && achadas.length === 0 && (
-            <p role="status" className="universo__nada">
-              Nenhuma nota com esse nome. Tente outra palavra.
-            </p>
-          )}
+          <AchadasDaBusca
+            busca={busca}
+            aberta={procurando}
+            porTitulo={achadas}
+            noTexto={noTexto}
+            achadasNoTexto={achadasNoTexto}
+            aoEscolher={escolher}
+          />
         </div>
         <ControlesDoCeu />
         {aoCriar !== undefined && <BotaoCriar aoCriar={aoCriar} />}

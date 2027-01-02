@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { ErroApi } from "../api/cliente";
 import { GRAFO_EXEMPLO } from "../grafo/exemplo";
 import { mudarAjustes, reiniciarAjustes } from "../universo/estado";
 import type { NotaLida } from "./LeitorNota";
@@ -88,6 +89,51 @@ describe("Universo", () => {
     render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} />);
     await usuario.type(screen.getByRole("searchbox"), "zzz");
     expect(screen.getByText(/Nenhuma nota com esse nome/)).toBeInTheDocument();
+  });
+
+  it("acha pelo texto: mostra a nota com o trecho, sem repetir a achada pelo título", async () => {
+    const usuario = userEvent.setup();
+    const peloTitulo = GRAFO_EXEMPLO.nos.find((n) => n.titulo === "Processo Civil")!;
+    const buscarNoTexto = vi.fn().mockResolvedValue([
+      { id: peloTitulo.id, titulo: "arquivo", trecho: "processo" },
+      { id: "n2", titulo: "arquivo", trecho: "…o Procésso e o processamento de dados" },
+    ]);
+    const dados = { ...GRAFO_EXEMPLO, nos: GRAFO_EXEMPLO.nos.map((n) => (n.id === "n2" ? { ...n, titulo: "Código" } : n)) };
+    render(<Universo dados={dados} aoVivo={false} buscarNoTexto={buscarNoTexto} />);
+    await usuario.type(screen.getByRole("searchbox"), "processo");
+    const lista = await screen.findByRole("list", { name: "No texto das notas" });
+    expect(buscarNoTexto).toHaveBeenCalledExactlyOnceWith("processo"); // uma ida só, ao parar de digitar
+    const botoes = within(lista).getAllByRole("button");
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0]).toHaveTextContent("Código…o Procésso e o processamento de dados");
+    expect([...lista.querySelectorAll("mark")].map((m) => m.textContent)).toEqual(["Procésso"]);
+    await usuario.click(botoes[0]!);
+    const painel = screen.getByRole("complementary", { name: "Estrela selecionada" });
+    expect(within(painel).getByRole("heading", { level: 2, name: "Código" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "No texto das notas" })).toBeNull();
+  });
+
+  it("nota achada no texto que não está no céu abre no leitor, também com Enter", async () => {
+    const usuario = userEvent.setup();
+    const lerNota = vi.fn().mockResolvedValue(nota("Distante", "corpo"));
+    const buscarNoTexto = vi.fn().mockResolvedValue([{ id: "doc-longe", titulo: "Distante", trecho: "zzz" }]);
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} lerNota={lerNota} buscarNoTexto={buscarNoTexto} />);
+    await usuario.type(screen.getByRole("searchbox"), "zzz");
+    await screen.findByRole("list", { name: "No texto das notas" });
+    await usuario.keyboard("{Enter}");
+    expect(await screen.findByRole("dialog", { name: "Distante" })).toBeInTheDocument();
+    expect(lerNota).toHaveBeenCalledWith("doc-longe");
+  });
+
+  it("nada no título nem no texto, e falha da busca no texto, são ditos", async () => {
+    const usuario = userEvent.setup();
+    const buscarNoTexto = vi.fn().mockResolvedValueOnce([]).mockRejectedValueOnce(new ErroApi(400, "X", "Texto longo."));
+    render(<Universo dados={GRAFO_EXEMPLO} aoVivo={false} buscarNoTexto={buscarNoTexto} />);
+    await usuario.type(screen.getByRole("searchbox"), "zzz");
+    expect(screen.getByText("Procurando no texto das notas…")).toBeInTheDocument();
+    expect(await screen.findByText(/Nada no título nem no texto/)).toBeInTheDocument();
+    await usuario.type(screen.getByRole("searchbox"), "z");
+    expect(await screen.findByText("A busca no texto falhou. Texto longo.")).toBeInTheDocument();
   });
 
   it("Ler nota abre o leitor em tela cheia; Esc volta ao painel lateral", async () => {
