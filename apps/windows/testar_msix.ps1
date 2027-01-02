@@ -9,6 +9,11 @@
 # 4. roda os testes dos limites do worker dentro do pacote;
 # 5. abre o aplicativo pelo menu Iniciar, com a configuração de quem já usava o instalador;
 # 6. instala uma versão mais nova e repete o MCP; 7. remove o pacote e confere o que ficou.
+#
+# Com -ClaudeDesktop, baixa também o Claude Desktop oficial e confere se o Prometeu grava onde ele
+# lê. No CI, só quando o workflow é disparado à mão: são mais de 300 MB. Vale repetir quando sair
+# uma versão nova dele, porque a pasta já mudou mais de uma vez.
+param([switch]$ClaudeDesktop)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 if (-not $env:CI) { throw "Este teste muda o computador; rode só no CI." }
@@ -133,6 +138,9 @@ Registrar "processo de fora" (Medir $fora @("quem"))
 Medir $fora @("preparar") | Out-Null
 CompararAppData "" (Medir $alias @("gravar")) (Medir $fora @("ler"))
 $privada = Join-Path $env:LOCALAPPDATA "Packages\$familia\LocalCache"
+$desvio = Medir $alias @("desvio")
+Registrar "de dentro do pacote, a área privada" $desvio
+Conferir ($desvio.familia -eq $familia -and $desvio.ve_a_area_privada) "o Prometeu reconhece o pacote e percebe um desvio"
 Registrar "AppData: o que foi para a área privada" (@(Get-ChildItem -Recurse -File $privada -ErrorAction SilentlyContinue |
     ForEach-Object { $_.FullName.Substring($privada.Length) }) -join "; ")
 $roaming = Join-Path $env:APPDATA "PrometeuMedida"
@@ -158,12 +166,22 @@ New-Item -ItemType Directory -Force $claude | Out-Null
 Registrar "Conectar com IA, sem arquivo" (Medir $alias @("conectar", $vault))
 Conferir (Test-Path $config) "Conectar com IA cria um arquivo que o Claude Desktop enxerga"
 [IO.File]::WriteAllText($config, '{"mcpServers": {"outro": {"command": "x"}}}')
-Registrar "Conectar com IA, com arquivo" (Medir $alias @("conectar", $vault))
+Registrar "Conectar com IA, com arquivo" (Medir $alias @("conectar-pela-janela", $vault))
 $servidores = (Get-Content -Raw $config | ConvertFrom-Json).mcpServers.PSObject.Properties.Name
 Conferir ("prometeu" -in $servidores -and "outro" -in $servidores) "Conectar com IA acrescenta o Prometeu e mantém o resto"
+# O Claude Desktop em MSIX, aberto pela primeira vez, só tem a pasta da área privada dele.
+$claudeMsix = Join-Path $env:LOCALAPPDATA "Packages\Claude_pzs8sxrjxfjjc"
+$configMsix = Join-Path $claudeMsix "LocalCache\Roaming\Claude\claude_desktop_config.json"
+Rename-Item $claude "Claude-guardado"
+New-Item -ItemType Directory -Force (Split-Path $configMsix) | Out-Null
+Registrar "Conectar com IA, Claude Desktop em MSIX" (Medir $alias @("conectar-pela-janela", $vault))
+Conferir (Test-Path $configMsix) "Conectar com IA grava onde o Claude Desktop em MSIX lê"
+Remove-Item -Recurse -Force $claudeMsix
+Rename-Item (Join-Path $env:APPDATA "Claude-guardado") "Claude"
 
 # 3. MCP aberto de fora
 Rodar $alias @("-P", "-m", "prometeu", "index", "--vault", $vault)
+ConferirMcp "MCP registrado pelo Conectar com IA" (Medir $fora @("mcp-registrado", $config))
 Registrar "MCP pelo caminho do python.exe do pacote" (Medir $fora @("mcp", $vault, $pythonDoPacote, "-P"))
 ConferirMcp "MCP pelo alias, caminho completo" (Medir $fora @("mcp", $vault, $alias, "-P"))
 Registrar "MCP sem administrador, pelo caminho do python.exe" (MedirSemAdministrador $fora @("mcp", $vault, $pythonDoPacote, "-P"))
@@ -187,6 +205,36 @@ foreach ($comando in $alias, "prometeu-python.exe") {
     $disse = "$(& node $js $modulo $comando $vault)"
     Registrar $quem $disse
     Conferir ($disse -eq "respondeu: prometeu") $quem
+}
+
+# 3b. Claude Desktop de verdade: o Prometeu grava na pasta que ele usa? Sem uma conta ele para na
+# tela de entrada, então não dá para ver se abre o servidor.
+if ($ClaudeDesktop) {
+    $instalador = Join-Path $saida "claude.msix"
+    Invoke-WebRequest "https://claude.ai/api/desktop/win32/x64/msix/latest/redirect" -OutFile $instalador
+    $guardado = Join-Path $env:APPDATA "Claude-guardado"
+    Rename-Item $claude $guardado
+    $lugares = @("$env:LOCALAPPDATA\Claude-Data", $claudeMsix, $claude)
+    foreach ($caso in "instalação nova", "quem já tinha a versão sem pacote") {
+        if ($caso -ne "instalação nova") { Copy-Item -Recurse $guardado $claude }
+        Add-AppxPackage -Path $instalador
+        $instalado = Get-AppxPackage -Name Claude
+        Start-Process "shell:AppsFolder\$($instalado.PackageFamilyName)!Claude"
+        $prazo = (Get-Date).AddSeconds(90)
+        do {
+            Start-Sleep -Seconds 3
+            $perfil = Get-ChildItem -Recurse -File -Force -ErrorAction SilentlyContinue $lugares -Filter "Local State" | Select-Object -First 1
+        } until (($perfil -and (Test-Path (Join-Path $perfil.DirectoryName "claude_desktop_config.json"))) -or (Get-Date) -gt $prazo)
+        Get-Process | Where-Object { $_.Path -like "$($instalado.InstallLocation)*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+        Conferir ($null -ne $perfil) "o Claude Desktop $($instalado.Version) abriu"
+        $feito = Medir $alias @("conectar-pela-janela", $vault)
+        Registrar "Claude Desktop $($instalado.Version), $caso" $feito
+        Conferir ($feito.arquivo -eq (Join-Path $perfil.DirectoryName "claude_desktop_config.json")) "Conectar com IA usa a pasta do Claude Desktop, $caso"
+        Start-Sleep -Seconds 3
+        $instalado | Remove-AppxPackage
+        foreach ($pasta in $lugares) { if (Test-Path $pasta) { Remove-Item -Recurse -Force $pasta } }
+    }
+    Rename-Item $guardado $claude
 }
 
 # 4. worker
@@ -246,6 +294,7 @@ Registrar "o servidor MCP antigo fechou" "$($servidor.HasExited)"
 Conferir ((Instalado).Version -eq "1.0.1.0") "a versão nova está instalada"
 Registrar "pasta depois de atualizar" (Instalado).InstallLocation
 Registrar "MCP pelo caminho antigo, depois de atualizar" (Medir $fora @("mcp", $vault, $pythonDoPacote, "-P"))
+ConferirMcp "o mesmo registro, depois de atualizar" (Medir $fora @("mcp-registrado", $config))
 ConferirMcp "MCP pelo alias, depois de atualizar" (Medir $fora @("mcp", $vault, $alias, "-P"))
 Registrar "processo aberto pelo alias, depois de atualizar" (Medir $alias @("quem"))
 

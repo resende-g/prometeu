@@ -18,6 +18,7 @@ copiado para ``<arquivo>.prometeu-<data>.bak``; a escrita é atômica (temporár
 ``os.replace``); arquivo que é link simbólico, inválido ou grande demais é recusado sem tocar
 em nada; só a entrada ``prometeu`` é criada ou atualizada, o resto do arquivo fica como estava.
 O servidor MCP registrado é o deste Python: ``<python> -P -m prometeu mcp serve --vault <vault>``.
+No pacote da Microsoft Store, ``<python>`` é o alias, que continua valendo depois de atualizar.
 """
 
 import json
@@ -34,7 +35,13 @@ from importlib.util import find_spec
 from pathlib import Path
 from typing import Any, Final
 
-from prometeu.application.integracao import Sistema, detectar
+from prometeu.application.integracao import (
+    CONFIG_DO_CLAUDE,
+    Sistema,
+    detectar,
+    pasta_appdata,
+)
+from prometeu.application.loja import area_privada, caminho_do_alias, familia_do_pacote
 from prometeu.application.processo import SEM_JANELA
 
 __all__ = [
@@ -80,13 +87,23 @@ def _executar_padrao(argumentos: Sequence[str]) -> "subprocess.CompletedProcess[
     )
 
 
-def comando_mcp(vault: Path, python: str | None = None) -> list[str]:
+def comando_mcp(
+    vault: Path, python: str | None = None, *, ambiente: Mapping[str, str] | None = None
+) -> list[str]:
     """O comando que o cliente roda: este Python (``python.exe`` no lugar do ``pythonw.exe``).
 
     O ``-P`` deixa fora do ``sys.path`` a pasta atual, que é a do projeto aberto no cliente.
     """
     exe = Path(python or sys.executable)
-    if exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").is_file():
+    if python is None and (familia := familia_do_pacote()):
+        env = os.environ if ambiente is None else ambiente
+        exe = caminho_do_alias(familia, pasta_appdata(Path.home(), env, "Local"))
+        if not os.path.lexists(exe):
+            raise ConexaoRecusada(
+                "O comando do Prometeu está desligado neste Windows. Nas Configurações do Windows,"
+                f" procure por “aliases de execução”, ligue {exe.name} e tente de novo."
+            )
+    elif exe.name.lower() == "pythonw.exe" and (exe.parent / "python.exe").is_file():
         exe = exe.parent / "python.exe"
     return [str(exe), "-P", "-m", "prometeu", "mcp", "serve", "--vault", str(vault)]
 
@@ -127,6 +144,28 @@ def _gravar(arquivo: Path, texto: str, *, agora: Callable[[], datetime]) -> Path
     finally:
         temporario.unlink(missing_ok=True)
     return backup
+
+
+def _desviado(arquivos: Sequence[Path | None], casa: Path, ambiente: Mapping[str, str]) -> bool:
+    """Se o Windows guardou ``arquivos`` na área privada do pacote da loja, onde só ele os vê.
+
+    As cópias desviadas são apagadas: com elas, o próprio Prometeu leria que está conectado.
+    """
+    familia = familia_do_pacote()
+    if familia is None:
+        return False
+    privada = area_privada(familia, pasta_appdata(casa, ambiente, "Local"))
+    desviado = False
+    for nome in ("Roaming", "Local"):
+        base = pasta_appdata(casa, ambiente, nome)
+        for arquivo in arquivos:
+            if arquivo is None or not arquivo.is_relative_to(base):
+                continue
+            copia = privada / nome / arquivo.relative_to(base)
+            if copia.is_file():
+                copia.unlink()
+                desviado = True
+    return desviado
 
 
 def _entrada_json(comando: Sequence[str]) -> dict[str, Any]:
@@ -360,12 +399,13 @@ class _Ambiente:
     which: Callable[[str], str | None]
     executar: Executar
     agora: Callable[[], datetime]
+    variaveis: Mapping[str, str]
 
 
 def _arquivo_desktop(sistema: Sistema) -> Path | None:
     if not sistema.evidencia:
         return None
-    return Path(sistema.evidencia) / "claude_desktop_config.json"
+    return Path(sistema.evidencia) / CONFIG_DO_CLAUDE
 
 
 def _cli(amb: _Ambiente, programa: str) -> str | None:
@@ -416,7 +456,8 @@ def _ambiente(
             vault=vault, home=casa, plataforma=plataforma, ambiente=ambiente, which=which
         )
     }
-    return _Ambiente(sistemas, casa, which, executar, agora)
+    variaveis = os.environ if ambiente is None else ambiente
+    return _Ambiente(sistemas, casa, which, executar, agora, variaveis)
 
 
 def estados(
@@ -471,7 +512,7 @@ def conectar(
             "O suporte MCP não está instalado neste Prometeu; instale o extra `prometeu[mcp]`."
         )
     amb = _ambiente(vault, home, which, executar, agora, plataforma, ambiente)
-    comando = comando_mcp(vault, python)
+    comando = comando_mcp(vault, python, ambiente=amb.variaveis)
     s = amb.sistemas[cid]
     if cid == "claude-code" and (cli := _cli(amb, "claude")):
         if amb.executar([cli, "mcp", "get", NOME_SERVIDOR]).returncode == 0:
@@ -499,9 +540,17 @@ def conectar(
             arquivo = amb.casa / ".hermes" / "config.yaml"
             texto = _yaml_com_prometeu(_ler_texto(arquivo), comando, arquivo)
         try:
-            _gravar(arquivo, texto, agora=amb.agora)
+            backup = _gravar(arquivo, texto, agora=amb.agora)
+            desviado = _desviado((arquivo, backup), amb.casa, amb.variaveis)
         except OSError as erro:
             raise ConexaoRecusada(f"Não foi possível gravar {arquivo}: {erro.strerror}.") from None
+        if desviado:
+            raise ConexaoRecusada(
+                f"O Windows guardou a configuração onde o {s.nome} não enxerga, e ela foi desfeita."
+                f" Ponha à mão em {arquivo}, na entrada `prometeu` dos servidores MCP:"
+                f" command: {json.dumps(comando[0], ensure_ascii=False)} e"
+                f" args: {json.dumps(comando[1:], ensure_ascii=False)}"
+            )
     estado = _estado(amb, cid)
     if not estado.conectado:
         raise ConexaoRecusada(f"{s.nome} não mostra o Prometeu depois da conexão; confira à mão.")
