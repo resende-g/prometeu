@@ -102,7 +102,7 @@ Design em [`docs/design/universo.md`](docs/design/universo.md).
 ## Depois da 0.4.0
 
 - [ ] Conferir o aplicativo do Linux num computador de verdade: GNOME ou KDE, placa de vídeo e um cliente de IA
-- [ ] Versão para a Microsoft Store (etapa 2 do [plano](docs/plans/2026-12-24-linux-e-loja.md))
+- [ ] Versão para a Microsoft Store (etapa 2 do [plano](docs/plans/2026-12-24-linux-e-loja.md); [medida como viável](docs/design/msix.md))
 - [ ] (proposta) Receber do Acetes sozinho, quando uma coleta termina
 - [ ] Aplicativo para iPhone: feito e testado no simulador; falta conferir no aparelho e publicar
 - [ ] Aplicativo para Android

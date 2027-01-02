@@ -114,6 +114,7 @@ O Markdown é a fonte da verdade; o índice do grafo (`.prometeu/indice.sqlite`)
 - [docs/design/ui-ux.md](docs/design/ui-ux.md): design aprovado da interface web.
 - [docs/design/universo.md](docs/design/universo.md): design do Universo, do mapa e da integração (gate J).
 - [docs/design/linux-janela.md](docs/design/linux-janela.md): motor da janela no Linux e o que foi conferido.
+- [docs/design/msix.md](docs/design/msix.md): o que muda dentro do pacote da Microsoft Store, medido no CI.
 - [apps/windows/README.md](apps/windows/README.md): aplicativo do Windows: instalar, atualizar e montar.
 - [apps/linux/README.md](apps/linux/README.md): aplicativo do Linux: instalar, atualizar, remover e montar.
 - [apps/ios/README.md](apps/ios/README.md): aplicativo do iPhone: instalar, limites e montar.
