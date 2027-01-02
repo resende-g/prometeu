@@ -9,6 +9,11 @@
 # 4. roda os testes dos limites do worker dentro do pacote;
 # 5. abre o aplicativo pelo menu Iniciar, com a configuração de quem já usava o instalador;
 # 6. instala uma versão mais nova e repete o MCP; 7. remove o pacote e confere o que ficou.
+#
+# Com -ClaudeDesktop, baixa também o Claude Desktop oficial e confere se ele abre o MCP registrado.
+# No CI, só quando o workflow é disparado à mão: são mais de 300 MB, e a pasta dele muda de versão
+# para versão.
+param([switch]$ClaudeDesktop)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 if (-not $env:CI) { throw "Este teste muda o computador; rode só no CI." }
@@ -133,6 +138,9 @@ Registrar "processo de fora" (Medir $fora @("quem"))
 Medir $fora @("preparar") | Out-Null
 CompararAppData "" (Medir $alias @("gravar")) (Medir $fora @("ler"))
 $privada = Join-Path $env:LOCALAPPDATA "Packages\$familia\LocalCache"
+$desvio = Medir $alias @("desvio")
+Registrar "de dentro do pacote, a área privada" $desvio
+Conferir ($desvio.familia -eq $familia -and $desvio.ve_a_area_privada) "o Prometeu reconhece o pacote e percebe um desvio"
 Registrar "AppData: o que foi para a área privada" (@(Get-ChildItem -Recurse -File $privada -ErrorAction SilentlyContinue |
     ForEach-Object { $_.FullName.Substring($privada.Length) }) -join "; ")
 $roaming = Join-Path $env:APPDATA "PrometeuMedida"
@@ -158,12 +166,22 @@ New-Item -ItemType Directory -Force $claude | Out-Null
 Registrar "Conectar com IA, sem arquivo" (Medir $alias @("conectar", $vault))
 Conferir (Test-Path $config) "Conectar com IA cria um arquivo que o Claude Desktop enxerga"
 [IO.File]::WriteAllText($config, '{"mcpServers": {"outro": {"command": "x"}}}')
-Registrar "Conectar com IA, com arquivo" (Medir $alias @("conectar", $vault))
+Registrar "Conectar com IA, com arquivo" (Medir $alias @("conectar-pela-janela", $vault))
 $servidores = (Get-Content -Raw $config | ConvertFrom-Json).mcpServers.PSObject.Properties.Name
 Conferir ("prometeu" -in $servidores -and "outro" -in $servidores) "Conectar com IA acrescenta o Prometeu e mantém o resto"
+# O Claude Desktop em MSIX, aberto pela primeira vez, só tem a pasta da área privada dele.
+$claudeMsix = Join-Path $env:LOCALAPPDATA "Packages\Claude_pzs8sxrjxfjjc"
+$configMsix = Join-Path $claudeMsix "LocalCache\Roaming\Claude\claude_desktop_config.json"
+Rename-Item $claude "Claude-guardado"
+New-Item -ItemType Directory -Force (Split-Path $configMsix) | Out-Null
+Registrar "Conectar com IA, Claude Desktop em MSIX" (Medir $alias @("conectar-pela-janela", $vault))
+Conferir (Test-Path $configMsix) "Conectar com IA grava onde o Claude Desktop em MSIX lê"
+Remove-Item -Recurse -Force $claudeMsix
+Rename-Item (Join-Path $env:APPDATA "Claude-guardado") "Claude"
 
 # 3. MCP aberto de fora
 Rodar $alias @("-P", "-m", "prometeu", "index", "--vault", $vault)
+ConferirMcp "MCP registrado pelo Conectar com IA" (Medir $fora @("mcp-registrado", $config))
 Registrar "MCP pelo caminho do python.exe do pacote" (Medir $fora @("mcp", $vault, $pythonDoPacote, "-P"))
 ConferirMcp "MCP pelo alias, caminho completo" (Medir $fora @("mcp", $vault, $alias, "-P"))
 Registrar "MCP sem administrador, pelo caminho do python.exe" (MedirSemAdministrador $fora @("mcp", $vault, $pythonDoPacote, "-P"))
@@ -187,6 +205,63 @@ foreach ($comando in $alias, "prometeu-python.exe") {
     $disse = "$(& node $js $modulo $comando $vault)"
     Registrar $quem $disse
     Conferir ($disse -eq "respondeu: prometeu") $quem
+}
+
+# 3b. Claude Desktop de verdade: onde ele guarda os dados e se abre o servidor registrado
+function AbrirClaude([string]$foto) {
+    Start-Process "shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude"
+    $prazo = (Get-Date).AddSeconds(60)
+    do { Start-Sleep -Seconds 3; $servidor = ServidoresMcp } until ($servidor -or (Get-Date) -gt $prazo)
+    FotografarTela $foto
+    $servidor
+}
+function ServidoresMcp {
+    Get-CimInstance Win32_Process -Filter "Name = 'prometeu-python.exe' OR Name = 'python.exe'" |
+        Where-Object { $_.CommandLine -like "*mcp*serve*" } | ForEach-Object { $_.CommandLine }
+}
+function FotografarTela([string]$nome) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $imagem = [Drawing.Bitmap]::new($tela.Width, $tela.Height)
+    [Drawing.Graphics]::FromImage($imagem).CopyFromScreen(0, 0, 0, 0, $imagem.Size)
+    $imagem.Save((Join-Path $saida $nome))
+}
+function FecharClaude {
+    $pasta = (Get-AppxPackage -Name Claude).InstallLocation
+    Get-Process | Where-Object { $_.Path -like "$pasta*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 3
+}
+function PastasDoClaude {
+    $lugares = @("$env:LOCALAPPDATA\Claude-Data", "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc", "$env:APPDATA\Claude")
+    (Get-ChildItem -Recurse -File -Force -ErrorAction SilentlyContinue $lugares |
+        Where-Object { $_.Name -in "Local State", "claude_desktop_config.json" } |
+        ForEach-Object { $_.FullName.Replace($env:USERPROFILE, "~") }) -join "; "
+}
+if ($ClaudeDesktop) {
+    $instalador = Join-Path $saida "claude.msix"
+    Invoke-WebRequest "https://claude.ai/api/desktop/win32/x64/msix/latest/redirect" -OutFile $instalador
+    Rename-Item $claude "Claude-guardado"
+    foreach ($caso in "instalação nova", "com a pasta da versão sem pacote") {
+        if ($caso -ne "instalação nova") { Copy-Item -Recurse (Join-Path $env:APPDATA "Claude-guardado") $claude }
+        $feito = Tentar { Add-AppxPackage -Path $instalador }
+        Registrar "Claude Desktop, ${caso}: instalar" "$feito; $((Get-AppxPackage -Name Claude).Version)"
+        if ($feito -ne "certo") { break }
+        $sufixo = if ($caso -eq "instalação nova") { "novo" } else { "antigo" }
+        AbrirClaude "claude-$sufixo-1.png" | Out-Null
+        FecharClaude
+        Registrar "Claude Desktop, ${caso}: pastas" (PastasDoClaude)
+        Registrar "Claude Desktop, ${caso}: Conectar com IA" (Medir $alias @("conectar-pela-janela", $vault))
+        Registrar "Claude Desktop, ${caso}: servidor aberto por ele" "$(AbrirClaude "claude-$sufixo-2.png")"
+        Registrar "Claude Desktop, ${caso}: pastas depois" (PastasDoClaude)
+        Get-ChildItem -Recurse -File -ErrorAction SilentlyContinue "$env:LOCALAPPDATA\Claude*", "$env:LOCALAPPDATA\Packages\Claude_*", "$env:APPDATA\Claude" -Filter "mcp*.log" |
+            ForEach-Object { Write-Host "== $($_.FullName)"; Get-Content $_.FullName -Tail 15 | Out-Host }
+        FecharClaude
+        Get-AppxPackage -Name Claude | Remove-AppxPackage
+        foreach ($pasta in "$env:LOCALAPPDATA\Claude-Data", $claude) {
+            if (Test-Path $pasta) { Remove-Item -Recurse -Force $pasta }
+        }
+    }
+    Rename-Item (Join-Path $env:APPDATA "Claude-guardado") "Claude"
 }
 
 # 4. worker
@@ -246,6 +321,7 @@ Registrar "o servidor MCP antigo fechou" "$($servidor.HasExited)"
 Conferir ((Instalado).Version -eq "1.0.1.0") "a versão nova está instalada"
 Registrar "pasta depois de atualizar" (Instalado).InstallLocation
 Registrar "MCP pelo caminho antigo, depois de atualizar" (Medir $fora @("mcp", $vault, $pythonDoPacote, "-P"))
+ConferirMcp "o mesmo registro, depois de atualizar" (Medir $fora @("mcp-registrado", $config))
 ConferirMcp "MCP pelo alias, depois de atualizar" (Medir $fora @("mcp", $vault, $alias, "-P"))
 Registrar "processo aberto pelo alias, depois de atualizar" (Medir $alias @("quem"))
 

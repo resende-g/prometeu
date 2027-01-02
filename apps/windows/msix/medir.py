@@ -130,14 +130,47 @@ def conectar(vault: str) -> dict[str, Any]:
     return {"conectado": estado.conectado, "arquivo": estado.detalhe}
 
 
+def conectar_pela_janela(vault: str) -> dict[str, Any]:
+    """O mesmo, com o ``pythonw.exe`` do pacote, que é quem atende o botão da interface."""
+    janela = Path(sys.base_prefix) / "pythonw.exe"
+    feito = subprocess.run(
+        [str(janela), __file__, "conectar", vault], capture_output=True, text=True, check=False
+    )
+    resposta: dict[str, Any] = (
+        json.loads(feito.stdout) if feito.returncode == 0 else {"erro": feito.stderr[-500:]}
+    )
+    return resposta
+
+
+def desvio() -> dict[str, Any]:
+    """Se o pacote enxerga a própria área privada: é assim que o Prometeu descobre um desvio."""
+    from prometeu.application import loja
+
+    familia = loja.familia_do_pacote()
+    if familia is None:
+        return {"familia": None}
+    privada = loja.area_privada(familia, Path(os.environ["LOCALAPPDATA"])) / "Roaming"
+    arquivo = casos()["novo, em pasta nova do AppData"]
+    copia = privada / arquivo.relative_to(os.environ["APPDATA"])
+    return {"familia": familia, "ve_a_area_privada": copia.is_file()}
+
+
 def mcp(vault: str, comando: str, *argumentos: str) -> dict[str, Any]:
+    return _mcp(comando, [*argumentos, "-m", "prometeu", "mcp", "serve", "--vault", vault])
+
+
+def mcp_registrado(config: str) -> dict[str, Any]:
+    """Abre o servidor com o que o "Conectar com IA" gravou, sem mudar nada."""
+    entrada = json.loads(Path(config).read_text("utf-8"))["mcpServers"]["prometeu"]
+    return {**_mcp(entrada["command"], entrada["args"]), "comando": entrada["command"]}
+
+
+def _mcp(comando: str, argumentos: list[str]) -> dict[str, Any]:
     """Cliente MCP de verdade, que abre o servidor com ``comando`` e procura uma nota."""
     from mcp import ClientSession, StdioServerParameters
     from mcp.client.stdio import stdio_client
 
-    parametros = StdioServerParameters(
-        command=comando, args=[*argumentos, "-m", "prometeu", "mcp", "serve", "--vault", vault]
-    )
+    parametros = StdioServerParameters(command=comando, args=argumentos)
 
     async def conversar() -> dict[str, Any]:
         async with stdio_client(parametros) as (leitura, escrita):
@@ -165,7 +198,10 @@ COMANDOS = {
     "quem": quem,
     "filho": filho,
     "conectar": conectar,
+    "conectar-pela-janela": conectar_pela_janela,
+    "desvio": desvio,
     "mcp": mcp,
+    "mcp-registrado": mcp_registrado,
 }
 
 if __name__ == "__main__":

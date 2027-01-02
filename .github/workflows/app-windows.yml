@@ -77,13 +77,13 @@ jobs:
         run: ./apps/windows/montar.ps1 -SoPasta
       - name: Medir dentro do pacote
         shell: pwsh
-        run: ./apps/windows/testar_msix.ps1
+        run: ./apps/windows/testar_msix.ps1 -ClaudeDesktop:$${{ github.event_name == 'workflow_dispatch' }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
           name: Medidas-MSIX-${{ matrix.sistema }}
           path: |
             build/windows/msix/medidas.md
-            build/windows/msix/janela.png
+            build/windows/msix/*.png
           if-no-files-found: ignore
           retention-days: 30

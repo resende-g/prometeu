@@ -22,9 +22,12 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
+
+from prometeu.application.loja import area_privada
 
 __all__ = [
+    "CONFIG_DO_CLAUDE",
     "MARCADOR",
     "Instalacao",
     "ResultadoInstalacao",
@@ -32,6 +35,7 @@ __all__ = [
     "cofres_do_obsidian",
     "detectar",
     "instalar_skills",
+    "pasta_appdata",
     "pasta_das_skills",
     "skills_empacotadas",
 ]
@@ -39,6 +43,9 @@ __all__ = [
 MARCADOR: Final = ".prometeu-skill"
 _MAX_CONFIG_BYTES: Final = 1024 * 1024
 _PLACEHOLDER_VAULT: Final = "<caminho-do-vault>"
+CONFIG_DO_CLAUDE: Final = "claude_desktop_config.json"
+# Pacotes MSIX do Claude Desktop: o baixado do site e o da Microsoft Store.
+_PACOTES_DO_CLAUDE: Final = ("Claude_pzs8sxrjxfjjc", "AnthropicPBC.Claude_fnn82j28hfe8t")
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,13 +84,39 @@ def skills_empacotadas(raiz: Path | None = None) -> dict[str, Path]:
     return dict(sorted(achadas.items()))
 
 
+def pasta_appdata(
+    casa: Path, ambiente: Mapping[str, str], nome: Literal["Roaming", "Local"]
+) -> Path:
+    valor = ambiente.get("APPDATA" if nome == "Roaming" else "LOCALAPPDATA")
+    return Path(valor) if valor else casa / "AppData" / nome
+
+
+def _claude_no_windows(casa: Path, ambiente: Mapping[str, str]) -> Path:
+    """Pasta de onde o Claude Desktop lê a configuração (conferido no pacote 20.12914).
+
+    As versões novas passam os dados para ``Local/Claude-Data``. Antes disso, o pacote lê o
+    arquivo da área privada dele e, se não houver, o do ``AppData`` comum, que é também o lugar
+    de quem ainda tem a versão sem pacote.
+    """
+    local = pasta_appdata(casa, ambiente, "Local")
+    for familia in _PACOTES_DO_CLAUDE:
+        fora = local / "Claude-Data" / familia
+        if (fora / "Local State").is_file():  # o Claude Desktop já abriu com esta pasta
+            return fora
+    comum = pasta_appdata(casa, ambiente, "Roaming") / "Claude"
+    pastas = [
+        *(area_privada(f, local) / "Roaming" / "Claude" for f in _PACOTES_DO_CLAUDE),
+        comum,
+    ]
+    com_arquivo = (p for p in pastas if (p / CONFIG_DO_CLAUDE).is_file())
+    return next(com_arquivo, None) or next((p for p in pastas if p.is_dir()), comum)
+
+
 def _config_do_obsidian(home: Path, plataforma: str, ambiente: Mapping[str, str]) -> Path:
     if plataforma == "darwin":
         return home / "Library" / "Application Support" / "obsidian" / "obsidian.json"
     if plataforma.startswith("win"):
-        appdata = ambiente.get("APPDATA")
-        base = Path(appdata) if appdata else home / "AppData" / "Roaming"
-        return base / "obsidian" / "obsidian.json"
+        return pasta_appdata(home, ambiente, "Roaming") / "obsidian" / "obsidian.json"
     xdg = ambiente.get("XDG_CONFIG_HOME")
     return (Path(xdg) if xdg else home / ".config") / "obsidian" / "obsidian.json"
 
@@ -161,8 +194,7 @@ def detectar(
     if plataforma == "darwin":
         desktop = casa / "Library" / "Application Support" / "Claude"
     elif plataforma.startswith("win"):
-        appdata = env.get("APPDATA")
-        desktop = (Path(appdata) if appdata else casa / "AppData" / "Roaming") / "Claude"
+        desktop = _claude_no_windows(casa, env)
     else:
         desktop = casa / ".config" / "Claude"
 
@@ -190,7 +222,7 @@ def detectar(
             "Claude Desktop",
             _primeira(((desktop.is_dir(), str(desktop)),)),
             None,
-            f"em {desktop / 'claude_desktop_config.json'}: {_mcp_json(alvo)}",
+            f"em {desktop / CONFIG_DO_CLAUDE}: {_mcp_json(alvo)}",
         ),
         sistema(
             "hermes",
