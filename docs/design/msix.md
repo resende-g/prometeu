@@ -1,6 +1,6 @@
 # Pacote MSIX para a Microsoft Store: é viável?
 
-**Conclusão (2027-01-01):** sim. O Prometeu atual roda num pacote MSIX de confiança total, **sem** a capacidade `unvirtualizedResources`. Uma coisa precisa mudar antes da loja: o MCP registrado nos clientes de IA tem de usar um nome fixo (alias), porque o caminho do `python.exe` muda a cada versão.
+**Conclusão (2027-01-01):** sim. O Prometeu atual roda num pacote MSIX de confiança total, **sem** a capacidade `unvirtualizedResources`. Uma coisa precisou mudar: dentro do pacote, o MCP registrado nos clientes de IA usa um nome fixo (alias), porque o caminho do `python.exe` muda a cada versão.
 
 O instalador do GitHub continua igual. Este documento é só sobre o pacote da loja, que ainda não existe para o público.
 
@@ -33,10 +33,28 @@ O resultado foi o mesmo com e sem administrador.
 
 | Como o cliente abre o servidor | Antes de atualizar o pacote | Depois |
 |---|---|---|
-| Caminho do `python.exe` na pasta do pacote (o que o Prometeu registra hoje) | Responde no Server 2025 e no Windows 11; "Acesso negado" no Server 2022 | **Não existe mais** |
+| Caminho do `python.exe` na pasta do pacote | Responde no Server 2025 e no Windows 11; "Acesso negado" no Server 2022 | **Não existe mais** |
 | Alias `prometeu-python.exe` | Responde nos três, com e sem administrador | Responde nos três |
 
-O alias foi aberto pelo cliente MCP em Python e pelo `cross-spawn` do Node, que é o que o SDK de TypeScript do MCP usa, com o caminho completo e só com o nome. A pasta do pacote tem a versão no nome, então toda atualização quebraria o registro atual.
+O alias foi aberto pelo cliente MCP em Python e pelo `cross-spawn` do Node, que é o que o SDK de TypeScript do MCP usa, com o caminho completo e só com o nome. A pasta do pacote tem a versão no nome, então toda atualização quebraria um registro com esse caminho.
+
+**O que o Prometeu faz.** Dentro do pacote, **Conectar com IA** registra `%LOCALAPPDATA%\Microsoft\WindowsApps\<pacote>\prometeu-python.exe`. É o mesmo alias, na pasta que só este pacote usa. O registro gravado pelo botão respondeu antes e depois de atualizar o pacote, sem ser refeito, nos três sistemas (run [53316537268](https://github.com/resende-g/prometeu/actions/runs/53316537268)). O Windows deixa a pessoa desligar o alias; nesse caso o Prometeu diz onde ligar e não grava nada.
+
+Se o Windows desviar a configuração para a área privada, o que não aconteceu em nenhuma medida, o Prometeu desfaz, avisa e mostra o que pôr à mão.
+
+## Onde o Claude Desktop guarda a configuração
+
+No Windows, o `claude_desktop_config.json` pode estar em três pastas. Isto vale também para quem usa o Prometeu pelo instalador do GitHub. O Prometeu procura nesta ordem:
+
+| Pasta | Quando | Como foi conferido |
+|---|---|---|
+| `%LOCALAPPDATA%\Claude-Data\Claude_pzs8sxrjxfjjc` | Instalação nova da versão atual | Claude Desktop 20.12914 aberto no CI |
+| `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude` | Pacotes MSIX anteriores | Código do pacote e [relatos](https://github.com/anthropics/claude-code/issues/26073); no CI, com a pasta criada pelo teste |
+| `%APPDATA%\Claude` | Quem já tinha a versão sem pacote | Claude Desktop 20.12914 aberto no CI, com a pasta antiga |
+
+A primeira só vale se o Claude Desktop já a usou. Entre as outras duas, vale a que já tem o arquivo, porque o pacote lê a segunda e, se não achar, a terceira. O pacote da loja da Microsoft tem outro nome (`AnthropicPBC.Claude_fnn82j28hfe8t`) e segue a mesma regra.
+
+O Claude Desktop foi instalado e aberto no Windows Server 2022 e no 2025 (run [53316536325](https://github.com/resende-g/prometeu/actions/runs/53316536325)). Nos dois casos, o Prometeu gravou no arquivo que ele tinha criado. Essa pasta já mudou mais de uma vez. Para conferir com uma versão nova, rode o workflow `app-windows` à mão.
 
 ## Worker, janela e atualização
 
@@ -49,7 +67,6 @@ O alias foi aberto pelo cliente MCP em Python e pelo `cross-spawn` do Node, que 
 
 | Etapa | Mudança |
 |---|---|
-| PRO-18, MCP | Dentro do pacote, registrar o alias com o caminho completo. Se o arquivo gravado for parar na área privada, recusar com uma explicação, em vez de dizer que conectou. Conferir também a pasta do Claude Desktop que vem em MSIX, que segundo [relatos](https://github.com/anthropics/claude-code/issues/26073) é `AppData\Local\Packages\Claude_…\LocalCache\Roaming\Claude` |
 | PRO-19, atualização | Esconder "Atualizar agora" e dizer que a loja atualiza. A partir do Windows 11 24H2, o manifesto pode [adiar a atualização](https://devblogs.microsoft.com/insidemsix/msix-servicing-while-in-use/) enquanto o aplicativo estiver em uso (`uap17:UpdateWhileInUse`) |
 | PRO-20, montagem | A loja não aceita [versão que comece com zero](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements). Proposta: somar 1 ao primeiro número, só no pacote (0.4.0 vira 1.4.0.0). Não definir o identificador da barra de tarefas dentro do pacote, que já tem o dele. Gerar os ícones nos tamanhos da loja a partir de `docs/brand/` |
 | PRO-21, ficha | `runFullTrust` é uma capacidade restrita e pede justificativa no envio: o Prometeu é um programa de área de trabalho comum, que lê a pasta de notas escolhida pela pessoa |
@@ -57,5 +74,5 @@ O alias foi aberto pelo cliente MCP em Python e pelo `cross-spawn` do Node, que 
 ## Limites conhecidos
 
 - **Windows 10.** O GitHub não tem máquina com ele. O manifesto aceita a partir da versão 2004, mas nada foi medido ali.
-- **Claude Desktop de verdade.** Não estava instalado. O que foi medido é se um programa de fora vê o arquivo e se o servidor responde a um cliente MCP.
+- **Claude Desktop com uma conta.** No CI ele para na tela de entrada. Foi conferido que o Prometeu grava no arquivo que ele criou e que o servidor registrado responde a um cliente MCP. Falta ver a ferramenta aparecer numa conversa.
 - **Loja.** A certificação, a assinatura da Microsoft e a atualização pela loja só dão para conferir depois do envio.

@@ -288,7 +288,7 @@ Para compartilhar a configuração com o time, use `--scope project`, que grava 
 
 #### Claude Desktop
 
-Edite o arquivo `claude_desktop_config.json` (no Windows, `%APPDATA%\Claude\claude_desktop_config.json` ou, no pacote MSIX atual, `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json`; no macOS, `~/Library/Application Support/Claude/claude_desktop_config.json`), conforme a [documentação oficial do MCP](https://modelcontextprotocol.io/docs/develop/connect-local-servers). No Windows, escreva as barras invertidas do caminho como `\\`. Reinicie o Claude Desktop depois de salvar.
+Edite o arquivo `claude_desktop_config.json` (no Windows, a pasta [depende da versão do Claude Desktop](docs/design/msix.md#onde-o-claude-desktop-guarda-a-configuração), e o botão **Conectar com IA** do aplicativo acha a certa; no macOS, `~/Library/Application Support/Claude/claude_desktop_config.json`), conforme a [documentação oficial do MCP](https://modelcontextprotocol.io/docs/develop/connect-local-servers). No Windows, escreva as barras invertidas do caminho como `\\`. Reinicie o Claude Desktop depois de salvar.
 
 ```json
 {
