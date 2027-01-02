@@ -167,7 +167,7 @@ _PARAMETROS_GRAFO = {
     "saltos",
     "limite_nos",
 }
-_PARAMETROS_BUSCA = {"q", "tipos", "tag", "limite", "cursor"}
+_PARAMETROS_BUSCA = {"q", "tipos", "tag", "limite", "cursor", "prefixo"}
 _PARAMETROS_NO = {"cursor"}
 _PARAMETROS_MAPA = {"documentos"}
 
@@ -339,4 +339,8 @@ class LeituraGrafo:
             argumentos["limite"] = _inteiro(p["limite"], "limite", 0)
         if "cursor" in p:
             argumentos["cursor"] = p["cursor"]
+        if "prefixo" in p:
+            if p["prefixo"] not in ("0", "1"):
+                raise _consulta_invalida("O parâmetro prefixo deve ser 0 ou 1.")
+            argumentos["prefixo"] = p["prefixo"] == "1"
         return self.abrir().buscar(p["q"], **argumentos)  # type: ignore[arg-type]

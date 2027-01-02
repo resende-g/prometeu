@@ -688,6 +688,7 @@ class ConsultasGrafo(Protocol):
         tag: str | None = None,
         limite: int = LIMITE_BUSCA_PADRAO,
         cursor: str | None = None,
+        prefixo: bool = False,
     ) -> Pagina[ResultadoBusca]: ...
 
     def ler_nota(self, id: str, *, cursor: str | None = None) -> PaginaNota: ...
@@ -833,13 +834,15 @@ def _tipos_aresta(tipos: object) -> list[TipoAresta]:
     return _como_enum(TipoAresta, tipos, "O filtro de tipos de aresta")
 
 
-def _compilar_fts5(consulta: str) -> str:
+def _compilar_fts5(consulta: str, *, prefixo: bool = False) -> str:
     """Compila o texto do usuário para o ``MATCH`` do FTS5 (ameaça T5).
 
     Divide em termos (espaço em branco), cita cada um entre aspas duplas dobrando as aspas
     internas e junta com espaço (AND implícito). Operadores (``OR``, ``NOT``, ``NEAR(``, ``*``,
     ``^``, ``:``, ``-``) viram texto literal. Só recusa consulta vazia, com mais de 16 termos ou
-    com mais de 200 caracteres; a mensagem nunca repete a consulta.
+    com mais de 200 caracteres; a mensagem nunca repete a consulta. Com ``prefixo``, o último
+    termo também casa com palavras que começam por ele (busca enquanto se digita); o ``*`` é
+    posto aqui, fora das aspas, e nunca vem do texto.
     """
     if not isinstance(consulta, str):
         raise _invalido("A consulta deve ser um texto.")
@@ -850,7 +853,8 @@ def _compilar_fts5(consulta: str) -> str:
         raise _invalido("A consulta está vazia.")
     if len(termos) > MAX_TERMOS_CONSULTA:
         raise _invalido(f"A consulta tem mais de {MAX_TERMOS_CONSULTA} termos.")
-    return " ".join('"' + termo.replace('"', '""') + '"' for termo in termos)
+    compilada = " ".join('"' + termo.replace('"', '""') + '"' for termo in termos)
+    return compilada + "*" if prefixo else compilada
 
 
 # --- texto de saída ----------------------------------------------------------------------------
@@ -1491,9 +1495,13 @@ class ConsultasSQLite:
         tag: str | None = None,
         limite: int = LIMITE_BUSCA_PADRAO,
         cursor: str | None = None,
+        prefixo: bool = False,
     ) -> Pagina[ResultadoBusca]:
-        """BM25 com ``snippet``, filtros de tipo e tag, paginação por chave (pontuação, id)."""
-        match = _compilar_fts5(consulta)
+        """BM25 com ``snippet``, filtros de tipo e tag, paginação por chave (pontuação, id).
+
+        ``prefixo`` faz o último termo casar com o começo das palavras.
+        """
+        match = _compilar_fts5(consulta, prefixo=prefixo)
         tipos_validos = _tipos_no(tipos)
         tag_valida = _validar_tag(tag)
         aplicado = _validar_limite(limite, MAX_LIMITE_BUSCA)

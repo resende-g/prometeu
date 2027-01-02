@@ -125,11 +125,35 @@
   top: 100%;
   left: 0;
   right: 0;
-  list-style: none;
   margin: var(--space-1) 0 0;
   padding: var(--space-1);
   max-height: 50vh;
   overflow: auto;
+}
+.universo__achadas ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.universo__achadas h2 {
+  margin: 0;
+  padding: var(--space-2) 0.6rem var(--space-1);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+.universo__achadas .universo__trecho {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+}
+.universo__trecho small {
+  overflow-wrap: anywhere;
+}
+.universo__trecho mark {
+  background: transparent;
+  color: var(--text);
+  font-weight: 600;
 }
 .universo__achadas button,
 .universo__ligacoes button {
@@ -152,7 +176,8 @@
   color: var(--text-muted);
 }
 .universo__nada {
-  margin: var(--space-1) 0 0;
+  margin: 0;
+  padding: 0.4rem 0.6rem;
   color: var(--text-muted);
   font-size: 0.85rem;
   text-align: center;

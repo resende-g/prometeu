@@ -4,6 +4,9 @@ Mudanças relevantes do projeto, montadas a partir do `git log` da `main`, da ta
 
 ## [Não lançado]
 
+### Adicionado
+- **Busca no texto das notas**: a busca do Universo acha também pelo que está escrito nas notas, não só pelo título. Cada nota aparece uma vez, com o trecho e as palavras em destaque, e brilha no céu. A última palavra pode estar incompleta, e acentos não importam. Num vault grande, a nota que não cabe no céu abre direto no leitor.
+
 ## [0.4.0] — 2027-01-01 — Aplicativo para Linux, Acetes, Markdown e menu novo
 
 ### Adicionado

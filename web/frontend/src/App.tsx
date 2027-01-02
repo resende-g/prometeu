@@ -6,6 +6,7 @@ import type { NotaLida } from "./components/LeitorNota";
 import type { MapaVault, RespostaGrafo } from "./grafo/tipos";
 import { mensagemDeErro, useApi } from "./hooks/useApi";
 import { useAcetes } from "./hooks/useAcetes";
+import { buscarNoTexto } from "./hooks/useBuscaNoTexto";
 import { useEntradaAutomatica } from "./hooks/useEntradaAutomatica";
 import { motivoDaFalha, useFilaEnvio, type ResultadoEnvio } from "./hooks/useFilaEnvio";
 import type { AlvoEditor } from "./editor/FolhaEditor";
@@ -77,6 +78,7 @@ function PaginaInicio({ aoVivo }: { aoVivo: boolean }) {
         mapa={mapa.tipo === "pronto" ? mapa.dados : null}
         aoVivo={aoVivo}
         lerNota={lerNota}
+        buscarNoTexto={buscarNoTexto}
         aoCriar={(formato) => setAlvo({ tipo: "nova", formato })}
         aoEditar={(caminho) => setAlvo({ tipo: "existente", caminho })}
         coberto={alvo !== null}
