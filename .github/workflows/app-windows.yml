@@ -84,6 +84,6 @@ jobs:
           name: Medidas-MSIX-${{ matrix.sistema }}
           path: |
             build/windows/msix/medidas.md
-            build/windows/msix/*.png
+            build/windows/msix/janela.png
           if-no-files-found: ignore
           retention-days: 30

@@ -10,9 +10,9 @@
 # 5. abre o aplicativo pelo menu Iniciar, com a configuração de quem já usava o instalador;
 # 6. instala uma versão mais nova e repete o MCP; 7. remove o pacote e confere o que ficou.
 #
-# Com -ClaudeDesktop, baixa também o Claude Desktop oficial e confere se ele abre o MCP registrado.
-# No CI, só quando o workflow é disparado à mão: são mais de 300 MB, e a pasta dele muda de versão
-# para versão.
+# Com -ClaudeDesktop, baixa também o Claude Desktop oficial e confere se o Prometeu grava onde ele
+# lê. No CI, só quando o workflow é disparado à mão: são mais de 300 MB. Vale repetir quando sair
+# uma versão nova dele, porque a pasta já mudou mais de uma vez.
 param([switch]$ClaudeDesktop)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
@@ -207,61 +207,34 @@ foreach ($comando in $alias, "prometeu-python.exe") {
     Conferir ($disse -eq "respondeu: prometeu") $quem
 }
 
-# 3b. Claude Desktop de verdade: onde ele guarda os dados e se abre o servidor registrado
-function AbrirClaude([string]$foto) {
-    Start-Process "shell:AppsFolder\Claude_pzs8sxrjxfjjc!Claude"
-    $prazo = (Get-Date).AddSeconds(60)
-    do { Start-Sleep -Seconds 3; $servidor = ServidoresMcp } until ($servidor -or (Get-Date) -gt $prazo)
-    FotografarTela $foto
-    $servidor
-}
-function ServidoresMcp {
-    Get-CimInstance Win32_Process -Filter "Name = 'prometeu-python.exe' OR Name = 'python.exe'" |
-        Where-Object { $_.CommandLine -like "*mcp*serve*" } | ForEach-Object { $_.CommandLine }
-}
-function FotografarTela([string]$nome) {
-    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-    $tela = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-    $imagem = [Drawing.Bitmap]::new($tela.Width, $tela.Height)
-    [Drawing.Graphics]::FromImage($imagem).CopyFromScreen(0, 0, 0, 0, $imagem.Size)
-    $imagem.Save((Join-Path $saida $nome))
-}
-function FecharClaude {
-    $pasta = (Get-AppxPackage -Name Claude).InstallLocation
-    Get-Process | Where-Object { $_.Path -like "$pasta*" } | Stop-Process -Force -ErrorAction SilentlyContinue
-    Start-Sleep -Seconds 3
-}
-function PastasDoClaude {
-    $lugares = @("$env:LOCALAPPDATA\Claude-Data", "$env:LOCALAPPDATA\Packages\Claude_pzs8sxrjxfjjc", "$env:APPDATA\Claude")
-    (Get-ChildItem -Recurse -File -Force -ErrorAction SilentlyContinue $lugares |
-        Where-Object { $_.Name -in "Local State", "claude_desktop_config.json" } |
-        ForEach-Object { $_.FullName.Replace($env:USERPROFILE, "~") }) -join "; "
-}
+# 3b. Claude Desktop de verdade: o Prometeu grava na pasta que ele usa? Sem uma conta ele para na
+# tela de entrada, então não dá para ver se abre o servidor.
 if ($ClaudeDesktop) {
     $instalador = Join-Path $saida "claude.msix"
     Invoke-WebRequest "https://claude.ai/api/desktop/win32/x64/msix/latest/redirect" -OutFile $instalador
-    Rename-Item $claude "Claude-guardado"
-    foreach ($caso in "instalação nova", "com a pasta da versão sem pacote") {
-        if ($caso -ne "instalação nova") { Copy-Item -Recurse (Join-Path $env:APPDATA "Claude-guardado") $claude }
-        $feito = Tentar { Add-AppxPackage -Path $instalador }
-        Registrar "Claude Desktop, ${caso}: instalar" "$feito; $((Get-AppxPackage -Name Claude).Version)"
-        if ($feito -ne "certo") { break }
-        $sufixo = if ($caso -eq "instalação nova") { "novo" } else { "antigo" }
-        AbrirClaude "claude-$sufixo-1.png" | Out-Null
-        FecharClaude
-        Registrar "Claude Desktop, ${caso}: pastas" (PastasDoClaude)
-        Registrar "Claude Desktop, ${caso}: Conectar com IA" (Medir $alias @("conectar-pela-janela", $vault))
-        Registrar "Claude Desktop, ${caso}: servidor aberto por ele" "$(AbrirClaude "claude-$sufixo-2.png")"
-        Registrar "Claude Desktop, ${caso}: pastas depois" (PastasDoClaude)
-        Get-ChildItem -Recurse -File -ErrorAction SilentlyContinue "$env:LOCALAPPDATA\Claude*", "$env:LOCALAPPDATA\Packages\Claude_*", "$env:APPDATA\Claude" -Filter "mcp*.log" |
-            ForEach-Object { Write-Host "== $($_.FullName)"; Get-Content $_.FullName -Tail 15 | Out-Host }
-        FecharClaude
-        Get-AppxPackage -Name Claude | Remove-AppxPackage
-        foreach ($pasta in "$env:LOCALAPPDATA\Claude-Data", $claude) {
-            if (Test-Path $pasta) { Remove-Item -Recurse -Force $pasta }
-        }
+    $guardado = Join-Path $env:APPDATA "Claude-guardado"
+    Rename-Item $claude $guardado
+    $lugares = @("$env:LOCALAPPDATA\Claude-Data", $claudeMsix, $claude)
+    foreach ($caso in "instalação nova", "quem já tinha a versão sem pacote") {
+        if ($caso -ne "instalação nova") { Copy-Item -Recurse $guardado $claude }
+        Add-AppxPackage -Path $instalador
+        $instalado = Get-AppxPackage -Name Claude
+        Start-Process "shell:AppsFolder\$($instalado.PackageFamilyName)!Claude"
+        $prazo = (Get-Date).AddSeconds(90)
+        do {
+            Start-Sleep -Seconds 3
+            $perfil = Get-ChildItem -Recurse -File -Force -ErrorAction SilentlyContinue $lugares -Filter "Local State" | Select-Object -First 1
+        } until (($perfil -and (Test-Path (Join-Path $perfil.DirectoryName "claude_desktop_config.json"))) -or (Get-Date) -gt $prazo)
+        Get-Process | Where-Object { $_.Path -like "$($instalado.InstallLocation)*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+        Conferir ($null -ne $perfil) "o Claude Desktop $($instalado.Version) abriu"
+        $feito = Medir $alias @("conectar-pela-janela", $vault)
+        Registrar "Claude Desktop $($instalado.Version), $caso" $feito
+        Conferir ($feito.arquivo -eq (Join-Path $perfil.DirectoryName "claude_desktop_config.json")) "Conectar com IA usa a pasta do Claude Desktop, $caso"
+        Start-Sleep -Seconds 3
+        $instalado | Remove-AppxPackage
+        foreach ($pasta in $lugares) { if (Test-Path $pasta) { Remove-Item -Recurse -Force $pasta } }
     }
-    Rename-Item (Join-Path $env:APPDATA "Claude-guardado") "Claude"
+    Rename-Item $guardado $claude
 }
 
 # 4. worker
